@@ -284,7 +284,7 @@ label { font-weight: 700; font-size: 21px; }
   .join-creature { width: 172px; }
   .join-pick { grid-row: 1 / span 2; grid-column: 2; align-content: center; }
   .choices { grid-template-columns: repeat(4, 1fr); gap: 10px; }
-  .join-go { position: static; padding: 0; }
+  .join-go { position: static; padding: 0; align-self: start; }
 
   .lobby { grid-template-columns: minmax(290px, 4fr) 7fr; gap: 40px; padding-top: calc(var(--safe-t) + 8px); }
   .words-bowl { display: none; }
@@ -329,6 +329,10 @@ label { font-weight: 700; font-size: 21px; }
   .word.long { font-size: 46px; }
   .word.endless { font-size: 30px; }
 }
+@container stage (min-width: 820px) {
+  .choices { grid-template-columns: repeat(5, 1fr); }
+}
+
 @container stage (max-width: 599px) {
   .hosting .lobby-me { order: 2; }
 }
@@ -402,8 +406,11 @@ label { font-weight: 700; font-size: 21px; }
 .cast-13 { --every: 9s; --from: .01; }
 .cast-14 { --every: 14s; --from: .38; }
 .cast-15 { --every: 13s; --from: .05; }
+.cast-16 { --every: 10s; --from: .42; }
+.cast-17 { --every: 12s; --from: .71; }
+.cast-18 { --every: 11s; --from: .07; }
 .showing-off .creature, .showing-off .placed { --from: .78; }
-.blink, .glasses, .bowler, .puff, .paint, .bell, .trail, .stetson, .straw, .snooze, .bank, .scarf, .brows, .hook, .note, .aria, .arm-left, .arm-right, .jab, .cross, .hips, .quiff, .shades, .gills-left, .gills-right, .cap, .moustache, .shiver, .blower, .lure, .star { animation: var(--every) ease-in-out calc(var(--every) * var(--from) * -1) infinite; }
+.blink, .glasses, .bowler, .puff, .paint, .bell, .trail, .stetson, .straw, .snooze, .bank, .scarf, .brows, .hook, .note, .aria, .arm-left, .arm-right, .jab, .cross, .hips, .quiff, .shades, .gills-left, .gills-right, .cap, .moustache, .shiver, .blower, .lure, .star, .uke, .strum, .brainfreeze, .hoho, .santa, .pompom { animation: var(--every) ease-in-out calc(var(--every) * var(--from) * -1) infinite; }
 .blink { opacity: 0; animation-name: blink; animation-duration: calc(var(--every) * .43); animation-timing-function: linear; }
 .cast-15 .blink { animation-name: flutter; animation-duration: var(--every); }
 @keyframes blink { 0%, 95.4% { opacity: 0; } 95.5%, 98.4% { opacity: 1; } 98.5%, 100% { opacity: 0; } }
@@ -469,6 +476,18 @@ label { font-weight: 700; font-size: 21px; }
 .star { transform-origin: 100px 9px; animation-name: star; }
 @keyframes lure { 0%, 80%, 100% { transform: none; } 85% { transform: rotate(-9deg); } 91% { transform: rotate(6deg); } 96% { transform: rotate(-2deg); } }
 @keyframes star { 0%, 80%, 100% { transform: none; } 88% { transform: rotate(72deg) scale(1.3); } 95% { transform: rotate(144deg); } }
+.uke { transform-origin: 66px 92px; animation-name: uke; }
+.strum { transform-origin: 88px 72px; animation-name: strum; }
+@keyframes uke { 0%, 80%, 98%, 100% { transform: none; } 84%, 92% { transform: rotate(-4deg); } 88%, 96% { transform: rotate(3deg); } }
+@keyframes strum { 0%, 80%, 98%, 100% { transform: none; } 82%, 86%, 90%, 94% { transform: rotate(16deg); } 84%, 88%, 92%, 96% { transform: rotate(-10deg); } }
+.brainfreeze { transform-origin: 54px 110px; animation-name: brainfreeze; }
+@keyframes brainfreeze { 0%, 80%, 100% { transform: none; } 83% { transform: scale(1.04, .94); } 85%, 87%, 89% { transform: translateX(-1.5px) scale(1.04, .94); } 86%, 88%, 90% { transform: translateX(1.5px) scale(1.04, .94); } 95% { transform: scale(.985, 1.02); } }
+.hoho { transform-origin: 60px 112px; animation-name: hoho; }
+.santa { transform-origin: 60px 24px; animation-name: santa; }
+.pompom { transform-origin: 106px 22px; animation-name: pompom; }
+@keyframes hoho { 0%, 80%, 96%, 100% { transform: none; } 82%, 86%, 90% { transform: scale(1.03, .95); } 84%, 88%, 92% { transform: scale(.98, 1.03); } }
+@keyframes santa { 0%, 80%, 96%, 100% { transform: none; } 82%, 86%, 90% { transform: translateY(4px); } 84%, 88%, 92% { transform: translateY(-4px); } }
+@keyframes pompom { 0%, 80%, 100% { transform: none; } 83%, 87%, 91% { transform: rotate(-14deg); } 85%, 89%, 93% { transform: rotate(9deg); } }
 
 /* Small ones are for telling people apart, so they keep still. */
 .choice .creature *, .chip .creature *, .person-creature .creature * { animation: none; }

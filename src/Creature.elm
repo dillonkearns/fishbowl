@@ -1,6 +1,6 @@
 module Creature exposing (name, persona, placed, view)
 
-{-| The sixteen regulars. Each is an animal and a person at once, drawn in a
+{-| The nineteen regulars. Each is an animal and a person at once, drawn in a
 120 by 120 box with a little room around it for hats and fins.
 
 Most of the time they only float. Every ten seconds or so each one does the
@@ -9,7 +9,7 @@ thing it always does; those movements are named here and live in the stylesheet.
 -}
 
 import Html exposing (Html)
-import Ink exposing (Part, ball, body, dot, eye, flipped, form, ink, limb, line, mirrored, moving, oval, shape, spikes, turned)
+import Ink exposing (Part, ball, body, dot, eye, flipped, form, ink, limb, line, mirrored, moving, oval, scaled, shape, spikes, together, turned)
 import Svg exposing (Svg)
 import Svg.Attributes as A
 
@@ -62,8 +62,17 @@ name index =
         14 ->
             "Narwhal"
 
-        _ ->
+        15 ->
             "Anglerfish"
+
+        16 ->
+            "Humuhumu"
+
+        17 ->
+            "Monk seal"
+
+        _ ->
+            "Walrus"
 
 
 {-| Who they are when they're at home.
@@ -116,8 +125,17 @@ persona index =
         14 ->
             "The birthday boy"
 
-        _ ->
+        15 ->
             "The headline act"
+
+        16 ->
+            "Twelve songs, all carols"
+
+        17 ->
+            "Peppermint. Too fast."
+
+        _ ->
+            "Asked for the week off"
 
 
 view : Int -> Html msg
@@ -486,10 +504,7 @@ drawing index =
                 "M20.4 77.5L23 80.3L26 82.9L28.6 84.7L32.1 86.6L35.8 88.1L39.6 89.4L43.5 90.4L47.4 91.1L52.1 91.7L56.9 92L62.5 92L67.3 91.7L72 91.2L76 90.5L80.6 89.3L84.4 88.1L88.1 86.5L90.9 85L93.5 83.2L96 81.2L98.3 79L100.3 76.5L102.1 73.9L103.2 71.7L104.3 68.8L105.2 65.7L105.7 62.5L106 59.4L105.9 55.4L105.5 52.2L104.9 49.1L103.9 46.1L101.7 41.8L99.4 38.6L96 35.2L92 32.3L94.2 35.5L95.6 38.3L96.9 42.1L97.7 46L98 50L97.9 54L97.4 57.9L96.3 61.8L95.2 64.7L93.7 67.5L91.9 70.2L89.2 73.1L86.8 75.3L83.6 77.6L80.1 79.5L76.4 81.1L69.5 83.1L62.5 84.4L54.5 85L46.5 84.8L39.4 84.1L32.4 82.6L26.3 80.6L23.4 79.2z"
             , eye { x = 38, y = 55, size = 8, lid = "#f292b3", top = 0.16, low = 0, tilt = 0, look = ( 1, 0 ), pupil = 0.46 }
             , eye { x = 82, y = 55, size = 8, lid = "#f292b3", top = 0.16, low = 0, tilt = 0, look = ( 1, 0 ), pupil = 0.46 }
-            , moving "shades"
-                [ form ink "M19 46h38c5 0 4 6 3 10-3 10-9 14-18 14s-17-5-20-14c-2-5-7-10-3-10zM101 46H63c-5 0-4 6-3 10 3 10 9 14 18 14s17-5 20-14c2-5 7-10 3-10z"
-                , line "#7fa3cb" 3.6 "M30 53l8-3M73 53l8-3"
-                ]
+            , shades
             , line ink 3.6 "M50 79q12 5 21-3"
             ]
 
@@ -581,7 +596,7 @@ drawing index =
             , shape "#ffd23f" "M88 46l6 3-3 5-5-3z"
             ]
 
-        _ ->
+        15 ->
             -- Anglerfish
             [ moving "lure"
                 [ limb "#0f5257" 6 "M42 22C38-4 76-14 94 2"
@@ -610,3 +625,139 @@ drawing index =
             , ball "#ffffff" 96 102 6.4
             , ball "#ffffff" 107 92 6.4
             ]
+
+        16 ->
+            -- Humuhumunukunukuapuaa, the reef triggerfish
+            [ form "#ffd23f" "M56 26C46 8 28 2 12 10c4 12 8 20 10 32zM56 96c-6 16-24 22-40 16 2-12 4-18 6-30z"
+            , form "#fff3d6" "M22 60C10 50 0 34-9 38c-5 10-4 32 0 44 9 4 21-10 31-22z"
+            , body "#f3dba6" "M116 66C108 44 88 20 60 20 34 20 18 38 12 60c6 24 22 42 48 44 28 0 48-20 56-38z" "M26.9 88.5L30.6 92.1L32.7 93.9L37.4 97L42.4 99.6L47.8 101.7L53.7 103.1L60 103.9L66.8 103.5L73.3 102.4L79.4 100.5L85.2 98.1L90.5 95.1L93 93.5L97.8 89.9L102.1 85.9L107.8 79.5L112.4 72.8L115.9 66L113.7 60.5L111 55L107.8 49.6L106 46.9L102.1 41.8L97.8 37L93 32.7L90.5 30.7L94.2 34.7L96.2 37.3L99.9 42.5L104.5 50.7L108 59L104.5 65.8L101.5 70.3L96.2 76.9L92.1 81L87.5 84.8L85.1 86.6L79.9 89.8L77.2 91.2L71.5 93.6L68.4 94.6L62.1 96.2L58.8 96.6L52 97L48.8 96.7L42.7 95.6L39.8 94.8L34.4 92.7L29.3 90.1z"
+            , shape "#0b2545" "M66 24c12-1 22 5 26 13-8 24-22 50-38 65-10-1-18-5-25-11C48 74 62 50 66 24z"
+            , line "#ffc933" 3.4 "M59 27C55 50 42 70 24 85"
+            , shape "#0b2545" "M12 60l22-14v28z"
+            , line "#ffc933" 3 "M35 45v30"
+            , line "#4db1f7" 3.4 "M97 44c-2 7-4 12-7 18M104 51c-2 5-3 8-5 12"
+            , form "#3b8fe0" "M108 57c8-2 13 3 12 9s-7 11-14 9c-4-5-3-13 2-18z"
+            , line ink 3 "M107 67q6 2 12-1"
+            , eye { x = 79, y = 44, size = 12.5, lid = "#e0c184", top = 0.42, low = 0.12, tilt = 6, look = ( 3, 3 ), pupil = 0.46 }
+            , moving "uke"
+                [ turned 14
+                    66
+                    92
+                    [ limb "#7a4320" 7 "M50 91H8"
+                    , form "#5a2f16" "M12 84v14L-6 96V86z"
+                    , dot "#fff3d6" -1 86 1.8
+                    , dot "#fff3d6" -1 96 1.8
+                    , form "#c97a35" "M92 74c12 0 18 8 18 17s-6 17-18 17c-8 0-10-4-17-4s-9 3-15 3c-9 0-14-7-14-16s5-16 14-16c6 0 8 3 15 3s9-4 17-4z"
+                    , dot "#5a2f16" 71 91 7
+                    , line "#5a2f16" 4 "M95 84v14"
+                    , line "#fff3d6" 1.6 "M12 89h83M12 93h83"
+                    ]
+                ]
+            , moving "uke" [ dot "#ee3b30" 22 85 3, dot "#6fce7d" 36 89 3, dot "#ffd23f" 48 91 3 ]
+            , moving "strum" [ form "#ffd23f" "M88 70c10 2 12 12 6 20-6 6-16 8-22 4 0-12 6-22 16-24z", line "#d99a1c" 2.4 "M86 78l-6 12M91 80l-5 9" ]
+            , scaled 24 2 0.62 [ santaHat ]
+            ]
+
+        17 ->
+            -- Monk seal
+            [ moving "brainfreeze"
+                [ body "#c3ccd8" "M54 18c25 0 38 17 39 38 1 14 12 22 12 40 0 10-20 15-51 15S3 106 3 96c0-18 11-26 12-40 1-21 14-38 39-38z" "M3.5 98.4L4.7 100.6L6.6 102.5L9.4 104.3L14.8 106.6L19.2 107.8L27 109.3L33 110L42.9 110.7L54 110.9L65.1 110.7L75 110L81 109.3L88.8 107.8L93.2 106.6L98.6 104.3L101.4 102.5L103.3 100.6L104 99.5L104.8 97.2L104.9 96L104.7 91.7L103.7 85.9L102.7 82.4L101.4 79.1L95.9 67.1L94.2 62.6L93.1 57.7L92.8 53.4L92 48.3L90.8 43.5L90 41.2L88 36.8L86.8 34.8L84 30.9L80.8 27.5L79 26L76.2 24L78.9 27.7L80 29.8L82 34.2L82.9 36.5L84.1 41.3L84.9 46.4L85.2 50.7L86.3 55.6L88 60.1L93.5 72.1L94.8 75.4L95.8 78.9L96.8 84.7L97 89L96.9 90.2L96.1 92.5L95.4 93.6L93.4 95.6L90.7 97.4L87.3 98.9L83.1 100.3L78.4 101.4L73 102.4L67.1 103.1L60.5 103.6L53.5 103.9L38.5 103.9L31.5 103.6L24.9 103.1L19 102.4L13.6 101.4L8.9 100.3z"
+                , shape "#e9eef4" "M30 84c14 8 34 8 48 0 6 8 8 16 7 24-18 4-44 4-62 0-1-8 1-16 7-24z"
+                , shape "#8fdcff" "M25 40c3-13 14-20 29-20s26 7 29 20c-5-4-8 3-12 0-4-4-7 6-12 2-4-3-7 5-11 0-4-4-7 3-11-1-4-3-7 3-12-1z"
+                , line "#ffffff" 3 "M38 30q6-5 13-5"
+                , line ink 4 "M28 48l14 6-14 6"
+                , line ink 3.6 "M62 39l15-5"
+                , eye { x = 70, y = 53, size = 10.5, lid = "#a4afbe", top = 0, low = 0.2, tilt = 0, look = ( 0, 0 ), pupil = 0.24 }
+                , line ink 2.4 "M24 72l-14-3M24 78l-14 3M84 72l8-3"
+                , form "#e9eef4" "M54 66c6-6 26-4 26 9 0 10-14 13-26 13s-26-3-26-13c0-13 20-15 26-9z"
+                , oval ink 54 66 8 5.5 0
+                , form "#ffffff" "M41 78h26v8H41z"
+                , line ink 2.2 "M49.700 78v8M58.300 78v8"
+                , scaled 6 -1 0.76 [ santaHat ]
+                ]
+            , limb "#ffd23f" 4 "M117 53l8-20"
+            , form "#ee3b30" "M85 81C81 59 91 47 105 47s26 12 22 34z"
+            , shape "#ffffff" "M96 80c-2-14 0-25 5-32 3-.6 7-.6 10 0 5 8 7 18 5 32z"
+            , shape "#ee3b30" "M115 80c1-13 0-23-4-31 12 3 18 14 15 31z"
+            , line "#ffffff" 3 "M91 65q2-7 7-10"
+            , form "#ffffff" "M83 79h46l-19 34c-2 4-6 4-8 0z"
+            , line "#ff8d7d" 3.4 "M94 88h24M99 98h14"
+            , form "#9aa6b6" "M74 95c10-8 24-8 34 0 3 8-6 13-14 13-9 1-20-1-20-13z"
+            ]
+
+        _ ->
+            -- Walrus
+            [ turned 9
+                100
+                60
+                [ form "#2f9be8" "M104-26c18 16 24 46 24 74s-6 50-14 64H94c-8-14-14-36-14-64s6-58 24-74z"
+                , line "#ffffff" 5 "M104-14v120"
+                ]
+            , mirrored [ form "#8f5238" "M20 86C4 84-10 94-10 110c14 4 28 0 36-10z" ]
+            , moving "hoho"
+                [ body "#b8714f" "M60 18c30 0 46 18 46 44 0 30-14 50-46 50S14 92 14 62c0-26 16-44 46-44z" "M25.1 98.3L29.1 102.3L31.4 104L36.5 107.1L39.3 108.4L45.5 110.3L48.8 111L56.1 111.8L63.9 111.8L67.6 111.5L71.2 111L77.7 109.4L80.7 108.4L86.1 105.7L88.6 104L93 100.3L95 98.2L98.4 93.5L99.8 91L102.3 85.4L103.3 82.5L104.8 76.1L105.7 69.3L105.9 62L105.9 58.8L105.2 52.7L103.9 46.9L103 44.2L100.7 39.1L99.3 36.7L96.1 32.3L94.2 30.3L92.2 28.4L88.5 25.6L91.4 29.6L94 34.5L95.1 37.1L96.7 42.7L97.7 48.7L98 51.8L98 58.7L97.4 65.8L96.2 72.4L95.4 75.5L93.2 81.3L90.5 86.6L88.8 89L85.1 93.4L80.6 97.1L78.2 98.7L72.7 101.5L66.5 103.4L63.2 104.1L55.9 104.9L48.1 104.9L44.4 104.6L37.5 103.4L31.3 101.5L28.5 100.2z"
+                , form "#ffffff" "M15 58c7 8 16 12 26 12h38c10 0 19-4 26-12 6 8 5 18 0 23 3 8-1 16-8 18-1 8-9 12-16 10-5 7-17 8-21 3-4 5-16 4-21-3-7 2-15-2-16-10-7-2-11-10-8-18-5-5-6-15 0-23z"
+                , line "#c5d3e0" 3 "M24 80c1 5 3 8 7 10M96 80c-1 5-3 8-7 10M35 98c3 3 6 4 10 4M85 98c-3 3-6 4-10 4"
+                , form "#fff3d6" "M42 76h13c0 14-2 24-8 31-4-7-6-17-5-31zM78 76H65c0 14 2 24 8 31 4-7 6-17 5-31z"
+                , form "#dba081" "M60 62c8-8 30-6 30 9 0 11-20 15-30 5-10 10-30 6-30-5 0-15 22-17 30-9z"
+                , dot "#8f5238" 42 70 1.8
+                , dot "#8f5238" 49 73 1.8
+                , dot "#8f5238" 42 76 1.8
+                , dot "#8f5238" 78 70 1.8
+                , dot "#8f5238" 71 73 1.8
+                , dot "#8f5238" 78 76 1.8
+                , oval "#5a2a1c" 60 62 9 6 0
+                , eye { x = 40, y = 48, size = 9.5, lid = "#9a5b3e", top = 0.4, low = 0.16, tilt = 8, look = ( 3, 1 ), pupil = 0.46 }
+                , line ink 4 "M71 50q8-8 17-1"
+                , line "#ffffff" 6 "M29 36q9-5 18 2M72 36q9-8 18-3"
+                , scaled 5 2 0.92 [ shades ]
+                ]
+            , moving "santa" [ santaHat ]
+            , lei "#ff5f93" "#ffd0e0" 101 40
+            ]
+
+
+
+-- THINGS MORE THAN ONE OF THEM WEARS
+
+
+shades : Part msg
+shades =
+    moving "shades"
+        [ form ink "M19 46h38c5 0 4 6 3 10-3 10-9 14-18 14s-17-5-20-14c-2-5-7-10-3-10zM101 46H63c-5 0-4 6-3 10 3 10 9 14 18 14s17-5 20-14c2-5 7-10 3-10z"
+        , line "#7fa3cb" 3.6 "M30 53l8-3M73 53l8-3"
+        ]
+
+
+santaHat : Part msg
+santaHat =
+    together
+        [ form "#d8322f" "M22 26C24 2 42-14 64-14c26 0 46 14 52 42l-16 6C98 26 94 22 90 20l2 8z"
+        , line "#a81f24" 3.4 "M84 0c6 5 9 12 9 20"
+        , form "#ffffff" "M20 18c4-5 9-4 12-2 4-5 11-5 15-1 4-5 13-5 17 0 4-4 12-4 15 1 5-3 12-2 15 3 6 6 2 15-6 14-18-5-38-5-58 0-12 2-17-8-10-15z"
+        , moving "pompom" [ ball "#ffffff" 110 34 10 ]
+        ]
+
+
+{-| A string of blossoms around a neck, hanging a little lower in the middle.
+-}
+lei : String -> String -> Float -> Float -> Part msg
+lei petals heart y reach =
+    let
+        blossoms =
+            round (reach / 5.2)
+
+        blossom i =
+            let
+                across =
+                    toFloat (2 * i) / toFloat blossoms - 1
+
+                x =
+                    60 + across * reach
+
+                drop =
+                    y + 7 * (1 - across * across)
+            in
+            [ ball petals x drop 7, dot heart x drop 2.6 ]
+    in
+    List.range 0 blossoms |> List.concatMap blossom |> together
