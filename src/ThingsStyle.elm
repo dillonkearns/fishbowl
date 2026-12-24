@@ -62,10 +62,11 @@ css =
 .answer-pick .quiet { justify-self: start; padding-inline: 6px; font-size: 17px; }
 .guessers { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px 4px; }
 .guesser { display: grid; align-content: start; justify-items: center; gap: 4px; min-width: 0; font-weight: 700; font-size: 16px; line-height: 1.1; overflow-wrap: anywhere; }
-.guesser-bubble { display: block; width: 68px; height: 68px; padding: 8px; border-radius: 50%; background: var(--glass); border: 4px solid transparent; flex: none; }
+.guesser-bubble { display: block; width: 68px; height: 68px; padding: 1px; border-radius: 50%; background: var(--glass); border: 4px solid transparent; flex: none; }
 .guesser.chosen .guesser-bubble { border-color: var(--ink); background: var(--white); }
 .guesser-bubble .creature { display: block; }
-.small-bubble { width: 48px; height: 48px; padding: 5px; border: 0; background: #effcfd; }
+.guesser-bubble .creature * { animation: none; }
+.small-bubble { width: 48px; height: 48px; padding: 2px; border: 0; background: #effcfd; }
 @media (hover: hover) {
   .prompt-option:hover, .answer:not(.open, .guessed) .answer-row:hover { background: #effbfc; }
   .guesser:hover .guesser-bubble { background: #eafafb; }
