@@ -1,9 +1,10 @@
-module View exposing (chosenCreature, runningUntil, view, wordsFor)
+module View exposing (chosenCreature, givingClues, runningUntil, view, wordsFor)
 
 import Bowl
 import Browser
 import Creature
 import Dict
+import Finale
 import Game exposing (Action(..), Clock(..), Mode(..), PlayerId, TeamId)
 import Html exposing (Html, button, div, h1, h2, p, span, text)
 import Html.Attributes as Attr exposing (class, classList, disabled, id)
@@ -12,6 +13,7 @@ import Html.Keyed
 import Icon
 import QRCode
 import RoomView exposing (GameView, LastTurnView, Moment(..), Person, RoomView, TurnView)
+import Standing
 import Style
 import Things
 import ThingsScreens
@@ -131,6 +133,23 @@ runningUntil model =
 
         _ ->
             Nothing
+
+
+{-| This phone is in the clue giver's hand.
+-}
+givingClues : FrontendModel -> Bool
+givingClues model =
+    case model.room of
+        InRoom room ->
+            case Maybe.map .moment room.game of
+                Just (Guessing turn) ->
+                    turn.mine
+
+                _ ->
+                    False
+
+        _ ->
+            False
 
 
 msLeft : FrontendModel -> Clock -> Int
@@ -319,6 +338,7 @@ roomScreen model room =
                                     Things ->
                                         thingsLobby model room
             , corner model room
+            , entrance model room
             ]
         , if model.hostOpen && room.isHost then
             hostPanel model room
@@ -328,10 +348,58 @@ roomScreen model room =
         ]
 
 
-{-| The way into the host controls, in the same place on every screen.
+{-| Somebody just joined: their creature swims up to meet the room.
+-}
+entrance : FrontendModel -> RoomView -> Html FrontendMsg
+entrance model room =
+    Html.Keyed.node "div"
+        [ class "entrances", Attr.attribute "aria-live" "polite" ]
+        (List.take 1 model.arrivals
+            |> List.filterMap (Just >> findPerson room)
+            |> List.map
+                (\person ->
+                    ( String.fromInt person.id
+                    , div [ class "entrance", id "entrance" ]
+                        [ div [ class "entrance-creature showing-off" ] [ Creature.view person.emblem ]
+                        , div [ class "entrance-words" ]
+                            [ p [ class "entrance-name" ] [ text person.name ]
+                            , p [] [ text (Creature.persona person.emblem) ]
+                            ]
+                        ]
+                    )
+                )
+        )
+
+
+{-| The way into the host controls, in the same place on every screen, with the
+sound switch beside it on any screen that makes sounds.
 -}
 corner : FrontendModel -> RoomView -> Html FrontendMsg
 corner model room =
+    div [ class "corners" ]
+        [ if room.isHost && not model.hostOpen || model.watching then
+            button
+                [ class "corner sound"
+                , id "mute"
+                , onClick PressedMute
+                , Ui.pressed model.muted
+                , Attr.attribute "aria-label" "Mute"
+                ]
+                [ if model.muted then
+                    Icon.soundOff
+
+                  else
+                    Icon.soundOn
+                ]
+
+          else
+            text ""
+        , hostCorner model room
+        ]
+
+
+hostCorner : FrontendModel -> RoomView -> Html FrontendMsg
+hostCorner model room =
     if room.isHost then
         if model.hostOpen then
             text ""
@@ -396,6 +464,7 @@ joinScreen model room =
                     [ ( String.fromInt chosen, div [ class "arrive" ] [ Creature.view chosen ] ) ]
                 , p [ class "join-kind" ] [ text (Creature.name chosen) ]
                 ]
+            , p [ class "join-persona" ] [ text (Creature.persona chosen) ]
             , Html.label [ Attr.for "name-input" ]
                 [ text
                     (if model.adding then
@@ -507,7 +576,8 @@ lobbyScreen model room =
               else
                 text ""
             , div [ class "tanks", Attr.attribute "data-count" (String.fromInt (List.length room.teamNames)) ]
-                (List.indexedMap (tank room) room.teamNames)
+                (List.indexedMap (tank model room) room.teamNames)
+            , showOffHint room
             , if room.isHost then
                 hostSetup model room stillWriting
 
@@ -622,8 +692,9 @@ thingsLobby model room =
                     p [] [ text "Nobody yet" ]
 
                   else
-                    div [ class "shoal" ] (List.map (swimmer { waitsForWords = False }) room.people)
+                    shoal { waitsForWords = False } room room.people
                 ]
+            , showOffHint room
             , if guestIn then
                 invite model room
 
@@ -758,27 +829,109 @@ invite model room =
         ]
 
 
-tank : RoomView -> Int -> String -> Html FrontendMsg
-tank room team name =
+showOffHint : RoomView -> Html msg
+showOffHint room =
+    if List.isEmpty room.mine then
+        text ""
+
+    else
+        p [ class "hint" ] [ text "Tap your creature to make it show off." ]
+
+
+tank : FrontendModel -> RoomView -> Int -> String -> Html FrontendMsg
+tank model room team name =
     let
+        mayRename =
+            room.isHost || List.any (\person -> isMine room person) people
+
+        key =
+            String.fromInt team
+
+        heading =
+            case model.renaming of
+                Just renaming ->
+                    if renaming.team == team then
+                        Html.form [ class "tank-rename", id ("team-form-" ++ key), onSubmit PressedSaveTeamName ]
+                            [ Html.input
+                                [ id ("team-name-" ++ key)
+                                , Attr.value renaming.name
+                                , onInput TypedTeamName
+                                , Attr.maxlength 20
+                                , Attr.autocomplete False
+                                , Attr.attribute "autocapitalize" "words"
+                                , Attr.attribute "enterkeyhint" "done"
+                                , Attr.attribute "aria-label" "Team name"
+                                ]
+                                []
+                            , button [ class "round", Attr.type_ "submit", Attr.attribute "aria-label" "Save the team name" ] [ Icon.check ]
+                            ]
+
+                    else
+                        plainHeading
+
+                Nothing ->
+                    plainHeading
+
+        plainHeading =
+            div [ class "tank-head" ]
+                [ h2 [] [ text name ]
+                , if mayRename then
+                    button
+                        [ class "rename"
+                        , id ("rename-" ++ key)
+                        , onClick (PressedRenameTeam team name)
+                        , Attr.attribute "aria-label" ("Rename " ++ name)
+                        ]
+                        [ Icon.pencil ]
+
+                  else
+                    text ""
+                ]
+
         people =
             List.filter (\person -> person.team == team) room.people
     in
     div [ class ("tank " ++ teamClass team) ]
-        [ h2 [] [ text name ]
+        [ heading
         , if List.isEmpty people then
             p [] [ text "Nobody yet" ]
 
           else
-            div [ class "shoal" ] (List.map (swimmer { waitsForWords = True }) people)
+            shoal { waitsForWords = True } room people
         ]
 
 
-swimmer : { waitsForWords : Bool } -> Person -> Html msg
-swimmer { waitsForWords } person =
-    div [ classList [ ( "swimmer", True ), ( "writing", waitsForWords && not person.finalized ) ] ]
+isMine : RoomView -> Person -> Bool
+isMine room person =
+    List.any (\mine -> mine.id == person.id) room.mine
+
+
+shoal : { waitsForWords : Bool } -> RoomView -> List Person -> Html FrontendMsg
+shoal options room people =
+    Html.Keyed.node "div"
+        [ class "shoal" ]
+        (List.map (\person -> ( String.fromInt person.id, swimmer options room person )) people)
+
+
+swimmer : { waitsForWords : Bool } -> RoomView -> Person -> Html FrontendMsg
+swimmer { waitsForWords } room person =
+    let
+        looks =
+            classList [ ( "swimmer", True ), ( "writing", waitsForWords && not person.finalized ) ]
+
+        shell =
+            if isMine room person then
+                button [ looks, id ("show-off-" ++ String.fromInt person.id), onClick (Did (ShowOff person.id)) ]
+
+            else
+                div [ looks ]
+    in
+    shell
         [ div [ class "swimmer-bubble" ]
-            [ Creature.view person.emblem
+            [ -- A new key starts the movement from the top.
+              Html.Keyed.node "div"
+                [ classList [ ( "showing-off", person.shows > 0 ) ] ]
+                [ ( String.fromInt person.shows, Creature.view person.emblem ) ]
             , if waitsForWords && person.finalized then
                 span [ class "tick", Attr.attribute "aria-label" "words are in" ] [ Icon.check ]
 
@@ -786,6 +939,11 @@ swimmer { waitsForWords } person =
                 text ""
             ]
         , span [ class "swimmer-name" ] [ text person.name ]
+        , if person.wins > 0 then
+            span [ class "swimmer-wins" ] [ text (plural person.wins "win" "wins") ]
+
+          else
+            text ""
         ]
 
 
@@ -810,6 +968,20 @@ hostSetup model room stillWriting =
 
           else
             button [ class "secondary", id "start-game", onClick (Asked StartGame) ] [ text "Start without waiting" ]
+        , button
+            [ class "toggle"
+            , id "team-behind-starts"
+            , onClick (Did (LetTeamBehindStart (not room.teamBehindStarts)))
+            , Attr.attribute "role" "switch"
+            , Attr.attribute "aria-checked"
+                (if room.teamBehindStarts then
+                    "true"
+
+                 else
+                    "false"
+                )
+            ]
+            [ span [] [ text "Team behind starts each round" ], span [ class "knob" ] [] ]
         ]
 
 
@@ -841,7 +1013,7 @@ gameScreen model room game =
             betweenScreen room game (Just turn)
 
         GameOver ->
-            overScreen room game
+            overScreen model room game
 
 
 {-| Read from across the room: seconds, words left, and nothing else.
@@ -920,13 +1092,16 @@ betweenScreen room game claimed =
         name =
             Maybe.map .name player |> Maybe.withDefault (teamName room game.upTeam)
 
-        newRound =
+        keepsGoing =
             case game.moment of
                 BetweenRounds _ ->
                     True
 
                 _ ->
                     False
+
+        newRound =
+            keepsGoing || Maybe.map .sameRound game.last == Just False
 
         -- When the round changes, the new rule is the news. Otherwise it's
         -- whose turn it is.
@@ -951,7 +1126,7 @@ betweenScreen room game claimed =
                     text ""
             , nameHeading [ class "up-name" ]
                 [ text
-                    (if newRound then
+                    (if keepsGoing then
                         name ++ " keeps going"
 
                      else if claimed /= Nothing then
@@ -977,7 +1152,7 @@ betweenScreen room game claimed =
                         ++ "."
                     )
                 ]
-            , if newRound then
+            , if keepsGoing then
                 text ""
 
               else
@@ -1002,10 +1177,10 @@ betweenScreen room game claimed =
                     ]
             ]
         , div [ class "between-side" ]
-            [ scoreboard room game
+            [ scoreboard Nothing room game
             , case game.last of
                 Just last ->
-                    lastTurn room last
+                    lastTurn room game last
 
                 Nothing ->
                     text ""
@@ -1013,14 +1188,30 @@ betweenScreen room game claimed =
         ]
 
 
-scoreboard : RoomView -> GameView -> Html msg
-scoreboard room game =
+{-| While the scores are being counted up, `counted` is how far they have got.
+-}
+scoreboard : Maybe Int -> RoomView -> GameView -> Html msg
+scoreboard counted room game =
     let
+        standing =
+            List.map (\score -> { name = teamName room score.team, total = score.total, gained = score.gained }) game.scores
+                |> Standing.headline
+
+        landed score =
+            score.gained > 0 && game.moment /= GameOver
+
         row score =
             div [ class ("score " ++ teamClass score.team) ]
                 [ div [ class "score-name" ]
-                    [ h2 [] [ text (teamName room score.team) ]
-                    , p []
+                    [ div [ class "score-title" ]
+                        [ h2 [] [ text (teamName room score.team) ]
+                        , if landed score then
+                            span [ class "gained" ] [ text ("+" ++ String.fromInt score.gained) ]
+
+                          else
+                            text ""
+                        ]
+                    , p [ classList [ ( "unread", counted /= Nothing ) ] ]
                         (List.map (\part -> span [ class "round-points" ] [ text part ])
                             (List.indexedMap (\i points -> "Round " ++ String.fromInt (i + 1) ++ ": " ++ String.fromInt points) (List.take game.round score.rounds)
                                 ++ (if score.corrections == 0 then
@@ -1035,14 +1226,26 @@ scoreboard room game =
                             )
                         )
                     ]
-                , div [ class "total", id ("total-" ++ String.fromInt score.team) ] [ text (String.fromInt score.total) ]
+                , div [ classList [ ( "total", True ), ( "landed", landed score ) ], id ("total-" ++ String.fromInt score.team) ]
+                    [ text (String.fromInt (Finale.shown counted score.total)) ]
                 ]
     in
-    div [ classList [ ( "scores", True ), ( "many", List.length game.scores > 2 ) ], id "scores" ] (List.map row game.scores)
+    div [ class "standing" ]
+        [ case ( standing, game.moment ) of
+            ( _, GameOver ) ->
+                text ""
+
+            ( Just line, _ ) ->
+                h2 [ class "headline", id "standing" ] [ text line ]
+
+            _ ->
+                text ""
+        , div [ classList [ ( "scores", True ), ( "many", List.length game.scores > 2 ) ], id "scores" ] (List.map row game.scores)
+        ]
 
 
-lastTurn : RoomView -> LastTurnView -> Html FrontendMsg
-lastTurn room last =
+lastTurn : RoomView -> GameView -> LastTurnView -> Html FrontendMsg
+lastTurn room game last =
     let
         who =
             findPerson room last.player |> Maybe.map .name |> Maybe.withDefault (teamName room last.team)
@@ -1055,7 +1258,20 @@ lastTurn room last =
                 span [ class "caught" ] [ text guess.text ]
     in
     div [ class "last-turn" ]
-        [ h2 [] [ text (who ++ " got " ++ plural (List.length last.guessed) "word" "words") ]
+        [ h2 []
+            [ text
+                (who
+                    ++ " got "
+                    ++ plural (List.length last.guessed) "word" "words"
+                    ++ (if List.any (\score -> score.team == last.team && score.gained > List.length last.guessed) game.scores then
+                            -- The rest were before the bowl filled up again.
+                            " this round"
+
+                        else
+                            ""
+                       )
+                )
+            ]
         , if List.isEmpty last.guessed then
             text ""
 
@@ -1069,9 +1285,12 @@ lastTurn room last =
         ]
 
 
-overScreen : RoomView -> GameView -> Html FrontendMsg
-overScreen room game =
+overScreen : FrontendModel -> RoomView -> GameView -> Html FrontendMsg
+overScreen model room game =
     let
+        counted =
+            Finale.counted model best
+
         best =
             List.map .total game.scores |> List.maximum |> Maybe.withDefault 0
 
@@ -1091,21 +1310,22 @@ overScreen room game =
                 |> List.map .emblem
                 |> List.take 5
     in
-    div [ class "between over" ]
-        [ div [ class ("up-next " ++ tint) ]
-            [ h1 [] [ text title ]
-            , div [ class "over-bowl" ] [ Bowl.view { level = 0.85, bubbles = 14, mostBubbles = 14, creatures = creatures } ]
-            , if room.isHost then
-                div [ class "over-next" ]
-                    [ button [ class "primary", id "play-again", onClick (Did PlayAgain) ] [ text "Play again with new words" ]
-                    , button [ class "secondary", id "switch-game", onClick (Did SwitchGame) ] [ text "Switch to Things" ]
-                    ]
+    Finale.screen
+        { counted = counted
+        , title = title
+        , tint = tint
+        , creatures = creatures
+        , next =
+            if room.isHost then
+                [ button [ class "primary", id "play-again", onClick (Did PlayAgain) ] [ text "Play again with new words" ]
+                , button [ class "secondary", id "switch-game", onClick (Did SwitchGame) ] [ text "Switch to Things" ]
+                ]
 
-              else
-                text ""
-            ]
-        , div [ class "between-side" ] [ scoreboard room game ]
-        ]
+            else
+                []
+        , scores = scoreboard counted room game
+        , after = [ Finale.awards room game.awards, Finale.winsSoFar room ]
+        }
 
 
 

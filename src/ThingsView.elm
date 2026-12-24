@@ -1,8 +1,8 @@
-module ThingsView exposing (AnswerView, Mine, Moment(..), ThingsView, forPhone)
+module ThingsView exposing (AnswerView, Mine, Moment(..), Revealed, ThingsView, forPhone)
 
 {-| What one phone gets to know about a game of Things. The answers go only to
 the judge's phone, and even the judge isn't told who wrote one until somebody
-has guessed it.
+has guessed it. Then everybody gets to see it.
 -}
 
 import Dict exposing (Dict)
@@ -23,12 +23,18 @@ type alias ThingsView =
 type Moment
     = ChoosingPrompt (List String)
     | WritingAnswers { prompt : String, mine : List Mine, done : List PlayerId }
-    | ReadingAnswers { prompt : String, total : Int, left : Int, answers : List AnswerView }
+    | ReadingAnswers { prompt : String, total : Int, left : Int, answers : List AnswerView, revealed : Maybe Revealed }
     | GameOver
 
 
 type alias Mine =
     { id : PlayerId, text : String, done : Bool }
+
+
+{-| An answer that has been guessed, so it is no longer a secret.
+-}
+type alias Revealed =
+    { id : Int, text : String, writtenBy : PlayerId, guessedBy : PlayerId }
 
 
 type alias AnswerView =
@@ -89,7 +95,7 @@ forPhone session players game =
                                 )
                     }
 
-            Reading { prompt, answers } ->
+            Reading { prompt, answers, latest } ->
                 ReadingAnswers
                     { prompt = prompt
                     , total = List.length answers
@@ -108,6 +114,10 @@ forPhone session players game =
 
                         else
                             []
+                    , revealed =
+                        List.filter (\answer -> Just answer.id == latest) answers
+                            |> List.head
+                            |> Maybe.andThen (\answer -> Maybe.map (Revealed answer.id answer.text answer.by) answer.guessedBy)
                     }
 
             Over ->

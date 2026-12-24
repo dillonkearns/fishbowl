@@ -289,12 +289,33 @@ Two equal pills in a white track at the top of the host's lobby, with one line s
 A white rounded block with one answer. Tapping it opens a row of creatures inside the card to choose who guessed it. Once guessed, it turns translucent, says who wrote it and who got it, and shows the guesser's creature. It can always be opened again to fix a mistake.
 
 ### Creature in a tank
-A creature in a pale circle with a small white glint, the player's name below, and a navy tick once their words are in. Until then the circle is only a ring and the creature is faded. New arrivals swim up into place in 0.7s.
+A creature in a pale circle with a small white glint, the player's name below, and a navy tick once their words are in. Until then the circle is only a ring and the creature is faded. New arrivals swim up into place in 0.7s. In the lobby, tapping your own creature plays its habit and its voice, at most once every three seconds. Wins from earlier games sit under the name.
+
+### Entrance
+When somebody joins, the shared screen shows them for 2.6 seconds on a tank that rises from the bottom edge: the creature, the name in large type, and who it is ("The gentleman"). It never blocks taps, and only appears in the lobby.
+
+### Scoreboard
+One line above the scores says what changed ("Lagoon takes the lead", "Lagoon is 1 behind"). A white "+n" pill hops up beside the name of the team that just scored, and its total swells once.
+
+### The ending
+"And the winner is" stays up for 2.6 seconds while the scores count up together and the bowl is empty. Then the winner's colour fills the tank and the winning creatures bounce in the bowl. In Fishbowl, up to three awards follow, each a creature, a title and one plain sentence. Awards are never worth points. "Wins so far" appears from the second game.
+
+### Mute
+A 48px navy circle beside the Host capsule, only on screens that play sound.
 
 ### The bowl
 White rim, pale glass, two waves drifting at different speeds, sand and weed. The water level shows time left in a turn, or words written while joining. There is one bubble per word, and a bubble pops when its word is guessed. Creatures bob gently. The water moves in a straight line so it reads as a clock.
 
 For the last ten seconds the digits pulse once a second. Movements that respond to people ease out quickly (`cubic-bezier(.16, 1, .3, 1)`). Each regular also has one small habit (the crab throws two punches, the axolotl looks over its shades) that lasts about two seconds and comes round every 9 to 14 seconds, never in step with the others. Creatures in pickers, chips and lists keep still. With reduced motion on, habits, waves, bobbing, pulses and entrances stop, but the water still falls because it carries the time.
+
+## Sound
+
+Sounds belong to the room, so they come from the shared screen and not from everybody's phone. The one exception is the buzz at the end of a turn, which also plays on the phone giving clues.
+
+- **Creature voices:** one for each regular, about a second long and in character (the librarian shushes, the captain sounds a ship's horn). They play on joining, on being up next, on showing off, and in Things when an answer turns out to be theirs.
+- **Game sounds:** a pop for a guessed word, a tick for each of the last five seconds, a buzz for time up, a splash when the bowl is emptied, and a roll and fanfare at the end.
+- **Made on the spot:** everything is synthesised in `elm-pkg-js-includes.js`. Struck sounds ring away; sung or blown ones hold, then fade.
+- **No background music.** The room makes its own noise.
 
 ## Do's and Don'ts
 
@@ -305,6 +326,7 @@ For the last ten seconds the digits pulse once a second. Movements that respond 
 - **Do** put the team's name next to its colour, on scores and in the lobby.
 - **Do** keep controls at least 44px high, and much larger during a turn.
 - **Do** draw new creatures with `Ink.elm`: animal first, one prop, an expression nobody else has. Check them at 34px and on blue water at `/creatures`.
+- **Do** try the longest names (20 wide letters) wherever a team or person is named.
 - **Do** check new screens on a narrow phone, a short folded phone and a wide one, with the host panel open.
 
 ### Don't:
@@ -314,4 +336,5 @@ For the last ten seconds the digits pulse once a second. Movements that respond 
 - **Don't** give a button swelling tank corners, or a tank even pill corners.
 - **Don't** set Soft Ink on a team colour.
 - **Don't** add a second typeface.
+- **Don't** let a sound be the only sign that something happened, or play one that gives away a word or a writer.
 - **Don't** speed up, ease or bounce the falling water.

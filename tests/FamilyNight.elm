@@ -333,6 +333,41 @@ tests =
                     )
                 ]
         ]
+    , evening "The lobby: people arrive with a splash, name their team and show off"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , T.group (joins dillon "Dillon")
+                , reads dillon "entrance" "Dillon"
+                , waits 3
+                , hasNo dillon "entrance"
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ tap maya "creature-9"
+                                , sees maya "Undefeated since Tuesday"
+                                , T.group (joins maya "Maya")
+                                , reads dillon "entrance" "Maya"
+                                , reads dillon "entrance" "Undefeated since Tuesday"
+                                , hasNo maya "entrance"
+                                , hasNo maya "rename-0"
+                                , tap maya "rename-1"
+                                , types maya "team-name-1" "Soggy Biscuits"
+                                , submits maya "team-form-1"
+                                , sees dillon "Soggy Biscuits"
+                                , hasNo dillon "show-off-2"
+                                , waits 3
+                                , dillon.checkView 200 (Query.findAll [ Selector.class "showing-off" ] >> Query.count (Expect.equal 0))
+                                , tap maya "show-off-2"
+                                , dillon.checkView 200 (Query.findAll [ Selector.class "showing-off" ] >> Query.count (Expect.equal 1))
+                                , has dillon "mute"
+                                , hasNo maya "mute"
+                                ]
+                        ]
+                    )
+                ]
+        ]
     , evening "Words can't be finalized until they're all written, and survive a refresh"
         [ opensPhone "maya" "/" handheld <|
             \maya ->
@@ -477,6 +512,9 @@ tests =
             , tap maya "got-it"
             , tap maya "got-it"
             , has dillon "scores"
+            , doesNotSee dillon "Coral wins"
+            , sees dillon "And the winner is"
+            , waits 3
             , sees dillon "Coral wins"
             , sees maya "Coral wins"
             , hasNo maya "play-again"
@@ -635,6 +673,10 @@ tests =
             , opensAnswer maya "Old string"
             , tap maya "guesser-3"
             , sees maya "Dillon wrote it, Sam got it"
+            , reads dillon "reveal" "Old string"
+            , reads dillon "reveal" "Dillon wrote it"
+            , reads sam "reveal" "Sam got it"
+            , T.group (List.map (doesNotSee sam) [ "Spare keys", "Batteries", "Coupons" ])
             , reads dillon "answers-left" "3"
             , reads dillon "points-3" "1"
             , opensAnswer maya "Old string"
@@ -645,6 +687,9 @@ tests =
             , sees dillon "Dillon, you're the judge"
             , reads maya "points-4" "1"
             , tap dillon "finish-things"
+            , doesNotSee sam "Grandma wins"
+            , sees sam "And the winner is"
+            , waits 3
             , sees sam "Grandma wins"
             , tap dillon "switch-game"
             , has dillon "words-form-1"
@@ -723,6 +768,36 @@ tests =
             , sees dillon "Spare keys"
             , tap dillon "undo"
             , reads maya "points-2" "0"
+            ]
+        )
+    , gameNight "The ending: awards, then wins that carry into the next game"
+        (\dillon maya _ ->
+            [ tap dillon "claim-clues"
+            , tap dillon "start-clock"
+            , waits 4
+            , T.group (List.repeat 2 (tap dillon "got-it"))
+            , tap dillon "start-clock"
+            , T.group (List.repeat 2 (tap dillon "got-it"))
+            , tap dillon "start-clock"
+            , T.group (List.repeat 2 (tap dillon "got-it"))
+            , hasNo maya "awards"
+            , waits 3
+            , reads maya "awards" "Mind reader"
+            , reads maya "awards" "Dillon's clues got 6 words"
+            , reads maya "awards" "Bottom of the bowl"
+            , hasNo maya "wins"
+            , tap dillon "play-again"
+            , sees maya "1 win"
+            ]
+        )
+    , gameNight "The scoreboard says how close it is"
+        (\dillon maya _ ->
+            [ tap dillon "claim-clues"
+            , tap dillon "start-clock"
+            , tap dillon "got-it"
+            , tap dillon "host-button"
+            , tap dillon "end-turn"
+            , reads maya "standing" "Lagoon is 1 behind"
             ]
         )
     , gameNight "Switching from Fishbowl to Things keeps everybody in the room"

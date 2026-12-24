@@ -5,7 +5,7 @@ import Dict exposing (Dict)
 import Effect.Browser.Navigation
 import Effect.Lamdera exposing (ClientId, SessionId)
 import Effect.Time
-import Game exposing (Action, PlayerId, Room)
+import Game exposing (Action, PlayerId, Room, TeamId)
 import RoomView exposing (RoomView)
 import Url exposing (Url)
 
@@ -43,6 +43,15 @@ type alias FrontendModel =
     , editing : Maybe PlayerId
     , confirming : Maybe Action
     , shared : Bool
+    , muted : Bool
+
+    -- New people waiting for their moment on the shared screen.
+    , arrivals : List PlayerId
+    , arrivalFrom : Int
+
+    -- When this phone saw the game end, while it is still counting up the scores.
+    , finaleFrom : Maybe Int
+    , renaming : Maybe { team : TeamId, name : String }
     }
 
 
@@ -82,6 +91,10 @@ type FrontendMsg
     | PressedAnswer PlayerId
     | PressedAnswerCard Int
     | PressedShare String
+    | PressedMute
+    | PressedRenameTeam TeamId String
+    | TypedTeamName String
+    | PressedSaveTeamName
     | PressedHost
     | PickedHostTab HostTab
     | PressedPerson PlayerId

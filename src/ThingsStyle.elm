@@ -40,6 +40,16 @@ css =
 .waiting-bowl { width: min(320px, 74vw); }
 .listening-count { display: flex; align-items: center; gap: 14px; font-weight: 700; font-size: 26px; line-height: 1; margin-top: 8px; }
 
+/* An answer the room has guessed */
+.reveals, .reveal { display: grid; gap: 18px; min-width: 0; width: 100%; }
+.reveal { gap: 0; }
+.reveal-answer { background: var(--white); padding: 24px 30px 30px; border-radius: 60px 48px 66px 52px / 50px 62px 48px 58px; font-weight: 800; font-size: 34px; line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; animation: surface .42s var(--out); }
+.reveal-answer.long { font-size: 25px; letter-spacing: -.01em; }
+.reveal-who { display: flex; align-items: center; gap: 14px; margin-top: -12px; }
+.reveal-creature { width: 128px; flex: none; animation: hop .7s .2s var(--out) backwards; }
+.reveal-who h1 { overflow-wrap: anywhere; }
+.up-next .reveal-who h1 { font-size: 34px; }
+
 /* The judge's phone */
 .judge { min-height: 100dvh; background: var(--team); display: grid; align-content: start; gap: 22px; padding: calc(var(--safe-t) + 56px) var(--safe-r) calc(var(--safe-b) + 6px) var(--safe-l); }
 .judge-side, .judge-main { display: grid; gap: 14px; align-content: start; min-width: 0; }
@@ -79,7 +89,7 @@ css =
 .tally-points { font-weight: 900; font-size: 42px; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 
 @container stage (min-width: 600px) {
-  .lobby > .games { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding-right: 120px; }
+  .lobby > .games { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding-right: 172px; }
   .games .tabs { width: 300px; }
   .games ~ .lobby-room .status { padding-right: 0; min-height: 0; }
   .prompt-tank h1.prompt-short { font-size: min(7.4cqi, 72px); }
@@ -89,6 +99,10 @@ css =
   .prompt-tank h2 { font-size: min(3.4cqi, 30px); text-wrap: balance; }
   .listening-count { font-size: min(4cqi, 32px); }
   .listening-count .display-count { font-size: min(12cqi, 20dvh); }
+  .reveal-answer { font-size: min(5.4cqi, 54px); }
+  .reveal-answer.long { font-size: min(3.6cqi, 34px); }
+  .reveal-creature { width: min(19cqi, 30dvh); }
+  .up-next .reveal-who h1 { font-size: min(4.6cqi, 44px); }
   .waiting-bowl { width: min(36cqi, 56dvh); }
 
   .answer-screen { align-content: center; }

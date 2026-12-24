@@ -15,6 +15,7 @@ the phone giving clues, and only while its clock is running, so nothing secret
 can leak to another screen.
 -}
 
+import Awards exposing (Award)
 import Dict
 import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), TeamId, Turn, WordId)
 import Set exposing (Set)
@@ -29,6 +30,10 @@ type alias RoomView =
     , hostHere : Bool
     , wordsPerPlayer : Int
     , teamNames : List String
+    , teamBehindStarts : Bool
+
+    -- Somebody has won a game here before this one.
+    , wonBefore : Bool
     , mine : List Mine
     , people : List Person
     , canUndo : Bool
@@ -49,6 +54,8 @@ type alias Person =
     , finalized : Bool
     , here : Bool
     , isHost : Bool
+    , wins : Int
+    , shows : Int
     }
 
 
@@ -61,12 +68,13 @@ type alias GameView =
     , suggested : Maybe PlayerId
     , nextTurnMs : Int
     , last : Maybe LastTurnView
+    , awards : List Award
     , moment : Moment
     }
 
 
 type alias Score =
-    { team : TeamId, rounds : List Int, corrections : Int, total : Int }
+    { team : TeamId, rounds : List Int, corrections : Int, total : Int, gained : Int }
 
 
 type alias LastTurnView =
@@ -99,6 +107,10 @@ type alias TurnView =
 
 forPhone : { now : Int, session : String, here : Set String } -> Room -> RoomView
 forPhone { now, session, here } room =
+    let
+        winners =
+            Game.winners room
+    in
     { code = room.code
     , mode = room.mode
     , serverNow = now
@@ -106,6 +118,8 @@ forPhone { now, session, here } room =
     , hostHere = not (Set.isEmpty (Set.intersect here room.hosts))
     , wordsPerPlayer = room.wordsPerPlayer
     , teamNames = room.teamNames
+    , teamBehindStarts = room.teamBehindStarts
+    , wonBefore = Dict.values room.players |> List.any (\p -> p.wins > 0)
     , mine =
         Dict.toList room.players
             |> List.filter (\( _, p ) -> p.session == session)
@@ -129,6 +143,13 @@ forPhone { now, session, here } room =
                     , finalized = p.finalized
                     , here = Set.member p.session here
                     , isHost = Game.isHost p.session room
+                    , wins =
+                        if List.member id winners then
+                            p.wins + 1
+
+                        else
+                            p.wins
+                    , shows = p.shows
                     }
                 )
     , canUndo = not (List.isEmpty room.history)
@@ -161,6 +182,13 @@ gameView session room game =
                 , rounds = List.map (\round -> Game.roundScore team round game) [ 1, 2, 3 ]
                 , corrections = Dict.get team game.adjustments |> Maybe.withDefault 0
                 , total = Game.teamScore team game
+                , gained =
+                    case game.lastTurn of
+                        Just last ->
+                            List.filter (\s -> s.turn == last.turn.id && s.team == team) game.solved |> List.length
+
+                        Nothing ->
+                            0
                 }
             )
             room.teamNames
@@ -182,6 +210,12 @@ gameView session room game =
                 }
             )
             game.lastTurn
+    , awards =
+        if game.stage == Over then
+            Awards.for game
+
+        else
+            []
     , moment =
         case game.stage of
             Between ->

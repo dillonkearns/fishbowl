@@ -58,7 +58,7 @@ type alias State =
 type Stage
     = Choosing (List String)
     | Writing { prompt : String, answers : Dict PlayerId WrittenAnswer }
-    | Reading { prompt : String, answers : List Answer }
+    | Reading { prompt : String, answers : List Answer, latest : Maybe Int }
     | Over
 
 
@@ -66,7 +66,8 @@ type alias WrittenAnswer =
     { text : String, done : Bool }
 
 
-{-| The id is the place in the shuffled order, so it says nothing about the writer.
+{-| `latest` is the answer guessed last, for the whole room to see.
+The id is the place in the shuffled order, so it says nothing about the writer.
 -}
 type alias Answer =
     { id : Int, by : PlayerId, text : String, guessedBy : Maybe PlayerId }
@@ -266,6 +267,7 @@ apply { session, isHost, players } action game =
                                         | stage =
                                             Reading
                                                 { prompt = w.prompt
+                                                , latest = Nothing
                                                 , answers = List.indexedMap (\i ( id, answer ) -> { id = i + 1, by = id, text = answer.text, guessedBy = Nothing }) order
                                                 }
                                     }
@@ -299,7 +301,7 @@ apply { session, isHost, players } action game =
                                         | state =
                                             { state
                                                 | points = state.points |> addPoints -1 before.guessedBy |> addPoints 1 who
-                                                , stage = Reading { r | answers = List.map change r.answers }
+                                                , stage = Reading { r | answers = List.map change r.answers, latest = Maybe.map (\_ -> card) who }
                                             }
                                     }
 

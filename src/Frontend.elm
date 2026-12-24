@@ -9,10 +9,12 @@ import Effect.Lamdera
 import Effect.Subscription as Subscription exposing (Subscription)
 import Effect.Task
 import Effect.Time
+import Finale
 import Game exposing (Action(..), Clock(..))
 import Lamdera
 import Ports
 import RoomView exposing (Moment(..), RoomView)
+import Sounds exposing (Sound(..))
 import Things
 import ThingsView
 import Types exposing (..)
@@ -64,6 +66,11 @@ init url key =
       , editing = Nothing
       , confirming = Nothing
       , shared = False
+      , muted = False
+      , arrivals = []
+      , arrivalFrom = 0
+      , finaleFrom = Nothing
+      , renaming = Nothing
       }
     , Command.batch [ open, Effect.Task.perform Started Effect.Time.now ]
     )
@@ -94,12 +101,11 @@ openFromUrl url =
 
 subscriptions : Model -> Subscription FrontendOnly FrontendMsg
 subscriptions model =
-    case View.runningUntil model of
-        Just _ ->
-            Effect.Time.every (Duration.milliseconds 100) Ticked
+    if View.runningUntil model /= Nothing || model.finaleFrom /= Nothing || not (List.isEmpty model.arrivals) then
+        Effect.Time.every (Duration.milliseconds 100) Ticked
 
-        Nothing ->
-            Subscription.none
+    else
+        Subscription.none
 
 
 update : FrontendMsg -> Model -> ( Model, Command FrontendOnly ToBackend FrontendMsg )
@@ -134,20 +140,60 @@ update msg model =
                 now =
                     Effect.Time.posixToMillis time
 
-                rangOut =
+                welcomed =
+                    now - model.arrivalFrom >= arrivalMs
+
+                secondsAt time_ end =
+                    ceiling (toFloat (end - time_ - model.serverAhead) / 1000)
+
+                sound =
                     case View.runningUntil model of
                         Just end ->
-                            model.now + model.serverAhead < end && now + model.serverAhead >= end
+                            if secondsAt model.now end > 0 && secondsAt now end <= 0 then
+                                -- The phone giving clues buzzes too, since it is
+                                -- the one being looked at.
+                                if (isSharedScreen model || View.givingClues model) && not model.muted then
+                                    [ Buzz ]
+
+                                else
+                                    []
+
+                            else if secondsAt now end < secondsAt model.now end && secondsAt now end <= 5 && secondsAt now end > 0 && isSharedScreen model && not model.muted then
+                                [ Tick ]
+
+                            else
+                                []
 
                         Nothing ->
-                            False
+                            []
             in
-            ( { model | now = now }
-            , if rangOut then
-                Ports.buzz
+            ( { model
+                | now = now
+                , arrivals =
+                    if welcomed then
+                        List.drop 1 model.arrivals
 
-              else
-                Command.none
+                    else
+                        model.arrivals
+                , arrivalFrom =
+                    if welcomed then
+                        now
+
+                    else
+                        model.arrivalFrom
+                , finaleFrom =
+                    case model.finaleFrom of
+                        Just from ->
+                            if now - from >= Finale.lengthMs then
+                                Nothing
+
+                            else
+                                Just from
+
+                        Nothing ->
+                            Nothing
+              }
+            , Ports.play sound
             )
 
         Received room time ->
@@ -157,11 +203,65 @@ update msg model =
 
                 finished =
                     List.filter .finalized room.mine |> List.map .id
+
+                before =
+                    case model.room of
+                        InRoom old ->
+                            if old.code == room.code then
+                                Just old
+
+                            else
+                                Nothing
+
+                        _ ->
+                            Nothing
+
+                shared =
+                    isSharedScreen { model | room = InRoom room }
+
+                newcomers =
+                    case ( before, shared && inLobby room ) of
+                        ( Just old, True ) ->
+                            List.map .id room.people
+                                |> List.filter (\id -> not (List.any (\person -> person.id == id) old.people))
+
+                        _ ->
+                            []
+
+                -- Only the latest few, in case this screen was away for a while.
+                arrivals =
+                    if shared && inLobby room then
+                        model.arrivals ++ List.drop (List.length newcomers - 3) newcomers
+
+                    else
+                        []
             in
             ( { model
                 | room = InRoom room
                 , now = now
                 , serverAhead = room.serverNow - now
+                , arrivals = arrivals
+                , arrivalFrom =
+                    if List.isEmpty model.arrivals then
+                        now
+
+                    else
+                        model.arrivalFrom
+                , finaleFrom =
+                    if not (isOver room) then
+                        Nothing
+
+                    else if Maybe.map isOver before == Just False then
+                        Just now
+
+                    else
+                        model.finaleFrom
+                , renaming =
+                    if inLobby room then
+                        model.renaming
+
+                    else
+                        Nothing
                 , drafts =
                     if room.game == Nothing then
                         Dict.filter (\id _ -> not (List.member id finished)) model.drafts
@@ -193,6 +293,12 @@ update msg model =
               }
             , Command.batch
                 [ Ports.keepAwake (shouldStayAwake model.watching room)
+                , case ( before, model.muted ) of
+                    ( Just old, False ) ->
+                        Ports.play (Sounds.between { shared = shared } old room)
+
+                    _ ->
+                        Command.none
                 , if currentCode model == Just room.code && model.room /= NoRoom then
                     Command.none
 
@@ -282,6 +388,31 @@ update msg model =
         PressedShare url ->
             ( { model | shared = True }, Ports.share url )
 
+        PressedMute ->
+            ( { model | muted = not model.muted }
+            , if model.muted then
+                Ports.play [ Pop ]
+
+              else
+                Command.none
+            )
+
+        PressedRenameTeam team name ->
+            ( { model | renaming = Just { team = team, name = name } }, Command.none )
+
+        TypedTeamName name ->
+            ( { model | renaming = Maybe.map (\r -> { r | name = String.left 20 name }) model.renaming }, Command.none )
+
+        PressedSaveTeamName ->
+            ( { model | renaming = Nothing }
+            , case model.renaming of
+                Just { team, name } ->
+                    ask (RenameTeam team name) model
+
+                Nothing ->
+                    Command.none
+            )
+
         PressedHost ->
             ( { model | hostOpen = not model.hostOpen, confirming = Nothing, editing = Nothing }, Command.none )
 
@@ -367,6 +498,35 @@ savedAnswer player model =
 
         _ ->
             Nothing
+
+
+{-| The screen everybody looks at, and listens to.
+-}
+isSharedScreen : Model -> Bool
+isSharedScreen model =
+    case model.room of
+        InRoom room ->
+            room.isHost || model.watching
+
+        _ ->
+            False
+
+
+inLobby : RoomView -> Bool
+inLobby room =
+    room.game == Nothing && room.things == Nothing
+
+
+isOver : RoomView -> Bool
+isOver room =
+    Maybe.map .moment room.game == Just GameOver || Maybe.map .moment room.things == Just ThingsView.GameOver
+
+
+{-| How long somebody new gets on the shared screen.
+-}
+arrivalMs : Int
+arrivalMs =
+    2600
 
 
 replaceAt : Int -> a -> Int -> a -> a

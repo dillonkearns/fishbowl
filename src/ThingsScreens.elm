@@ -7,6 +7,7 @@ all the others show the prompt and the points, and can be put down.
 import Bowl
 import Creature
 import Dict
+import Finale
 import Game exposing (Action(..), PlayerId)
 import Html exposing (Html, button, div, h1, h2, p, span, text)
 import Html.Attributes as Attr exposing (class, classList, disabled, id)
@@ -15,7 +16,7 @@ import Html.Keyed
 import Icon
 import RoomView exposing (Person, RoomView)
 import Things
-import ThingsView exposing (AnswerView, Mine, Moment(..), ThingsView)
+import ThingsView exposing (AnswerView, Mine, Moment(..), Revealed, ThingsView)
 import Types exposing (..)
 import Ui
 
@@ -70,7 +71,7 @@ screen model room things =
             listeningScreen room things reading
 
         GameOver ->
-            overScreen room things
+            overScreen model room things
 
 
 
@@ -134,7 +135,7 @@ nextJudgeScreen room things =
               else
                 text ""
             ]
-        , div [ class "between-side" ] [ scores room things ]
+        , div [ class "between-side" ] [ scores Nothing Nothing room things ]
         ]
 
 
@@ -341,7 +342,7 @@ waitingScreen model room things writing =
 
 
 type alias ReadingNow =
-    { prompt : String, total : Int, left : Int, answers : List AnswerView }
+    { prompt : String, total : Int, left : Int, answers : List AnswerView, revealed : Maybe Revealed }
 
 
 readingScreen : FrontendModel -> RoomView -> ReadingNow -> Html FrontendMsg
@@ -450,24 +451,69 @@ answerCard model room answer =
 
 listeningScreen : RoomView -> ThingsView -> ReadingNow -> Html FrontendMsg
 listeningScreen room things reading =
-    div [ class "between listening" ]
-        [ div [ class "up-next team-1 prompt-tank" ]
-            [ h1 [ class (promptSize reading.prompt), id "prompt" ] [ text reading.prompt ]
-            , h2 []
-                [ text
-                    (if reading.left == 0 then
-                        "All guessed!"
+    let
+        count =
+            div [ class "listening-count" ]
+                (if reading.left == 0 && reading.revealed /= Nothing then
+                    [ span [ class "display-count", id "answers-left" ] [ text "All guessed!" ] ]
 
-                     else
-                        "Listen to " ++ judgeName room things ++ " and guess who wrote what"
-                    )
-                ]
-            , div [ class "listening-count" ]
-                [ span [ class "display-count", id "answers-left" ] [ text (String.fromInt reading.left) ]
-                , span [] [ text "left to guess" ]
+                 else
+                    [ span [ class "display-count", id "answers-left" ] [ text (String.fromInt reading.left) ]
+                    , span [] [ text "left to guess" ]
+                    ]
+                )
+    in
+    div [ class "between listening" ]
+        [ case reading.revealed of
+            Just answer ->
+                div [ class "up-next team-1 prompt-tank revealing" ]
+                    [ h2 [ id "prompt" ] [ text reading.prompt ]
+                    , Html.Keyed.node "div" [ class "reveals" ] [ ( String.fromInt answer.id, reveal room answer ) ]
+                    , count
+                    ]
+
+            Nothing ->
+                div [ class "up-next team-1 prompt-tank" ]
+                    [ h1 [ class (promptSize reading.prompt), id "prompt" ] [ text reading.prompt ]
+                    , h2 []
+                        [ text
+                            (if reading.left == 0 then
+                                "All guessed!"
+
+                             else
+                                "Listen to " ++ judgeName room things ++ " and guess who wrote what"
+                            )
+                        ]
+                    , count
+                    ]
+        , div [ class "between-side" ] [ scores Nothing (Maybe.map .guessedBy reading.revealed) room things ]
+        ]
+
+
+{-| The answer everybody just heard, and the creature who wrote it.
+-}
+reveal : RoomView -> Revealed -> Html msg
+reveal room answer =
+    let
+        writer =
+            Ui.findPerson room (Just answer.writtenBy)
+
+        name who =
+            Ui.findPerson room (Just who) |> Maybe.map .name |> Maybe.withDefault "Someone who left"
+    in
+    div [ class "reveal", id "reveal", Attr.attribute "aria-live" "polite" ]
+        [ p [ classList [ ( "reveal-answer", True ), ( "long", String.length answer.text > 45 ) ] ] [ text answer.text ]
+        , div [ class "reveal-who" ]
+            [ div [ class "reveal-creature showing-off" ] [ Maybe.map (.emblem >> Creature.view) writer |> Maybe.withDefault (text "") ]
+            , div []
+                [ h1 [] [ text (name answer.writtenBy ++ " wrote it") ]
+                , if answer.guessedBy == answer.writtenBy then
+                    text ""
+
+                  else
+                    p [ class "lead" ] [ text (name answer.guessedBy ++ " got it") ]
                 ]
             ]
-        , div [ class "between-side" ] [ scores room things ]
         ]
 
 
@@ -500,28 +546,49 @@ tallies room things =
         |> List.sortBy (\tally -> ( -tally.points, tally.person.id ))
 
 
-scores : RoomView -> ThingsView -> Html msg
-scores room things =
+{-| `counted` is how far the final count has got, and `scorer` just got a point.
+-}
+scores : Maybe Int -> Maybe PlayerId -> RoomView -> ThingsView -> Html msg
+scores counted scorer room things =
     let
         row tally =
             ( String.fromInt tally.person.id
             , div [ class "tally team-1" ]
                 [ span [ class "guesser-bubble small-bubble" ] [ Creature.view tally.person.emblem ]
                 , span [ class "tally-name" ] [ text tally.person.name ]
-                , span [ class "tally-points", id ("points-" ++ String.fromInt tally.person.id) ] [ text (String.fromInt tally.points) ]
+                , span
+                    [ classList [ ( "tally-points", True ), ( "landed", scorer == Just tally.person.id ) ]
+                    , id ("points-" ++ String.fromInt tally.person.id)
+                    ]
+                    [ text (String.fromInt (Finale.shown counted tally.points)) ]
                 ]
             )
     in
     Html.Keyed.node "div"
         [ classList [ ( "tallies", True ), ( "crowd", List.length room.people > 7 ) ], id "scores" ]
-        (List.map row (tallies room things))
+        (tallies room things
+            |> (if counted == Nothing then
+                    identity
+
+                else
+                    -- In the order people joined, so the list doesn't give it away.
+                    List.sortBy (.person >> .id)
+               )
+            |> List.map row
+        )
 
 
-overScreen : RoomView -> ThingsView -> Html FrontendMsg
-overScreen room things =
+overScreen : FrontendModel -> RoomView -> ThingsView -> Html FrontendMsg
+overScreen model room things =
     let
+        everyone =
+            tallies room things
+
         winners =
-            Things.leader (tallies room things)
+            Things.leader everyone
+
+        counted =
+            Finale.counted model (List.map .points everyone |> List.maximum |> Maybe.withDefault 0)
 
         title =
             case List.map (.person >> .name) winners of
@@ -534,22 +601,22 @@ overScreen room things =
                 _ ->
                     "It's a tie"
     in
-    div [ class "between over" ]
-        [ div [ class "up-next team-1" ]
-            [ h1 [] [ text title ]
-            , div [ class "over-bowl" ]
-                [ Bowl.view { level = 0.85, bubbles = 14, mostBubbles = 14, creatures = List.map (.person >> .emblem) winners |> List.take 5 } ]
-            , if room.isHost then
-                div [ class "over-next" ]
-                    [ button [ class "primary", id "play-again", onClick (Did PlayAgain) ] [ text "Play Things again" ]
-                    , button [ class "secondary", id "switch-game", onClick (Did SwitchGame) ] [ text "Switch to Fishbowl" ]
-                    ]
+    Finale.screen
+        { counted = counted
+        , title = title
+        , tint = "team-1"
+        , creatures = List.map (.person >> .emblem) winners |> List.take 5
+        , next =
+            if room.isHost then
+                [ button [ class "primary", id "play-again", onClick (Did PlayAgain) ] [ text "Play Things again" ]
+                , button [ class "secondary", id "switch-game", onClick (Did SwitchGame) ] [ text "Switch to Fishbowl" ]
+                ]
 
-              else
-                text ""
-            ]
-        , div [ class "between-side" ] [ scores room things ]
-        ]
+            else
+                []
+        , scores = scores counted Nothing room things
+        , after = [ Finale.winsSoFar room ]
+        }
 
 
 

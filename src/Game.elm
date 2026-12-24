@@ -29,6 +29,7 @@ module Game exposing
     , tick
     , turnLengthMs
     , turnOf
+    , winners
     )
 
 {-| The room and the rules of Fishbowl, with no effects. The rules of Things are
@@ -73,6 +74,13 @@ type alias Player =
     , words : List String
     , finalized : Bool
     , cluesGiven : Int
+
+    -- Games won in this room, before the one being played.
+    , wins : Int
+
+    -- Times they have made their creature show off, and when they last did.
+    , shows : Int
+    , showedAt : Int
     }
 
 
@@ -87,6 +95,7 @@ type alias Room =
     , hosts : Set Session
     , wordsPerPlayer : Int
     , teamNames : List String
+    , teamBehindStarts : Bool
     , players : Dict PlayerId Player
     , nextPlayerId : PlayerId
     , phase : Phase
@@ -120,11 +129,19 @@ type alias Game =
     , turnCount : Int
     , lastTurn : Maybe LastTurn
     , stage : Stage
+
+    -- How long each word has been on the clue giver's phone, over all rounds,
+    -- and what the clock said when the word in play came up.
+    , wordTimes : Dict WordId Int
+    , wordSince : Int
     }
 
 
+{-| `by` gave the clues. `ms` is how long the word had been in play in all, when
+the app saw it happen.
+-}
 type alias Solved =
-    { word : WordId, team : TeamId, round : Int, turn : Int }
+    { word : WordId, team : TeamId, round : Int, turn : Int, by : Maybe PlayerId, ms : Maybe Int }
 
 
 {-| The turn that just ended, kept so that a disputed call can be fixed.
@@ -170,6 +187,8 @@ type Action
     | ShuffleTeams
     | SetTeamCount Int
     | RenameTeam TeamId String
+    | LetTeamBehindStart Bool
+    | ShowOff PlayerId
     | SetWordsPerPlayer Int
     | StartGame
     | ClaimClues
@@ -222,6 +241,7 @@ newRoom { code, now, session } =
     , hosts = Set.singleton session
     , wordsPerPlayer = 3
     , teamNames = List.take 2 defaultTeamNames
+    , teamBehindStarts = False
     , players = Dict.empty
     , nextPlayerId = 1
     , phase = Lobby
@@ -437,14 +457,30 @@ apply ctx action room =
             asHost (setTeamCount (clamp 2 4 count))
 
         RenameTeam team name ->
-            asHost
-                (\r ->
-                    if cleanName name == "" then
-                        r
+            let
+                onTheTeam =
+                    room.phase == Lobby && (Dict.values room.players |> List.any (\p -> p.session == ctx.session && p.team == team))
+            in
+            if (isHost ctx.session room || onTheTeam) && cleanName name /= "" then
+                { room | teamNames = setAt team (cleanName name) room.teamNames }
+
+            else
+                room
+
+        LetTeamBehindStart on ->
+            asHost (\r -> { r | teamBehindStarts = on })
+
+        ShowOff id ->
+            case ( room.phase, Dict.get id room.players ) of
+                ( Lobby, Just player ) ->
+                    if player.session == ctx.session && ctx.now - player.showedAt >= showOffRestMs then
+                        { room | players = Dict.insert id { player | shows = player.shows + 1, showedAt = ctx.now } room.players }
 
                     else
-                        { r | teamNames = setAt team (cleanName name) r.teamNames }
-                )
+                        room
+
+                _ ->
+                    room
 
         SetWordsPerPlayer count ->
             asHost
@@ -519,6 +555,7 @@ apply ctx action room =
                                                 | stage = Guessing { turn | clock = Running (ctx.now + remainingMs ctx.now turn.clock) }
                                                 , lastTurn = Nothing
                                                 , nextTurnMs = turnLengthMs
+                                                , wordSince = remainingMs ctx.now turn.clock
                                             }
                                 }
                     in
@@ -538,11 +575,15 @@ apply ctx action room =
 
         Skip word ->
             withClueGiver
-                (\game _ ->
+                (\game turn ->
                     case ( game.stage, game.bowl ) of
                         ( Guessing _, first :: rest ) ->
                             if first == word then
-                                { room | phase = Playing { game | bowl = rest ++ [ first ] } }
+                                let
+                                    timed =
+                                        timeWord ctx.now turn game
+                                in
+                                { room | phase = Playing { timed | bowl = rest ++ [ first ] } }
 
                             else
                                 room
@@ -603,8 +644,11 @@ apply ctx action room =
                         | phase =
                             Playing
                                 (case turnOf game.stage of
-                                    Just _ ->
-                                        { game | stage = mapTurn (\t -> { t | clock = shift t.clock }) game.stage }
+                                    Just turn ->
+                                        { game
+                                            | stage = mapTurn (\t -> { t | clock = shift t.clock }) game.stage
+                                            , wordSince = game.wordSince + remainingMs ctx.now (shift turn.clock) - remainingMs ctx.now turn.clock
+                                        }
 
                                     Nothing ->
                                         { game | nextTurnMs = max 5000 (game.nextTurnMs + delta) }
@@ -620,7 +664,7 @@ apply ctx action room =
                             { room | phase = Playing { game | stage = Between } }
 
                         _ ->
-                            endTurn game turn (remember game room)
+                            endTurn (timeWord ctx.now turn game) turn (remember game room)
                 )
 
         ReopenTurn ->
@@ -636,6 +680,7 @@ apply ctx action room =
                                                 | stage = Guessing (setClock (Paused 15000) last.turn)
                                                 , upTeam = last.turn.team
                                                 , lastTurn = Nothing
+                                                , wordSince = 15000
                                                 , bowl =
                                                     case last.inPlay of
                                                         Just word ->
@@ -664,10 +709,10 @@ apply ctx action room =
                                     { room
                                         | phase =
                                             Playing
-                                                (refillIfEmpty
+                                                (refillIfEmpty room
                                                     { game
                                                         | bowl = List.filter ((/=) word) game.bowl
-                                                        , solved = { word = word, team = last.turn.team, round = game.round, turn = last.turn.id } :: game.solved
+                                                        , solved = { word = word, team = last.turn.team, round = game.round, turn = last.turn.id, by = last.turn.player, ms = Nothing } :: game.solved
                                                         , lastTurn = Just { last | inPlay = Nothing }
                                                     }
                                                 )
@@ -728,7 +773,7 @@ apply ctx action room =
                                         { game | stage = Over, lastTurn = Nothing }
 
                                      else
-                                        { game | round = game.round + 1, bowl = Dict.keys game.words, stage = Between, lastTurn = Nothing }
+                                        openRound room { game | stage = Between, lastTurn = Nothing }
                                     )
                         }
                         |> shuffleBowl
@@ -813,6 +858,40 @@ onThings change room =
             room
 
 
+{-| Whoever is winning, once a game is over. Nobody is before that.
+-}
+winners : Room -> List PlayerId
+winners room =
+    case room.phase of
+        Playing game ->
+            let
+                scores =
+                    List.indexedMap (\team _ -> ( team, teamScore team game )) room.teamNames
+
+                best =
+                    List.map Tuple.second scores |> List.maximum |> Maybe.withDefault 0
+            in
+            if game.stage == Over && best > 0 then
+                Dict.filter (\_ p -> List.member ( p.team, best ) scores) room.players |> Dict.keys
+
+            else
+                []
+
+        PlayingThings game ->
+            if game.state.stage == Things.Over then
+                Dict.keys room.players
+                    |> List.map (\id -> { id = id, points = Dict.get id game.state.points |> Maybe.withDefault 0 })
+                    |> Things.leader
+                    |> List.filter (\p -> p.points > 0)
+                    |> List.map .id
+
+            else
+                []
+
+        Lobby ->
+            []
+
+
 canStartThings : Int -> Bool
 canStartThings people =
     people >= Things.fewestPlayers
@@ -835,14 +914,27 @@ startThings room =
 -- LOBBY
 
 
-{-| Keep the words, drop the game.
+{-| Keep the words, drop the game. A finished game counts towards the night.
 -}
 backToLobby : Room -> Room
 backToLobby room =
     { room
         | phase = Lobby
         , history = []
-        , players = Dict.map (\_ p -> { p | cluesGiven = 0 }) room.players
+        , players =
+            Dict.map
+                (\id p ->
+                    { p
+                        | cluesGiven = 0
+                        , wins =
+                            if List.member id (winners room) then
+                                p.wins + 1
+
+                            else
+                                p.wins
+                    }
+                )
+                room.players
         , promptsSeen =
             case room.phase of
                 PlayingThings game ->
@@ -892,6 +984,9 @@ join session name wantedEmblem room =
                     , words = []
                     , finalized = False
                     , cluesGiven = 0
+                    , wins = 0
+                    , shows = 0
+                    , showedAt = 0
                     }
                     room.players
         }
@@ -1029,6 +1124,8 @@ startGame room =
                         , turnCount = 0
                         , lastTurn = Nothing
                         , stage = Between
+                        , wordTimes = Dict.empty
+                        , wordSince = turnLengthMs
                         }
             }
 
@@ -1094,10 +1191,21 @@ guessed now word room game turn =
 
             else
                 let
+                    timed =
+                        timeWord now turn game
+
                     scored =
-                        { game
+                        { timed
                             | bowl = rest
-                            , solved = { word = word, team = turn.team, round = game.round, turn = turn.id } :: game.solved
+                            , solved =
+                                { word = word
+                                , team = turn.team
+                                , round = game.round
+                                , turn = turn.id
+                                , by = turn.player
+                                , ms = Dict.get word timed.wordTimes
+                                }
+                                    :: game.solved
                         }
 
                     left =
@@ -1115,13 +1223,13 @@ guessed now word room game turn =
                         , players = countClue 1 turn.player room.players
                     }
 
-                else if left < 1000 then
+                else if left < 1000 || room.teamBehindStarts then
                     endTurn scored turn remembered
 
                 else
                     shuffleBowl
                         { remembered
-                            | phase = Playing (refillIfEmpty { scored | stage = RoundBreak { turn | clock = Paused left } })
+                            | phase = Playing (refillIfEmpty room { scored | stage = RoundBreak { turn | clock = Paused left } })
                         }
 
         _ ->
@@ -1135,7 +1243,7 @@ endTurn game turn room =
             | players = countClue 1 turn.player room.players
             , phase =
                 Playing
-                    (refillIfEmpty
+                    (refillIfEmpty room
                         { game
                             | stage = Between
                             , upTeam = nextTeam turn.team room
@@ -1159,8 +1267,8 @@ endTurn game turn room =
 
 {-| An empty bowl means the round is done: move on with every word back in.
 -}
-refillIfEmpty : Game -> Game
-refillIfEmpty game =
+refillIfEmpty : Room -> Game -> Game
+refillIfEmpty room game =
     if not (List.isEmpty game.bowl) then
         game
 
@@ -1168,7 +1276,56 @@ refillIfEmpty game =
         { game | stage = Over, lastTurn = Nothing }
 
     else
-        { game | round = game.round + 1, bowl = Dict.keys game.words }
+        openRound room game
+
+
+{-| Every word goes back in. The team that's up stays up, unless the room chose
+to let whoever is behind go first.
+-}
+openRound : Room -> Game -> Game
+openRound room game =
+    let
+        count =
+            List.length room.teamNames
+
+        inTurn =
+            List.range 0 (count - 1)
+                |> List.map (\step -> modBy count (game.upTeam + step))
+                |> List.filter (\team -> teamSize team room > 0)
+
+        fewest =
+            List.map (\team -> teamScore team game) inTurn |> List.minimum |> Maybe.withDefault 0
+    in
+    { game
+        | round = game.round + 1
+        , bowl = Dict.keys game.words
+        , upTeam =
+            if room.teamBehindStarts then
+                List.filter (\team -> teamScore team game == fewest) inTurn |> List.head |> Maybe.withDefault game.upTeam
+
+            else
+                game.upTeam
+    }
+
+
+{-| Put the time since the word in play came up on its tally. This follows the
+turn's clock, so pauses and added time don't count.
+-}
+timeWord : Int -> Turn -> Game -> Game
+timeWord now turn game =
+    let
+        left =
+            remainingMs now turn.clock
+    in
+    case ( game.stage, game.bowl ) of
+        ( Guessing _, word :: _ ) ->
+            { game
+                | wordTimes = Dict.update word (Maybe.withDefault 0 >> (+) (max 0 (game.wordSince - left)) >> Just) game.wordTimes
+                , wordSince = left
+            }
+
+        _ ->
+            game
 
 
 shuffleBowl : Room -> Room
@@ -1222,7 +1379,7 @@ tick now room =
                     case turn.clock of
                         Running end ->
                             if now >= end + graceMs then
-                                endTurn game turn (remember game room)
+                                endTurn (timeWord now turn game) turn (remember game room)
 
                             else
                                 room
@@ -1235,6 +1392,13 @@ tick now room =
 
         _ ->
             room
+
+
+{-| Long enough to see a creature do its thing before it can go again.
+-}
+showOffRestMs : Int
+showOffRestMs =
+    3000
 
 
 graceMs : Int
@@ -1282,6 +1446,7 @@ undo now game room =
                     { old
                         | stage = Guessing { turn | clock = Paused (max 10000 (remainingMs now turn.clock)) }
                         , turnCount = game.turnCount
+                        , wordSince = max 10000 (remainingMs now turn.clock)
                     }
 
                 turnWasCounted =

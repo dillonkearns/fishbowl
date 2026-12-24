@@ -28,7 +28,7 @@ To see all nineteen creatures and their movements, open `/creatures`.
 elm-test --compiler $(which lamdera)
 ```
 
-- `tests/GameTests.elm` and `tests/ThingsTests.elm` cover the rules.
+- `tests/GameTests.elm`, `tests/ThingsTests.elm` and `tests/LivelierTests.elm` cover the rules.
 - `tests/FamilyNight.elm` plays whole games with several phones connected to one server. To step
   through those games and see every phone's screen, run `lamdera live` and open `/tests/FamilyNight.elm`.
 
@@ -36,9 +36,11 @@ elm-test --compiler $(which lamdera)
 
 - `src/Game.elm`: the room and every rule of Fishbowl, as plain functions.
 - `src/Things.elm`: every rule of Things. `src/Prompts.elm` is its list of prompts.
-- `src/ThingsView.elm`: what each phone may know in Things. Answers only go to the judge's phone.
+- `src/ThingsView.elm`: what each phone may know in Things. Answers only go to the judge's phone until they are guessed.
 - `src/ThingsScreens.elm`, `src/ThingsStyle.elm`: the screens for Things. `src/Ui.elm` has the pieces both games use.
 - `src/RoomView.elm`: what each phone may know. Words only go to the phone giving clues.
 - `src/Backend.elm`: the rooms, and the clock that everyone follows.
 - `src/View.elm`, `src/Style.elm`: the screens.
 - `src/Bowl.elm`, `src/Creature.elm`: the drawings.
+- `src/Sounds.elm`: which sound goes with which change in the room. `elm-pkg-js-includes.js` makes the sounds.
+- `src/Finale.elm`, `src/Awards.elm`: the ending and its awards. `src/Standing.elm` is the line above the scores.

@@ -34,6 +34,12 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 - The host picks the game in the lobby, before anyone writes, and can switch after a game with everyone still in the room.
 - Things needs three people. The judge rotates, anyone can take over before the prompt is picked, and a host can move judging to another phone at any time.
 - In Things, one point goes to whoever guessed, none to the writer, and the judge can guess too. There is no fixed length; the host ends it.
+- Things shows an answer, its writer and who got it to the whole room once it has been guessed.
+- Team members and hosts can name a team in the lobby.
+- The host can let the team that is behind start each round. It is off by default.
+- Fishbowl ends with up to three awards, worth no points. There is no ranking of individuals in Fishbowl.
+- Wins are kept for each person while the room lasts, across both games.
+- The shared screen plays creature voices and game sounds, and can be muted.
 - No existing users or data to preserve.
 
 ## Product Principles
@@ -41,7 +47,7 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 2. Every state has a way out, and the host can always reach it.
 3. Any phone can do any job.
 4. Joining takes seconds and needs no explanation.
-5. Secrets stay secret: only the clue giver's phone ever receives the current word. In Things, only the judge's phone receives the answers, and it isn't told who wrote one until it has been guessed.
+5. Secrets stay secret: only the clue giver's phone ever receives the current word. In Things, only the judge's phone receives the answers, and nobody is told who wrote one until it has been guessed.
 
 ## Accessibility & Inclusion
 Time and words left must be readable from across a room. Honor reduced motion.

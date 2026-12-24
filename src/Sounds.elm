@@ -1,0 +1,210 @@
+module Sounds exposing (Sound(..), between, encode)
+
+{-| What to play when the room changes. Only the shared screen makes these, so
+that a room full of phones doesn't all pop at once. The sounds themselves are in
+elm-pkg-js-includes.js.
+-}
+
+import Game exposing (PlayerId)
+import Json.Encode as Encode
+import RoomView exposing (Moment(..), RoomView)
+import ThingsView
+
+
+type Sound
+    = -- A creature's own noise, after a wait in milliseconds.
+      Voice Int Int
+    | -- A guessed answer surfacing, then its writer's creature.
+      Reveal Int
+    | Pop
+    | Splash
+    | Tick
+    | Buzz
+    | Finale
+
+
+encode : Sound -> List ( String, Encode.Value )
+encode sound =
+    let
+        named name more =
+            ( "do", Encode.string "sound" ) :: ( "name", Encode.string name ) :: more
+    in
+    case sound of
+        Voice creature wait ->
+            named "voice" [ ( "creature", Encode.int creature ), ( "wait", Encode.int wait ) ]
+
+        Reveal creature ->
+            named "reveal" [ ( "creature", Encode.int creature ) ]
+
+        Pop ->
+            named "pop" []
+
+        Splash ->
+            named "splash" []
+
+        Tick ->
+            named "tick" []
+
+        Buzz ->
+            named "buzz" []
+
+        Finale ->
+            named "finale" []
+
+
+between : { shared : Bool } -> RoomView -> RoomView -> List Sound
+between { shared } before after =
+    if shared && before.code == after.code then
+        List.concat [ people before after, fishbowl before after, things before after ]
+
+    else
+        []
+
+
+people : RoomView -> RoomView -> List Sound
+people before after =
+    List.filterMap
+        (\person ->
+            case List.filter (\old -> old.id == person.id) before.people of
+                old :: _ ->
+                    if person.shows > old.shows then
+                        Just (Voice person.emblem 0)
+
+                    else
+                        Nothing
+
+                [] ->
+                    Just (Voice person.emblem 0)
+        )
+        after.people
+
+
+voice : RoomView -> Int -> Maybe PlayerId -> List Sound
+voice room wait player =
+    List.filter (\person -> Just person.id == player) room.people
+        |> List.map (\person -> Voice person.emblem wait)
+
+
+fishbowl : RoomView -> RoomView -> List Sound
+fishbowl before after =
+    let
+        moment =
+            .game >> Maybe.map .moment
+
+        guessing room =
+            case moment room of
+                Just (Guessing _) ->
+                    True
+
+                _ ->
+                    False
+
+        breaking room =
+            case moment room of
+                Just (BetweenRounds _) ->
+                    True
+
+                _ ->
+                    False
+
+        up room =
+            case ( room.game, moment room ) of
+                ( Just game, Just BetweenTurns ) ->
+                    game.suggested
+
+                ( _, Just (GettingReady turn) ) ->
+                    turn.player
+
+                _ ->
+                    Nothing
+
+        round =
+            .game >> Maybe.map .round >> Maybe.withDefault 0
+
+        left =
+            .game >> Maybe.map .wordsLeft >> Maybe.withDefault 0
+
+        emptied =
+            guessing before && (breaking after || (round after > round before && moment after == Just BetweenTurns))
+    in
+    if moment after == Just GameOver then
+        if moment before == Just GameOver then
+            []
+
+        else
+            [ Finale ]
+
+    else
+        List.concat
+            [ if emptied then
+                [ Splash ]
+
+              else if guessing before && guessing after && round before == round after && left after < left before then
+                [ Pop ]
+
+              else
+                []
+            , if up after /= up before then
+                -- Let the buzzer or the splash finish first.
+                voice after
+                    (if guessing before then
+                        1300
+
+                     else
+                        0
+                    )
+                    (up after)
+
+              else
+                []
+            ]
+
+
+things : RoomView -> RoomView -> List Sound
+things before after =
+    let
+        moment =
+            .things >> Maybe.map .moment
+
+        judging room =
+            case moment room of
+                Just (ThingsView.ChoosingPrompt _) ->
+                    room.things |> Maybe.andThen .judge
+
+                _ ->
+                    Nothing
+
+        revealed room =
+            case moment room of
+                Just (ThingsView.ReadingAnswers reading) ->
+                    reading.revealed
+
+                _ ->
+                    Nothing
+    in
+    if moment after == Just ThingsView.GameOver then
+        if moment before == Just ThingsView.GameOver then
+            []
+
+        else
+            [ Finale ]
+
+    else
+        List.concat
+            [ if judging after /= judging before then
+                voice after 0 (judging after)
+
+              else
+                []
+            , case revealed after of
+                Just answer ->
+                    if Maybe.map .id (revealed before) == Just answer.id then
+                        []
+
+                    else
+                        List.filter (\person -> person.id == answer.writtenBy) after.people
+                            |> List.map (.emblem >> Reveal)
+
+                Nothing ->
+                    []
+            ]
