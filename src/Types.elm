@@ -48,6 +48,7 @@ type RoomStatus
     | Opening String
     | Missing String
     | InRoom RoomView
+    | MeetingRegulars { inBowl : Int, times : Int }
 
 
 type HostTab
@@ -67,6 +68,7 @@ type FrontendMsg
     | PressedOpenCode
     | TypedName String
     | PickedCreature Int
+    | ShowedOff Int
     | PressedJoin
     | PressedWatch
     | PressedAddPerson

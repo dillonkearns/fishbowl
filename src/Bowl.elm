@@ -1,4 +1,4 @@
-module Bowl exposing (view)
+module Bowl exposing (view, withTeam)
 
 {-| The fishbowl. Water shows how much time is left (or how many words are
 written), and there is one bubble in it for every word.
@@ -30,6 +30,27 @@ bottom =
 
 view : Bowl -> Html msg
 view bowl =
+    draw bowl (List.indexedMap (swimmer (List.length bowl.creatures)) bowl.creatures)
+
+
+{-| The bowl during a turn: whoever is giving clues in the middle, with the
+people guessing around them. `creatures` holds the ones guessing.
+-}
+withTeam : Int -> Bowl -> Html msg
+withTeam giver bowl =
+    draw bowl (List.indexedMap teammate (List.take 4 bowl.creatures) ++ [ { creature = giver, size = 150, dx = 0, dy = -14 } ])
+
+
+type alias Swimmer =
+    { creature : Int
+    , size : Float
+    , dx : Float
+    , dy : Float
+    }
+
+
+draw : Bowl -> List Swimmer -> Html msg
+draw bowl swimmers =
     let
         level =
             clamp 0 1 bowl.level
@@ -48,7 +69,7 @@ view bowl =
             , Svg.path [ A.fill "#46b36b", A.d "M84 372c-12-40 12-52 2-88 20 24 8 52 20 88zM112 372c-6-26 10-36 6-58 14 18 6 38 14 58zM300 372c-2-34 18-46 10-76 18 24 8 46 12 76z" ] []
             , Svg.path [ A.fill "#ffdf8a", A.d "M0 372v-30c40-14 80 4 122-4 50-10 86-8 130 2 50 10 96-10 148 2v30z" ] []
             , Svg.g [] (List.range 0 (bowl.mostBubbles - 1) |> List.map (\i -> bubble surface (i < bowl.bubbles) i))
-            , Svg.g [] (List.indexedMap (swimmer surface (List.length bowl.creatures)) bowl.creatures)
+            , Svg.g [] (List.map (swim surface) swimmers)
             ]
         , Svg.path [ A.fill "none", A.stroke "#ffffff", A.strokeWidth "8", A.strokeOpacity "0.6", A.strokeLinecap "round", A.d "M62 118c-16 30-20 66-12 98M56 240c2 8 5 16 9 23" ] []
         , Svg.rect [ A.x "78", A.y "26", A.width "244", A.height "20", A.rx "10", A.fill "#ffffff" ] []
@@ -67,22 +88,22 @@ wave color class y =
         ]
 
 
-swimmer : Float -> Int -> Int -> Int -> Svg msg
-swimmer surface count index creature =
+swimmer : Int -> Int -> Int -> Swimmer
+swimmer count index creature =
     let
         size =
             case count of
                 1 ->
-                    128
+                    154
 
                 2 ->
-                    104
+                    124
 
                 3 ->
-                    92
+                    110
 
                 _ ->
-                    78
+                    94
 
         ( dx, dy ) =
             if count == 1 then
@@ -104,12 +125,43 @@ swimmer surface count index creature =
 
                     _ ->
                         ( 96, 50 )
-
-        -- Swim mid-water while there is some, then settle on the sand.
-        depth =
-            min (bottom - size * 0.42) (surface + max (size * 0.5) ((bottom - surface) * 0.48) + dy)
     in
-    Creature.placed { x = 200 + dx, y = depth, size = size } creature
+    { creature = creature, size = size, dx = dx, dy = dy }
+
+
+teammate : Int -> Int -> Swimmer
+teammate index creature =
+    let
+        ( dx, dy ) =
+            case index of
+                0 ->
+                    ( -106, 50 )
+
+                1 ->
+                    ( 106, 40 )
+
+                2 ->
+                    ( -100, -52 )
+
+                _ ->
+                    ( 100, -60 )
+    in
+    { creature = creature, size = 84, dx = dx, dy = dy }
+
+
+{-| Mid-water while there is some, then settled on the sand. The glass curves
+in towards the bottom, so anyone near the side drifts in as they sink.
+-}
+swim : Float -> Swimmer -> Svg msg
+swim surface { creature, size, dx, dy } =
+    let
+        y =
+            min (bottom - size * 0.36 - abs dx * 0.14) (surface + max (size * 0.42) ((bottom - surface) * 0.48) + dy)
+
+        room =
+            max 0 (sqrt (max 0 (172 * 172 - (y - 200) * (y - 200))) - size * 0.45)
+    in
+    Creature.placed { x = 200 + clamp -room room dx, y = y, size = size } creature
 
 
 bubble : Float -> Bool -> Int -> Svg msg

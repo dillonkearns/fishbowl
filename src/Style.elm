@@ -85,6 +85,19 @@ label { font-weight: 700; font-size: 21px; }
 .code-row input::placeholder { text-transform: none; }
 .notice { background: var(--sun); padding: 14px 22px; border-radius: 28px; font-weight: 600; }
 
+/* The regulars */
+.regulars { padding: var(--safe-t) var(--safe-r) calc(var(--safe-b) + 12px) var(--safe-l); display: grid; gap: 28px; align-content: start; }
+.regulars-bowl { display: grid; gap: 10px; align-content: start; }
+.regulars-bowl h1 { font-size: 46px; letter-spacing: -.03em; }
+.regulars-bowl .bowl { display: block; width: min(100%, 460px); margin: 6px auto 0; }
+.regulars-tank { background: #1f8fcb; border-radius: 72px 96px 80px 104px / 84px 72px 100px 76px; padding: 34px 18px 38px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 10px; }
+.regular { display: grid; justify-items: center; align-content: start; line-height: 1.2; color: var(--white); font-size: 16px; font-weight: 600; }
+.regular .bob { width: min(100%, 138px); }
+.regular-name { font-weight: 800; font-size: 20px; margin-top: 4px; }
+.regular:nth-child(3n) .bob { animation-delay: -1.1s; }
+.regular:nth-child(3n + 1) .bob { animation-delay: -2.2s; }
+.regular:focus-visible { outline: 4px solid var(--sun); outline-offset: 4px; border-radius: 40px; }
+
 /* Room shell */
 .room { display: flex; }
 .stage { flex: 1; min-width: 0; position: relative; container: stage / inline-size; }
@@ -98,7 +111,7 @@ label { font-weight: 700; font-size: 21px; }
 .join-kind { position: absolute; right: 18px; bottom: -14px; background: var(--white); font-weight: 700; padding: 6px 18px; border-radius: 999px; }
 .join-pick { display: grid; gap: 12px; }
 .choices { display: grid; grid-template-columns: repeat(4, minmax(0, 78px)); justify-content: space-between; gap: 8px; }
-.choice { aspect-ratio: 1; padding: 9px; border-radius: 50%; background: #eefbfc; border: 4px solid transparent; }
+.choice { aspect-ratio: 1; padding: 2px; border-radius: 50%; background: #eefbfc; border: 4px solid transparent; }
 .choice.chosen { background: var(--white); border-color: var(--ink); }
 .choice:disabled { opacity: .28; }
 .join-go { display: grid; justify-items: center; gap: 4px; position: sticky; bottom: 0; padding: 10px 0 var(--safe-b); background: var(--glass); }
@@ -133,8 +146,10 @@ label { font-weight: 700; font-size: 21px; }
 .tank:nth-child(even) { border-radius: 44px 70px 48px 66px / 60px 46px 66px 46px; }
 .shoal { display: flex; flex-wrap: wrap; gap: 12px 10px; margin-top: 12px; }
 .swimmer { width: 84px; display: grid; align-content: start; justify-items: center; gap: 4px; animation: arrive .7s var(--out); }
-.swimmer-bubble { position: relative; width: 72px; height: 72px; padding: 9px; border-radius: 50%; background: #effcfd; }
+.swimmer-bubble { position: relative; width: 72px; height: 72px; padding: 3px; border-radius: 50%; background: #effcfd; }
 .swimmer-bubble::after { content: ""; position: absolute; left: 12px; top: 11px; width: 13px; height: 9px; border-radius: 50%; background: var(--white); transform: rotate(-38deg); }
+.swimmer-bubble .creature { position: relative; z-index: 1; }
+.swimmer .tick { z-index: 2; }
 .swimmer.writing .swimmer-bubble { background: transparent; box-shadow: inset 0 0 0 3px #effcfd; }
 .swimmer.writing .creature { opacity: .55; }
 .swimmer-name { font-weight: 700; font-size: 16px; line-height: 1.1; max-width: 100%; text-align: center; overflow-wrap: anywhere; }
@@ -205,7 +220,7 @@ label { font-weight: 700; font-size: 21px; }
 .under { font-size: 19px; font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 5px 18px; border-radius: 999px; font-weight: 700; background: #ffffff8c; border: 3px solid transparent; }
-.chip .creature { width: 34px; margin-left: -8px; }
+.chip .creature { width: 40px; margin-left: -8px; }
 .chip.chosen { background: var(--white); border-color: var(--ink); }
 .host .chip { background: var(--team); }
 
@@ -249,7 +264,7 @@ label { font-weight: 700; font-size: 21px; }
 .points-total { text-align: center; font-weight: 900; font-size: 25px; font-variant-numeric: tabular-nums; }
 .people { display: grid; gap: 6px; }
 .person-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; text-align: left; font-weight: 700; }
-.person-creature { width: 48px; height: 48px; padding: 6px; border-radius: 50%; background: var(--team); flex: none; }
+.person-creature { width: 48px; height: 48px; padding: 2px; border-radius: 50%; background: var(--team); flex: none; }
 .person-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .person-note { font-weight: 500; font-size: 16px; color: var(--soft); }
 .person-actions { display: grid; gap: 10px; padding: 4px 0 14px; }
@@ -355,12 +370,109 @@ label { font-weight: 700; font-size: 21px; }
 
 @keyframes drift { to { transform: translateX(-200px); } }
 @keyframes bob { 0%, 100% { transform: translateY(-3px) rotate(-2.5deg); } 50% { transform: translateY(4px) rotate(2.5deg); } }
-.bob { transform-origin: 60px 60px; }
+.bob { transform-origin: 66px 66px; }
+.placed .bob { animation-delay: calc(var(--from) * -7s); }
 @keyframes surface { from { transform: translateY(46px) scale(.9); clip-path: inset(34% 6% 0 6% round 100px); } to { transform: none; clip-path: inset(0 round 90px); } }
 @keyframes arrive { from { transform: translateY(26px) scale(.7); } }
 .arrive { animation: arrive .6s var(--out); }
 @keyframes rise { from { transform: translateY(40%); } }
 @keyframes hurry { 0% { transform: scale(1.05); } 60%, 100% { transform: none; } }
+@media (min-width: 860px) {
+  .regulars { grid-template-columns: minmax(320px, 5fr) 8fr; gap: 36px; }
+  .regulars-bowl { position: sticky; top: var(--safe-t); }
+  .regulars-tank { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* What each regular does every so often. --every is how often; the movement is
+   the last fifth of it, so one lasts about two seconds. --from is how far in
+   they start, so that nobody moves at the same time as anybody else. */
+.cast-0 { --every: 11s; --from: .10; }
+.cast-1 { --every: 12s; --from: .47; }
+.cast-2 { --every: 10s; --from: .14; }
+.cast-3 { --every: 13s; --from: .51; }
+.cast-4 { --every: 12s; --from: .18; }
+.cast-5 { --every: 9s; --from: .55; }
+.cast-6 { --every: 11s; --from: .22; }
+.cast-7 { --every: 14s; --from: .59; }
+.cast-8 { --every: 13s; --from: .26; }
+.cast-9 { --every: 10s; --from: .63; }
+.cast-10 { --every: 12s; --from: .30; }
+.cast-11 { --every: 11s; --from: .67; }
+.cast-12 { --every: 12s; --from: .34; }
+.cast-13 { --every: 9s; --from: .01; }
+.cast-14 { --every: 14s; --from: .38; }
+.cast-15 { --every: 13s; --from: .05; }
+.showing-off .creature, .showing-off .placed { --from: .78; }
+.blink, .glasses, .bowler, .puff, .paint, .bell, .trail, .stetson, .straw, .snooze, .bank, .scarf, .brows, .hook, .note, .aria, .arm-left, .arm-right, .jab, .cross, .hips, .quiff, .shades, .gills-left, .gills-right, .cap, .moustache, .shiver, .blower, .lure, .star { animation: var(--every) ease-in-out calc(var(--every) * var(--from) * -1) infinite; }
+.blink { opacity: 0; animation-name: blink; animation-duration: calc(var(--every) * .43); animation-timing-function: linear; }
+.cast-15 .blink { animation-name: flutter; animation-duration: var(--every); }
+@keyframes blink { 0%, 95.4% { opacity: 0; } 95.5%, 98.4% { opacity: 1; } 98.5%, 100% { opacity: 0; } }
+@keyframes flutter { 0%, 82.9%, 84.1%, 84.9%, 86.1%, 86.9%, 89.1%, 100% { opacity: 0; } 83%, 84%, 85%, 86%, 87%, 89% { opacity: 1; } }
+
+.glasses { animation-name: glasses; }
+@keyframes glasses { 0%, 80%, 95%, 100% { transform: none; } 87%, 91% { transform: translateY(6px); } 93.5% { transform: translateY(-2px); } }
+.puff { transform-origin: 60px 100px; animation-name: puff; }
+.bowler { transform-origin: 58px 30px; animation-name: bowler; }
+@keyframes puff { 0%, 80%, 97%, 100% { transform: none; } 84%, 90% { transform: scale(1.07, 1.06); } 94% { transform: scale(.985, .99); } }
+@keyframes bowler { 0%, 80%, 98%, 100% { transform: none; } 84%, 90% { transform: translateY(-7px) rotate(4deg); } 95% { transform: translateY(1px) rotate(-1deg); } }
+.paint { transform-origin: 92px 84px; animation-name: paint; }
+@keyframes paint { 0%, 80%, 96%, 100% { transform: none; } 83% { transform: rotate(9deg); } 86% { transform: rotate(-3deg); } 89% { transform: rotate(10deg); } 92% { transform: rotate(-2deg); } }
+.bell { transform-origin: 60px 74px; animation-name: bell; }
+.trail { transform-origin: 60px 70px; animation-name: trail; }
+@keyframes bell { 0%, 80%, 98%, 100% { transform: none; } 86% { transform: scale(1.05, .92); } 91% { transform: translateY(-5px) scale(.97, 1.04); } }
+@keyframes trail { 0%, 80%, 100% { transform: none; } 86% { transform: scaleY(.9); } 91% { transform: translateY(-3px) scaleY(1.1); } 95% { transform: skewX(4deg); } }
+.stetson { transform-origin: 34px 30px; animation-name: stetson; }
+.straw { transform-origin: 104px 66px; animation-name: straw; }
+@keyframes stetson { 0%, 80%, 97%, 100% { transform: none; } 85%, 90% { transform: translateY(3px) rotate(11deg); } }
+@keyframes straw { 0%, 88%, 100% { transform: none; } 91%, 96% { transform: rotate(-26deg); } 93.5% { transform: rotate(6deg); } }
+.snooze { transform-origin: 70px 75px; animation-name: snooze; }
+@keyframes snooze { 0%, 45% { transform: scale(.72); opacity: 1; } 22%, 67% { transform: scale(1.05); } 86% { transform: scale(1.75); opacity: 1; } 86.8% { transform: scale(2.1); opacity: 0; } 87.6% { transform: scale(.05); opacity: 0; } 88% { transform: scale(.05); opacity: 1; } 100% { transform: scale(.72); } }
+.bank { transform-origin: 60px 60px; animation-name: bank; }
+.scarf { transform-origin: 82px 92px; animation-name: scarf; }
+@keyframes bank { 0%, 80%, 100% { transform: none; } 86% { transform: rotate(-13deg) translateY(-4px); } 93% { transform: rotate(9deg) translateY(2px); } }
+@keyframes scarf { 0%, 80%, 100% { transform: none; } 83%, 89%, 95% { transform: rotate(-12deg) scaleX(1.08); } 86%, 92% { transform: rotate(9deg); } }
+.brows { animation-name: brows; }
+.hook { transform-origin: 83px 6px; animation-name: hook; }
+@keyframes brows { 0%, 80%, 95%, 100% { transform: none; } 84%, 91% { transform: translateY(-6px); } }
+@keyframes hook { 0%, 80%, 100% { transform: none; } 84% { transform: rotate(-16deg); } 88% { transform: rotate(12deg); } 92% { transform: rotate(-7deg); } 96% { transform: rotate(3deg); } }
+.aria { transform-origin: 60px 60px; animation-name: aria; }
+.arm-left { transform-origin: 26px 58px; animation-name: arm-left; }
+.arm-right { transform-origin: 94px 58px; animation-name: arm-right; }
+.note { transform-origin: 108px 12px; animation-name: note; }
+@keyframes aria { 0%, 80%, 97%, 100% { transform: none; } 83%, 87%, 91% { transform: scale(1.1, 1.16); } 85%, 89%, 93% { transform: scale(1.06, 1.1); } }
+@keyframes arm-left { 0%, 80%, 98%, 100% { transform: none; } 84%, 93% { transform: rotate(20deg); } }
+@keyframes arm-right { 0%, 80%, 98%, 100% { transform: none; } 84%, 93% { transform: rotate(-20deg); } }
+@keyframes note { 0%, 80%, 100% { transform: none; opacity: 1; } 93% { transform: translate(6px, -16px) rotate(12deg); opacity: 0; } 93.5% { transform: translate(-6px, 10px) scale(.6); opacity: 0; } }
+.jab { transform-origin: 8px 60px; animation-name: jab; }
+.cross { transform-origin: 112px 60px; animation-name: cross; }
+@keyframes jab { 0%, 80%, 87%, 100% { transform: none; } 82% { transform: translate(-3px, 4px); } 84% { transform: translate(9px, -9px) scale(1.18); } }
+@keyframes cross { 0%, 86%, 94%, 100% { transform: none; } 88% { transform: translate(3px, 4px); } 90.5% { transform: translate(-9px, -9px) scale(1.18); } }
+.hips { transform-origin: 60px 74px; animation-name: hips; }
+.quiff { transform-origin: 60px 40px; animation-name: quiff; }
+@keyframes hips { 0%, 80%, 98%, 100% { transform: none; } 83%, 91% { transform: translateX(-4px) rotate(9deg); } 87%, 95% { transform: translateX(4px) rotate(-8deg); } }
+@keyframes quiff { 0%, 80%, 100% { transform: none; } 84%, 92% { transform: rotate(-5deg) scaleY(1.03); } 88%, 96% { transform: rotate(5deg); } }
+.shades { animation-name: shades; }
+.gills-left { transform-origin: 24px 58px; animation-name: gills-left; }
+.gills-right { transform-origin: 96px 58px; animation-name: gills-right; }
+@keyframes shades { 0%, 80%, 97%, 100% { transform: none; } 84%, 93% { transform: translateY(13px); } }
+@keyframes gills-left { 0%, 80%, 100% { transform: none; } 85%, 93% { transform: rotate(6deg); } 89% { transform: rotate(-4deg); } }
+@keyframes gills-right { 0%, 80%, 100% { transform: none; } 85%, 93% { transform: rotate(-6deg); } 89% { transform: rotate(4deg); } }
+.moustache { transform-origin: 60px 74px; animation-name: moustache; }
+.cap { transform-origin: 26px 32px; animation-name: cap; }
+@keyframes moustache { 0%, 80%, 92%, 100% { transform: none; } 82%, 86% { transform: rotate(-5deg) translateY(-2px); } 84%, 88% { transform: rotate(5deg) translateY(-2px); } }
+@keyframes cap { 0%, 89%, 99%, 100% { transform: none; } 92%, 95% { transform: rotate(-7deg); } }
+.shiver { animation-name: shiver; animation-timing-function: linear; }
+@keyframes shiver { 0%, 80%, 82%, 84%, 86%, 88%, 90%, 92%, 100% { transform: none; } 81%, 85%, 89% { transform: translateX(-1.8px) rotate(-.6deg); } 83%, 87%, 91% { transform: translateX(1.8px) rotate(.6deg); } }
+.blower { transform-origin: 62px 93px; animation-name: blower; }
+@keyframes blower { 0%, 80%, 97%, 100% { transform: none; } 83%, 90% { transform: rotate(-9deg) scaleX(1.3); } 86.5% { transform: rotate(-9deg) scaleX(1.24); } }
+.lure { transform-origin: 42px 22px; animation-name: lure; }
+.star { transform-origin: 100px 9px; animation-name: star; }
+@keyframes lure { 0%, 80%, 100% { transform: none; } 85% { transform: rotate(-9deg); } 91% { transform: rotate(6deg); } 96% { transform: rotate(-2deg); } }
+@keyframes star { 0%, 80%, 100% { transform: none; } 88% { transform: rotate(72deg) scale(1.3); } 95% { transform: rotate(144deg); } }
+
+/* Small ones are for telling people apart, so they keep still. */
+.choice .creature *, .chip .creature *, .person-creature .creature * { animation: none; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }
   .bubble, button { transition: none; }

@@ -77,6 +77,9 @@ codeIn url =
 openFromUrl : Url -> ( RoomStatus, Command FrontendOnly ToBackend FrontendMsg )
 openFromUrl url =
     case codeIn url of
+        Just "CREATURES" ->
+            ( MeetingRegulars { inBowl = 12, times = 0 }, Command.none )
+
         Just code ->
             ( Opening code, Effect.Lamdera.sendToBackend (OpenRoom code) )
 
@@ -187,6 +190,14 @@ update msg model =
         TypedName name ->
             ( { model | nameDraft = String.left 20 name }, Command.none )
 
+        ShowedOff creature ->
+            case model.room of
+                MeetingRegulars { times } ->
+                    ( { model | room = MeetingRegulars { inBowl = creature, times = times + 1 } }, Command.none )
+
+                _ ->
+                    ( model, Command.none )
+
         PickedCreature creature ->
             ( { model | creature = creature }, Command.none )
 
@@ -268,6 +279,9 @@ currentCode model =
 
         InRoom room ->
             Just room.code
+
+        MeetingRegulars _ ->
+            Nothing
 
 
 ask : Action -> Model -> Command FrontendOnly ToBackend FrontendMsg
