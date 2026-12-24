@@ -25,8 +25,8 @@ plot =
     { left = 14, right = 486, top = 28, bottom = 190 }
 
 
-view : List Story.Point -> Html msg
-view points =
+view : (Int -> String) -> List Story.Point -> Html msg
+view teamClass points =
     let
         final =
             List.reverse points |> List.head |> Maybe.map .totals |> Maybe.withDefault []
@@ -57,7 +57,7 @@ view points =
             List.range 0 (List.length final - 1)
 
         stroke kind team =
-            Svg.path [ class (kind ++ " team-" ++ String.fromInt team), pathLength "1", d (line team) ] []
+            Svg.path [ class (kind ++ " " ++ teamClass team), pathLength "1", d (line team) ] []
 
         -- The numbers keep clear of each other when teams finish close
         -- together. Level teams share one.
@@ -98,7 +98,7 @@ view points =
 
                 circle place team =
                     Svg.circle
-                        [ class ("team-" ++ String.fromInt team)
+                        [ class (teamClass team)
                         , cx (String.fromFloat (plot.right + 16 + 12 * toFloat place))
                         , cy (String.fromFloat at)
                         , r "19"

@@ -6,7 +6,7 @@ import Browser
 import Creature
 import Dict
 import Finale
-import Game exposing (Action(..), Clock(..), Mode(..), PlayerId, TeamId)
+import Game exposing (Action(..), Clock(..), Job(..), Mode(..), PlayerId, TeamId)
 import Graph
 import Hats
 import Html exposing (Html, button, div, h1, h2, p, span, text)
@@ -22,12 +22,13 @@ import RoomView exposing (GameView, LastTurnView, Moment(..), Person, RoomView, 
 import Standing
 import Story
 import Style
+import TeamColor exposing (TeamColor)
 import Things
 import ThingsScreens
 import ThingsStyle
 import Titles
 import Types exposing (..)
-import Ui exposing (confirmation, findPerson, listNames, plural, possessive)
+import Ui exposing (confirmation, findPerson, listNames, plural, possessive, teamClass)
 import Vessel
 
 
@@ -235,11 +236,6 @@ wordsFor player model =
 teamName : RoomView -> TeamId -> String
 teamName room team =
     List.drop team room.teamNames |> List.head |> Maybe.withDefault "Team"
-
-
-teamClass : TeamId -> String
-teamClass team =
-    "team-" ++ String.fromInt team
 
 
 roundTitle : Int -> String
@@ -660,7 +656,7 @@ lobbyScreen model room =
 
         commands =
             if writing == Nothing then
-                List.filter (\boat -> List.any (\mine -> Just mine.id == boat.captain) room.mine) room.fleet
+                List.filter (jobsHere room >> List.isEmpty >> not) room.fleet
 
             else
                 []
@@ -691,7 +687,7 @@ lobbyScreen model room =
                                 ]
 
                               else
-                                List.map (captainsPick room { bigPicture = True }) commands
+                                List.map (teamPicks model room { bigPicture = True }) commands
                              )
                                 ++ [ p [ class "lead" ]
                                         [ text
@@ -730,9 +726,9 @@ lobbyScreen model room =
                 text ""
 
               else
-                div [ class "commands" ] (List.map (captainsPick room { bigPicture = False }) commands)
+                div [ class "commands" ] (List.map (teamPicks model room { bigPicture = False }) commands)
             , div [ class "tanks", Attr.attribute "data-count" (String.fromInt (List.length room.teamNames)) ]
-                (List.indexedMap (tank model room) room.teamNames)
+                (List.indexedMap (\team -> tank model room { namedAbove = List.any (\boat -> boat.team == team && List.any (Tuple.first >> (==) PicksName) (jobsHere room boat)) commands } team) room.teamNames)
             , showOffHint canSteal room
             , if guestDone then
                 doneWriting
@@ -853,7 +849,7 @@ thingsLobby model room =
 
               else
                 text ""
-            , div [ class "tank team-1" ]
+            , div [ class "tank team-lagoon" ]
                 [ if people == 0 then
                     p [] [ text "Nobody yet" ]
 
@@ -1013,69 +1009,257 @@ showOffHint canSteal room =
             ]
 
 
-{-| The first one done gets to pick what the team rides in, and everybody sees
-them change their mind. `bigPicture` is for a phone in somebody's hand; the
-shared screen has the real thing right below.
+{-| Whether anybody on this phone has something to decide about a team.
 -}
-captainsPick : RoomView -> { bigPicture : Bool } -> RoomView.Boat -> Html FrontendMsg
-captainsPick room { bigPicture } boat =
+jobsHere : RoomView -> RoomView.Boat -> List ( Job, PlayerId )
+jobsHere room boat =
+    [ ( PicksRide, boat.captain ), ( PicksColor, boat.painter ), ( PicksName, boat.namer ) ]
+        |> List.filterMap (\( job, holder ) -> Maybe.map (Tuple.pair job) holder)
+        |> List.filter (\( _, holder ) -> List.any (\mine -> mine.id == holder) room.mine)
+
+
+jobsText : List Job -> String
+jobsText jobs =
+    if List.length jobs == 3 then
+        "everything"
+
+    else
+        List.map
+            (\job ->
+                case job of
+                    PicksRide ->
+                        "the ride"
+
+                    PicksColor ->
+                        "the color"
+
+                    PicksName ->
+                        "the name"
+            )
+            jobs
+            |> String.join " and "
+
+
+{-| The early ones get to decide about their team, and everybody sees them change
+their mind. `bigPicture` is for a phone in somebody's hand; the shared screen has
+the real thing right below.
+-}
+teamPicks : FrontendModel -> RoomView -> { bigPicture : Bool } -> RoomView.Boat -> Html FrontendMsg
+teamPicks model room { bigPicture } boat =
     let
         key =
             String.fromInt boat.team
 
-        choice ride =
-            let
-                takenBy =
-                    List.filter (\other -> other.team /= boat.team && other.ride == Just ride) room.fleet |> List.head
-            in
-            button
-                [ classList [ ( "choice", True ), ( "chosen", boat.ride == Just ride ) ]
-                , id ("pick-ride-" ++ key ++ "-" ++ String.replace " " "" (Rides.name ride))
-                , onClick (Did (PickRide boat.team ride))
-                , disabled (takenBy /= Nothing)
-                , Attr.attribute "aria-label"
-                    (case takenBy of
-                        Just other ->
-                            Rides.name ride ++ ", taken by " ++ teamName room other.team
+        ( jobs, holders ) =
+            List.unzip (jobsHere room boat)
 
-                        Nothing ->
-                            Rides.name ride
-                    )
-                , Ui.pressed (boat.ride == Just ride)
-                ]
-                [ Vessel.view ride [] ]
+        has job =
+            List.member job jobs
+
+        nameOf player =
+            findPerson room player |> Maybe.map .name
 
         who =
-            case ( List.map .id room.mine, findPerson room boat.captain ) of
-                ( [ _ ], _ ) ->
-                    "You're the captain"
+            case ( List.length room.mine > 1, List.filter (\mine -> List.member mine.id holders) room.mine ) of
+                ( True, [ one ] ) ->
+                    one.name ++ " picks "
 
-                ( _, Just person ) ->
-                    person.name ++ " is the captain"
+                ( True, several ) ->
+                    listNames (List.map .name several) ++ " pick "
 
                 _ ->
-                    "You're the captain"
+                    "You pick "
+
+        why =
+            if has PicksRide then
+                "First on the team to finish."
+
+            else if has PicksColor then
+                (nameOf boat.captain |> Maybe.withDefault "Somebody") ++ " got the ride."
+
+            else
+                "The ride and the color are taken."
+
+        section label content =
+            if List.length jobs > 1 then
+                div [ class "pick labelled" ] (h2 [] [ text label ] :: content)
+
+            else
+                div [ class "pick" ] content
+
+        caption =
+            if has PicksRide then
+                Maybe.map (\ride -> ( Rides.name ride, Rides.line ride )) boat.ride
+
+            else if has PicksColor then
+                Just ( TeamColor.name boat.color, TeamColor.line boat.color )
+
+            else
+                Nothing
     in
-    div [ class ("captain " ++ teamClass boat.team), id ("captain-" ++ key) ]
+    div [ classList [ ( "captain", True ), ( teamClass room boat.team, True ), ( "busy", List.length jobs > 1 ) ], id ("captain-" ++ key) ]
         [ div [ class "captain-words" ]
-            [ h1 [] [ text who ]
-            , p [] [ text ("First on " ++ teamName room boat.team ++ " to finish, so you pick the ride.") ]
+            [ h1 [] [ text (who ++ jobsText jobs) ]
+            , p [] [ text why ]
             ]
         , case ( bigPicture, boat.ride ) of
             ( True, Just ride ) ->
                 div [ class "captain-ride" ]
-                    [ Vessel.view ride (List.filter (\person -> person.team == boat.team && person.finalized) room.people |> List.map (Ui.look >> Vessel.seat))
+                    [ if has PicksName then
+                        p [ class "captain-name" ] [ text (teamName room boat.team) ]
+
+                      else
+                        text ""
+                    , Vessel.view ride (List.filter (\person -> person.team == boat.team && person.finalized) room.people |> List.map (Ui.look >> Vessel.seat))
                     , div [ class "sea" ]
-                        [ Vessel.wave
-                        , h2 [] [ text (Rides.name ride) ]
-                        , p [] [ text (Rides.line ride) ]
-                        ]
+                        (Vessel.wave
+                            :: (case caption of
+                                    Just ( title, line ) ->
+                                        [ if has PicksName && title == teamName room boat.team then
+                                            -- It's already at the top.
+                                            text ""
+
+                                          else
+                                            h2 [] [ text title ]
+                                        , p [] [ text line ]
+                                        ]
+
+                                    Nothing ->
+                                        []
+                               )
+                        )
                     ]
 
             _ ->
                 text ""
-        , div [ class "rides" ] (List.map choice Rides.all)
+        , if has PicksRide then
+            section "Ride" [ div [ class "rides" ] (List.map (rideChoice room boat) Rides.all) ]
+
+          else
+            text ""
+        , if has PicksColor then
+            section "Color" [ div [ class "colors" ] (List.map (colorChoice room boat) TeamColor.all) ]
+
+          else
+            text ""
+        , if has PicksName then
+            section "Name" (nameChoices model room boat)
+
+          else
+            text ""
         ]
+
+
+rideChoice : RoomView -> RoomView.Boat -> Ride -> Html FrontendMsg
+rideChoice room boat ride =
+    teamChoice room
+        { key = "pick-ride-" ++ String.fromInt boat.team ++ "-" ++ String.replace " " "" (Rides.name ride)
+        , label = Rides.name ride
+        , takenBy = List.filter (\other -> other.team /= boat.team && other.ride == Just ride) room.fleet |> List.head
+        , chosen = boat.ride == Just ride
+        , pick = PickRide boat.team ride
+        , paint = ""
+        }
+        [ Vessel.view ride [] ]
+
+
+{-| A color that's gone has the ride of the team that got it.
+-}
+colorChoice : RoomView -> RoomView.Boat -> TeamColor -> Html FrontendMsg
+colorChoice room boat color =
+    let
+        takenBy =
+            List.filter (\other -> other.team /= boat.team && other.color == color) room.fleet |> List.head
+    in
+    teamChoice room
+        { key = "pick-color-" ++ String.fromInt boat.team ++ "-" ++ TeamColor.name color
+        , label = TeamColor.name color
+        , takenBy = takenBy
+        , chosen = boat.color == color
+        , pick = PickColor boat.team color
+        , paint = TeamColor.class color
+        }
+        [ case takenBy of
+            Just other ->
+                case other.ride of
+                    Just ride ->
+                        Vessel.view ride []
+
+                    Nothing ->
+                        span [ class "taken" ] [ text "Taken" ]
+
+            Nothing ->
+                text ""
+        ]
+
+
+teamChoice : RoomView -> { key : String, label : String, takenBy : Maybe RoomView.Boat, chosen : Bool, pick : Action, paint : String } -> List (Html FrontendMsg) -> Html FrontendMsg
+teamChoice room { key, label, takenBy, chosen, pick, paint } =
+    button
+        [ classList [ ( "choice", True ), ( "chosen", chosen ), ( paint, True ) ]
+        , id key
+        , onClick (Did pick)
+        , disabled (takenBy /= Nothing)
+        , Attr.attribute "aria-label"
+            (case takenBy of
+                Just other ->
+                    label ++ ", taken by " ++ teamName room other.team
+
+                Nothing ->
+                    label
+            )
+        , Ui.pressed chosen
+        ]
+
+
+nameChoices : FrontendModel -> RoomView -> RoomView.Boat -> List (Html FrontendMsg)
+nameChoices model room boat =
+    let
+        key =
+            String.fromInt boat.team
+
+        idea index name =
+            button
+                [ classList [ ( "chip", True ), ( "chosen", teamName room boat.team == name ) ]
+                , id ("pick-name-" ++ key ++ "-" ++ String.fromInt index)
+                , onClick (Did (RenameTeam boat.team name))
+                , Ui.pressed (teamName room boat.team == name)
+                ]
+                [ text name ]
+
+        typed =
+            case model.renaming of
+                Just renaming ->
+                    if renaming.team == boat.team then
+                        renaming.name
+
+                    else
+                        ""
+
+                Nothing ->
+                    ""
+    in
+    [ div [ class "chips" ] (Maybe.map Rides.names boat.ride |> Maybe.withDefault [] |> List.indexedMap idea)
+    , Html.form [ class "name-form", id ("name-form-" ++ key), onSubmit PressedSaveTeamName ]
+        [ Html.input
+            [ id ("name-" ++ key)
+            , Attr.value typed
+            , onInput (PressedRenameTeam boat.team << String.left 20)
+            , Attr.placeholder "Or write your own"
+            , Attr.maxlength 20
+            , Attr.autocomplete False
+            , Attr.attribute "autocapitalize" "words"
+            , Attr.attribute "enterkeyhint" "done"
+            , Attr.attribute "aria-label" "Your own team name"
+            ]
+            []
+        , if String.trim typed == "" then
+            text ""
+
+          else
+            button [ class "round", id ("save-name-" ++ key), Attr.type_ "submit", Attr.attribute "aria-label" "Save the team name" ] [ Icon.check ]
+        ]
+    ]
 
 
 {-| Which of this phone's people would take this person's hat, if anybody can.
@@ -1166,11 +1350,13 @@ robbery room mine advice =
         mine.robbed
 
 
-tank : FrontendModel -> RoomView -> Int -> String -> Html FrontendMsg
-tank model room team name =
+{-| With `namedAbove`, this phone is already being asked for the team's name.
+-}
+tank : FrontendModel -> RoomView -> { namedAbove : Bool } -> Int -> String -> Html FrontendMsg
+tank model room { namedAbove } team name =
     let
         mayRename =
-            room.isHost || List.any (\person -> isMine room person) people
+            not namedAbove && (room.isHost || List.any (\person -> isMine room person) people)
 
         key =
             String.fromInt team
@@ -1178,7 +1364,7 @@ tank model room team name =
         heading =
             case model.renaming of
                 Just renaming ->
-                    if renaming.team == team then
+                    if renaming.team == team && not namedAbove then
                         Html.form [ class "tank-rename", id ("team-form-" ++ key), onSubmit PressedSaveTeamName ]
                             [ Html.input
                                 [ id ("team-name-" ++ key)
@@ -1224,8 +1410,16 @@ tank model room team name =
 
         ( aboard, swimming ) =
             List.partition .finalized people
+
+        dare which =
+            case Maybe.map .upForGrabs boat |> Maybe.withDefault [] of
+                [] ->
+                    text ""
+
+                jobs ->
+                    p [ class "dare" ] [ text (which ++ " done picks " ++ jobsText jobs) ]
     in
-    div [ class ("tank " ++ teamClass team), id ("tank-" ++ key) ]
+    div [ class ("tank " ++ teamClass room team), id ("tank-" ++ key) ]
         (heading
             :: (case ( people, boat |> Maybe.andThen .ride ) of
                     ( [], _ ) ->
@@ -1240,18 +1434,19 @@ tank model room team name =
                             , p [ class "ride-name", id ("ride-" ++ key) ] [ Html.strong [] [ text (Rides.name ride) ], text (" " ++ Rides.line ride) ]
                             , Html.Keyed.node "div"
                                 [ class "crew" ]
-                                (List.map (\person -> ( String.fromInt person.id, sailor room (boat |> Maybe.andThen .captain) person )) aboard)
+                                (List.map (\person -> ( String.fromInt person.id, sailor room boat person )) aboard)
                             , if List.isEmpty swimming then
                                 text ""
 
                               else
                                 shoal { waitsForWords = True } room swimming
+                            , dare "Next one"
                             ]
                         ]
 
                     ( _, Nothing ) ->
                         [ shoal { waitsForWords = True } room people
-                        , p [ class "dare" ] [ text "First one done picks the ride" ]
+                        , dare "First one"
                         ]
                )
         )
@@ -1285,8 +1480,19 @@ hatLands person =
 
 {-| Somebody aboard, by name, in the order they are sitting.
 -}
-sailor : RoomView -> Maybe PlayerId -> Person -> Html FrontendMsg
-sailor room captain person =
+sailor : RoomView -> Maybe RoomView.Boat -> Person -> Html FrontendMsg
+sailor room boat person =
+    let
+        jobs =
+            case boat of
+                Just { captain, painter, namer } ->
+                    [ ( PicksRide, captain ), ( PicksColor, painter ), ( PicksName, namer ) ]
+                        |> List.filter (\( _, holder ) -> holder == Just person.id)
+                        |> List.map Tuple.first
+
+                Nothing ->
+                    []
+    in
     tappable room
         person
         [ class "sailor" ]
@@ -1294,11 +1500,12 @@ sailor room captain person =
             [ text person.name
             , span [ class "aboard", Attr.attribute "role" "img", Attr.attribute "aria-label" "words are in" ] [ Icon.check ]
             ]
-        , if captain == Just person.id then
-            span [ class "sailor-rank" ] [ text "Captain" ]
+        , case jobs of
+            [] ->
+                text ""
 
-          else
-            text ""
+            _ ->
+                span [ class "sailor-rank" ] [ text ("Picks " ++ jobsText jobs) ]
         , honours person
         , stealPill (stealing room person)
         ]
@@ -1505,7 +1712,7 @@ displayScreen model room game turn =
                 , span [] [ text label ]
                 ]
     in
-    div [ classList [ ( "display", True ), ( teamClass turn.team, True ), ( "hurry", left <= 10000 && not paused ) ] ]
+    div [ classList [ ( "display", True ), ( teamClass room turn.team, True ), ( "hurry", left <= 10000 && not paused ) ] ]
         [ water left
         , div [ class "display-numbers" ]
             [ bigSeconds left
@@ -1624,7 +1831,7 @@ betweenScreen room game claimed =
                     game.nextTurnMs
     in
     div [ classList [ ( "between turns", True ), ( "new-round", newRound ) ] ]
-        [ div [ class ("up-next " ++ teamClass game.upTeam), id "up-next" ]
+        [ div [ class ("up-next " ++ teamClass room game.upTeam), id "up-next" ]
             [ div [ class "up-round" ]
                 [ h2 [] [ text ("Round " ++ String.fromInt game.round ++ ": " ++ roundTitle game.round) ]
                 , if newRound then
@@ -1809,7 +2016,7 @@ race counted room game =
                     name ++ ": " ++ String.fromFloat value ++ ";"
             in
             div
-                [ class ("lane " ++ teamClass score.team)
+                [ class ("lane " ++ teamClass room score.team)
                 , id ("lane-" ++ String.fromInt score.team)
                 , Attr.attribute "data-along" (String.fromFloat (along total))
                 , Attr.attribute "style" (place "--at" (along total) ++ place "--from-at" (along before) ++ place "--finish" Race.finish)
@@ -1885,7 +2092,7 @@ teamStory : RoomView -> GameView -> Html msg
 teamStory room game =
     if List.any (\score -> score.total /= 0) game.scores then
         div [ class "story", id "story" ]
-            [ Graph.view game.history
+            [ Graph.view (teamClass room) game.history
             , Html.ul [] (Story.notes room.teamNames game.history |> List.map (\note -> Html.li [] [ text note ]))
             ]
 
@@ -1970,7 +2177,7 @@ overScreen model room game =
         ( title, tint ) =
             case winners of
                 [ winner ] ->
-                    ( teamName room winner.team ++ " wins", teamClass winner.team )
+                    ( teamName room winner.team ++ " wins", teamClass room winner.team )
 
                 _ ->
                     ( "It's a tie", "team-none" )
@@ -2009,7 +2216,7 @@ readyScreen room game turn =
         player =
             findPerson room turn.player
     in
-    div [ class ("ready " ++ teamClass turn.team) ]
+    div [ class ("ready " ++ teamClass room turn.team) ]
         [ div [ class "ready-words" ]
             [ h2 [] [ text ("Round " ++ String.fromInt game.round ++ ": " ++ roundTitle game.round) ]
             , p [ class "lead" ] [ text (roundRule game.round) ]
@@ -2040,7 +2247,7 @@ readyCreature room turn =
 
 nextRoundScreen : FrontendModel -> RoomView -> GameView -> TurnView -> Html FrontendMsg
 nextRoundScreen model room game turn =
-    div [ class ("ready " ++ teamClass turn.team) ]
+    div [ class ("ready " ++ teamClass room turn.team) ]
         [ div [ class "ready-words" ]
             [ h1 [] [ text "You emptied the bowl!" ] ]
         , div [ class "ready-who" ]
@@ -2064,7 +2271,7 @@ nextRoundScreen model room game turn =
 
 
 clueScreen : FrontendModel -> RoomView -> GameView -> TurnView -> Html FrontendMsg
-clueScreen model _ game turn =
+clueScreen model room game turn =
     let
         left =
             msLeft model turn.clock
@@ -2080,7 +2287,7 @@ clueScreen model _ game turn =
             else
                 Nothing
     in
-    div [ classList [ ( "clue", True ), ( teamClass turn.team, True ), ( "hurry", left <= 10000 && not paused ) ] ]
+    div [ classList [ ( "clue", True ), ( teamClass room turn.team, True ), ( "hurry", left <= 10000 && not paused ) ] ]
         [ water left
         , div [ class "clue-top" ]
             [ bigSeconds left
@@ -2325,7 +2532,7 @@ hostNow model room game =
                     (List.indexedMap
                         (\team name ->
                             button
-                                [ classList [ ( "chip", True ), ( teamClass team, True ), ( "chosen", team == game.upTeam ) ]
+                                [ classList [ ( "chip", True ), ( teamClass room team, True ), ( "chosen", team == game.upTeam ) ]
                                 , id ("up-team-" ++ String.fromInt team)
                                 , onClick (Did (SetUpTeam team))
                                 ]
@@ -2345,7 +2552,7 @@ hostNow model room game =
                             key =
                                 String.fromInt score.team
                         in
-                        div [ class ("points " ++ teamClass score.team) ]
+                        div [ class ("points " ++ teamClass room score.team) ]
                             [ span [] [ text (teamName room score.team) ]
                             , button [ class "round", id ("points-minus-" ++ key), onClick (Did (AdjustScore score.team -1)), Attr.attribute "aria-label" ("Take a point from " ++ teamName room score.team) ] [ Icon.minus ]
                             , span [ class "points-total" ] [ text (String.fromInt score.total) ]
@@ -2389,10 +2596,10 @@ hostPeople model room =
                         [ class
                             ("person-creature "
                                 ++ (if teams then
-                                        teamClass person.team
+                                        teamClass room person.team
 
                                     else
-                                        "team-1"
+                                        "team-lagoon"
                                    )
                             )
                         ]
@@ -2421,7 +2628,7 @@ hostPeople model room =
                                 (List.indexedMap
                                     (\team name ->
                                         button
-                                            [ classList [ ( "chip", True ), ( teamClass team, True ), ( "chosen", team == person.team ) ]
+                                            [ classList [ ( "chip", True ), ( teamClass room team, True ), ( "chosen", team == person.team ) ]
                                             , id ("move-" ++ String.fromInt person.id ++ "-" ++ String.fromInt team)
                                             , onClick (Did (MovePlayer person.id team))
                                             ]

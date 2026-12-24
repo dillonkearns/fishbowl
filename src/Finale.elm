@@ -207,10 +207,10 @@ reveal room named award =
             case ( named, person ) of
                 ( True, Just winner ) ->
                     if room.things == Nothing then
-                        "team-" ++ String.fromInt winner.team
+                        Ui.teamClass room winner.team
 
                     else
-                        "team-1"
+                        "team-lagoon"
 
                 _ ->
                     "team-wait"

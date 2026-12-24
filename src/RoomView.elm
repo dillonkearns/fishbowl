@@ -23,6 +23,7 @@ import Hats exposing (Hat)
 import Rides exposing (Ride)
 import Set exposing (Set)
 import Story
+import TeamColor exposing (TeamColor)
 import ThingsView exposing (ThingsView)
 
 
@@ -55,11 +56,19 @@ type alias RoomView =
     }
 
 
-{-| One for each team. The captain is whoever finished their words first, and
-the boat turns up when they do.
+{-| One for each team. The captain picks the ride, the painter the color and the
+namer the name, and it can be one person. The ride turns up with the captain.
+`upForGrabs` is what the next one to finish gets to pick.
 -}
 type alias Boat =
-    { team : TeamId, captain : Maybe PlayerId, ride : Maybe Ride }
+    { team : TeamId
+    , color : TeamColor
+    , ride : Maybe Ride
+    , captain : Maybe PlayerId
+    , painter : Maybe PlayerId
+    , namer : Maybe PlayerId
+    , upForGrabs : List Game.Job
+    }
 
 
 type alias Mine =
@@ -207,7 +216,19 @@ forPhone { now, session, here } room =
     , canUndo = not (List.isEmpty room.history)
     , theft = room.theft
     , thefts = room.thefts
-    , fleet = List.indexedMap (\team _ -> { team = team, captain = Game.captain team room, ride = Dict.get team room.rides }) room.teamNames
+    , fleet =
+        List.indexedMap
+            (\team color ->
+                { team = team
+                , color = color
+                , ride = Dict.get team room.rides
+                , captain = Game.captain team room
+                , painter = Game.painter team room
+                , namer = Game.namer team room
+                , upForGrabs = Game.upForGrabs team room
+                }
+            )
+            room.colors
     , awards = Game.awards room
     , game =
         case room.phase of

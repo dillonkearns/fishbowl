@@ -1146,11 +1146,11 @@ tests =
                         [ opensPhone "maya" link handheld <|
                             \maya ->
                                 [ T.group (joins maya "Maya")
-                                , reads dillon "tank-1" "First one done picks the ride"
+                                , reads dillon "tank-1" "First one done picks everything"
                                 , hasNo dillon "ride-1"
                                 , hasNo maya "captain-1"
                                 , T.group (writes maya 2 [ "Karaoke" ])
-                                , reads maya "captain-1" "You're the captain"
+                                , reads maya "captain-1" "You pick everything"
                                 , sees maya "Put your phone away"
                                 , hasNo dillon "captain-1"
                                 , tap maya "pick-ride-1-Couch"
@@ -1164,6 +1164,62 @@ tests =
                                 , tap dillon "start-game"
                                 , reads dillon "lane-0" "Coral"
                                 , dillon.checkView 200 (Query.find [ Selector.id "lane-1" ] >> Query.has [ Selector.attribute (Html.Attributes.attribute "aria-label" "Couch") ])
+                                ]
+                        ]
+                    )
+                ]
+        ]
+    , evening "The lobby: one job each for the early ones, and none for the last"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , T.group (joins dillon "Dillon")
+                , tap dillon "words-minus"
+                , tap dillon "words-minus"
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ T.group (joins maya "Maya")
+                                , opensPhone "sam" link handheld <|
+                                    \sam ->
+                                        [ T.group (joins sam "Sam")
+                                        , opensPhone "jo" link handheld <|
+                                            \jo ->
+                                                [ T.group (joins jo "Jo")
+                                                , opensPhone "nana" link handheld <|
+                                                    \nana ->
+                                                        [ T.group (joins nana "Nana")
+                                                        , reads dillon "tank-0" "First one done picks the ride"
+                                                        , T.group (writes nana 5 [ "Karaoke" ])
+                                                        , reads nana "captain-0" "You pick the ride"
+                                                        , hasNo nana "pick-color-0-Flamingo"
+                                                        , reads dillon "tank-0" "Next one done picks the color and the name"
+                                                        , T.group (writes sam 3 [ "Lighthouse" ])
+                                                        , reads sam "captain-0" "You pick the color and the name"
+                                                        , hasNo sam "pick-ride-0-Couch"
+                                                        , sam.checkView 200 (Query.find [ Selector.id "pick-color-0-Lagoon" ] >> Query.has [ Selector.disabled True ])
+                                                        , tap sam "pick-color-0-Flamingo"
+                                                        , reads dillon "tank-0" "Flamingo"
+                                                        , tap sam "pick-name-0-1"
+                                                        , dillon.checkView 200 (Query.find [ Selector.id "tank-0" ] >> Query.hasNot [ Selector.text "Flamingo" ])
+                                                        , types sam "name-0" "The Night Shift"
+                                                        , submits sam "name-form-0"
+                                                        , reads dillon "tank-0" "The Night Shift"
+                                                        , T.group (writes dillon 1 [ "Penguin" ])
+                                                        , hasNo dillon "captain-0"
+                                                        , T.group (writes maya 2 [ "Tuba" ])
+                                                        , reads maya "captain-1" "You pick everything"
+                                                        , has maya "pick-ride-1-Couch"
+                                                        , has maya "pick-color-1-Kelp"
+                                                        , has maya "pick-name-1-0"
+                                                        , T.group (writes jo 4 [ "Kazoo" ])
+                                                        , hasNo jo "captain-1"
+                                                        , tap dillon "start-game"
+                                                        , reads dillon "lane-0" "The Night Shift"
+                                                        ]
+                                                ]
+                                        ]
                                 ]
                         ]
                     )

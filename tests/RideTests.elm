@@ -226,7 +226,8 @@ suite =
                         |> at 2000 "sam" (PickRide 0 Couch)
                         |> RoomView.forPhone { now = 0, session = "maya", here = Set.empty }
                         |> .fleet
-                        |> Expect.equal [ { team = 0, captain = Just 3, ride = Just Couch }, { team = 1, captain = Nothing, ride = Nothing } ]
+                        |> List.map (\boat -> ( boat.team, boat.captain, boat.ride ))
+                        |> Expect.equal [ ( 0, Just 3, Just Couch ), ( 1, Nothing, Nothing ) ]
             ]
         , describe "The race"
             [ test "only says nobody has moved while that's true" <|

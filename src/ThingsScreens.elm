@@ -90,7 +90,7 @@ nextJudgeScreen room things =
             List.any (\m -> Just m.id == things.judge) room.mine
     in
     div [ class "between" ]
-        [ div [ class "up-next team-1", id "next-judge" ]
+        [ div [ class "up-next team-lagoon", id "next-judge" ]
             [ h1 []
                 [ text
                     (if things.judgeClaimed then
@@ -147,7 +147,7 @@ promptScreen model room things options =
         option index prompt =
             button [ class "prompt-option", id ("prompt-" ++ String.fromInt index), onClick (do (Things.PickPrompt prompt)) ] [ text prompt ]
     in
-    div [ class "judge team-1" ]
+    div [ class "judge team-lagoon" ]
         [ div [ class "judge-side" ]
             [ h1 [] [ text "Pick one and read it out loud" ]
             , p [ class "lead" ] [ text (judgeName room things ++ " is judging round " ++ String.fromInt things.round ++ ".") ]
@@ -215,7 +215,7 @@ answerForm model room things writing mine =
         [ class "answer-screen" ]
         [ ( key
           , Html.form [ class "answer-form", id ("answer-form-" ++ key), onSubmit (PressedAnswer mine.id) ]
-                [ div [ class "answer-prompt team-1" ]
+                [ div [ class "answer-prompt team-lagoon" ]
                     [ h1 [ class (promptSize writing.prompt), id "prompt" ] [ text writing.prompt ] ]
                 , div [ class "answer-write" ]
                     [ div [ class "answer-who" ]
@@ -293,7 +293,7 @@ waitingScreen model room things writing =
                 ]
     in
     div [ class "between" ]
-        [ div [ class "up-next team-1 prompt-tank" ]
+        [ div [ class "up-next team-lagoon prompt-tank" ]
             [ h1 [ class (promptSize writing.prompt), id "prompt" ] [ text writing.prompt ]
             , h2 [ id "things-status", Attr.attribute "aria-live" "polite" ]
                 [ text
@@ -349,7 +349,7 @@ type alias ReadingNow =
 
 readingScreen : FrontendModel -> RoomView -> ReadingNow -> Html FrontendMsg
 readingScreen model room reading =
-    div [ class "judge team-1" ]
+    div [ class "judge team-lagoon" ]
         [ div [ class "judge-side" ]
             [ h1 [ class (promptSize reading.prompt), id "prompt" ] [ text reading.prompt ]
             , p [ class "lead" ]
@@ -468,14 +468,14 @@ listeningScreen room things reading =
     div [ class "between listening" ]
         [ case reading.revealed of
             Just answer ->
-                div [ class "up-next team-1 prompt-tank revealing" ]
+                div [ class "up-next team-lagoon prompt-tank revealing" ]
                     [ h2 [ id "prompt" ] [ text reading.prompt ]
                     , Html.Keyed.node "div" [ class "reveals" ] [ ( String.fromInt answer.id, reveal room answer ) ]
                     , count
                     ]
 
             Nothing ->
-                div [ class "up-next team-1 prompt-tank" ]
+                div [ class "up-next team-lagoon prompt-tank" ]
                     [ h1 [ class (promptSize reading.prompt), id "prompt" ] [ text reading.prompt ]
                     , h2 []
                         [ text
@@ -555,7 +555,7 @@ scores counted scorer room things =
     let
         row tally =
             ( String.fromInt tally.person.id
-            , div [ class "tally team-1" ]
+            , div [ class "tally team-lagoon" ]
                 [ span [ class "guesser-bubble small-bubble" ] [ Creature.wearing tally.person ]
                 , span [ class "tally-name" ] [ text tally.person.name ]
                 , case tally.person.title of
@@ -610,7 +610,7 @@ overScreen model room things =
         room
         { best = List.map .points everyone |> List.maximum |> Maybe.withDefault 0
         , title = title
-        , tint = "team-1"
+        , tint = "team-lagoon"
         , creatures = List.map (.person >> Ui.look) winners |> List.take 5
         , next =
             if room.isHost then
@@ -653,7 +653,7 @@ hostNow room things =
                     (List.map
                         (\person ->
                             button
-                                [ classList [ ( "chip", True ), ( "team-1", True ), ( "chosen", Just person.id == things.judge ) ]
+                                [ classList [ ( "chip", True ), ( "team-lagoon", True ), ( "chosen", Just person.id == things.judge ) ]
                                 , id ("judge-" ++ String.fromInt person.id)
                                 , onClick (do (Things.SetJudge person.id))
                                 , Ui.pressed (Just person.id == things.judge)
@@ -676,7 +676,7 @@ hostNow room things =
                             key =
                                 String.fromInt person.id
                         in
-                        div [ class "points team-1" ]
+                        div [ class "points team-lagoon" ]
                             [ span [] [ text person.name ]
                             , button [ class "round", id ("points-minus-" ++ key), onClick (do (Things.AdjustPoints person.id -1)), Attr.attribute "aria-label" ("Take a point from " ++ person.name) ] [ Icon.minus ]
                             , span [ class "points-total" ] [ text (String.fromInt (Dict.get person.id things.points |> Maybe.withDefault 0)) ]

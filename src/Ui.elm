@@ -1,14 +1,15 @@
-module Ui exposing (confirmation, findPerson, listNames, look, plural, possessive, pressed)
+module Ui exposing (confirmation, findPerson, listNames, look, plural, possessive, pressed, teamClass)
 
 {-| Small pieces shared by the screens of both games.
 -}
 
-import Game exposing (Action, PlayerId)
+import Game exposing (Action, PlayerId, TeamId)
 import Hats exposing (Look)
 import Html exposing (Html, button, div, p, text)
 import Html.Attributes as Attr exposing (class, id)
 import Html.Events exposing (onClick)
 import RoomView exposing (Person, RoomView)
+import TeamColor
 import Types exposing (..)
 
 
@@ -79,3 +80,13 @@ pressed on =
          else
             "false"
         )
+
+
+{-| Paints whatever it is on in the team's color.
+-}
+teamClass : RoomView -> TeamId -> String
+teamClass room team =
+    List.filter (\boat -> boat.team == team) room.fleet
+        |> List.head
+        |> Maybe.map (.color >> TeamColor.class)
+        |> Maybe.withDefault "team-none"

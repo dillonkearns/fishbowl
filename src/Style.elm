@@ -18,19 +18,23 @@ css =
   --sun: #ffd23f;
   --white: #ffffff;
   --coral: #ff7d69;
-  --lagoon: #4db1f7;
-  --kelp: #6fce7d;
-  --moon: #c3abff;
+  --lagoon: #2fb0f7;
+  --kelp: #62e39b;
+  --moon: #d3bcf5;
+  --flamingo: #ff6fb8;
+  --tangerine: #ffa043;
   --out: cubic-bezier(.16, 1, .3, 1);
   --safe-l: max(20px, env(safe-area-inset-left));
   --safe-r: max(20px, env(safe-area-inset-right));
   --safe-t: max(16px, env(safe-area-inset-top));
   --safe-b: max(16px, env(safe-area-inset-bottom));
 }
-.team-0 { --team: var(--coral); }
-.team-1 { --team: var(--lagoon); }
-.team-2 { --team: var(--kelp); }
-.team-3 { --team: var(--moon); }
+.team-coral { --team: var(--coral); }
+.team-lagoon { --team: var(--lagoon); }
+.team-kelp { --team: var(--kelp); }
+.team-moonlight { --team: var(--moon); }
+.team-flamingo { --team: var(--flamingo); }
+.team-tangerine { --team: var(--tangerine); }
 .team-none { --team: var(--sun); }
 .team-wait { --team: #eafafb; }
 
@@ -170,7 +174,7 @@ label { font-weight: 700; font-size: 21px; }
 button.sailor { font-size: inherit; }
 .sailor-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
 .aboard { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--white); font-size: 11px; }
-.sailor-rank { font-weight: 600; font-size: 16px; }
+.sailor-rank { max-width: 120px; font-weight: 600; font-size: 16px; text-align: center; text-wrap: balance; }
 .honours { display: grid; justify-items: center; gap: 2px; }
 .commands { display: grid; gap: 14px; }
 .commands:empty { display: none; }
@@ -179,11 +183,29 @@ button.sailor { font-size: inherit; }
 .commands .captain-words h1 { font-size: 24px; }
 .captain-ride { overflow: hidden; background: var(--team); border-radius: 88px 60px 96px 66px / 70px 84px 62px 88px; padding-top: 10px; }
 .captain-ride .vessel { width: min(82%, 320px); margin: 0 auto -30px; }
+.captain.busy .captain-ride .vessel { width: min(64%, 240px); margin-bottom: -24px; }
 .captain-ride .sea { padding: 26px 24px 20px; text-align: center; }
 .captain-ride .sea h2 { font-size: 24px; font-weight: 800; }
 .captain-ride .sea p { font-weight: 600; }
 .rides { display: grid; grid-template-columns: repeat(5, minmax(0, 84px)); justify-content: space-between; gap: 8px; }
-.rides .choice { display: grid; place-items: center; padding: 5px; }
+.rides .choice, .colors .choice { display: grid; place-items: center; padding: 5px; }
+.captain-name { padding: 14px 40px 0; text-align: center; font-weight: 800; font-size: 28px; line-height: 1.05; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.pick { display: grid; gap: 8px; }
+.colors { display: grid; grid-template-columns: repeat(6, minmax(0, 72px)); justify-content: space-between; gap: 8px; }
+.colors .choice, .colors .choice.chosen { background: var(--team); }
+.colors .choice:disabled { opacity: 1; }
+.taken { font-weight: 700; font-size: 16px; }
+.commands .pick.labelled { grid-template-columns: 52px minmax(0, 1fr); align-items: center; }
+.commands .pick.labelled > * { grid-column: 2; }
+.commands .pick.labelled > h2 { grid-column: 1; font-size: 18px; }
+.commands .rides { grid-template-columns: repeat(5, minmax(0, 60px)); }
+.commands .colors { grid-template-columns: repeat(6, minmax(0, 60px)); gap: 6px; }
+.commands .rides, .commands .colors { justify-content: start; }
+.commands .rides .choice { padding: 3px; }
+.commands .chips .chip { padding: 5px 14px; }
+.name-form { position: relative; }
+.name-form input { padding-right: 64px; }
+.name-form .round { position: absolute; right: 5px; top: 5px; background: var(--ink); color: var(--white); }
 
 /* Lobby */
 .lobby { min-height: 100dvh; display: grid; gap: 30px; align-content: start; padding: calc(var(--safe-t) + 52px) var(--safe-r) calc(var(--safe-b) + 12px) var(--safe-l); }

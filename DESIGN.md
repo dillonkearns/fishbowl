@@ -7,9 +7,11 @@ colors:
   sun-disabled: "#f6e9b0"
   sun-disabled-ink: "#4a5a63"
   coral: "#ff7d69"
-  lagoon: "#4db1f7"
-  kelp: "#6fce7d"
-  moon: "#c3abff"
+  lagoon: "#2fb0f7"
+  kelp: "#62e39b"
+  moon: "#d3bcf5"
+  flamingo: "#ff6fb8"
+  tangerine: "#ffa043"
   glass: "#d3f0f2"
   ink: "#0b2545"
   soft: "#35526f"
@@ -170,10 +172,13 @@ Bright, flat sea-life colours on a pale blue-green ground, all carrying the same
 
 ### Secondary
 Each of these belongs to one team. The colour fills the tank, race lane, turn screen and anything else about that team.
-- **Coral** (#ff7d69): team one. Also the text cursor in inputs.
-- **Lagoon** (#4db1f7): team two. Also the tank wherever there are no teams: the home and join screens, and all of Things.
-- **Kelp** (#6fce7d): team three.
-- **Moonlight** (#c3abff): team four.
+- **Coral** (#ff7d69): the first team, until it picks another. Also the text cursor in inputs.
+- **Lagoon** (#2fb0f7): the second team, until it picks another. Also the tank wherever there are no teams: the home and join screens, and all of Things.
+- **Kelp** (#62e39b): the third team, in the same way.
+- **Moonlight** (#d3bcf5): the fourth team, in the same way.
+- **Flamingo** (#ff6fb8) and **Tangerine** (#ffa043): only there to be picked.
+
+No two teams share a color, and the six were chosen so that people who can't tell red from green can still tell them apart. Check that again before changing one. Tangerine also has to stay clear of Sun Yellow.
 
 ### Tertiary
 These appear only inside the bowl drawing.
@@ -299,8 +304,8 @@ Five vessels, drawn with `Ink.elm` in `Vessel.elm`: pirate ship, submarine, cano
 
 Water is Navy Ink at 17% over the team colour, with a wavy top edge. It is one shape, so it has no seam, and it fills the tank to the bottom.
 
-### The captain's pick
-On the captain's own phone, a tank shows the ride with them in it, above five circles. The chosen circle has a navy border. Rides taken by another team fade and can't be pressed. Picking applies at once, so there is no button to confirm and Sun Yellow stays free for starting the game. Before anybody on a team is done, its tank says "First one done picks the ride".
+### Picking the ride, the color and the name
+On the phone of whoever has the job, a tank shows the ride with the crew in it. Below it are five circles with rides, six circles of color, or three name ideas that suit the ride and a field for their own. One person can have all three jobs: then each has a small heading and the picture shrinks, so that everything changes in view. On the shared screen there is no picture, because the real tanks are right below, and the headings move to the left of the choices. The chosen one has a navy border. Rides taken by another team fade and can't be pressed. A color that's taken stays bright and has that team's ride in it. Picking applies at once, so there is no button to confirm and Sun Yellow stays free for starting the game. Before anybody on a team is done, its tank says "First one done picks the ride". After that it says what the next one gets, as long as there is something left. Under the names of people aboard is what they pick.
 
 ### Stealing hats
 A white "Steal" pill under anybody whose hat this phone can take, for people whose words are in. After a steal the pill fills from left to right over four seconds, and it can be used again when it is full. Both hats drop onto their new heads in 0.6s. A navy pill under the lobby's heading says who took what, and somebody who was robbed while writing reads it above their words. It never gets in the way of putting the phone down.

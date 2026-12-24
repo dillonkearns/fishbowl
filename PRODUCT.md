@@ -40,7 +40,9 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 - Things shows an answer, its writer and who got it to the whole room once it has been guessed.
 - Team members and hosts can name a team in the lobby.
 - In the Fishbowl lobby, anyone whose words are in can swap hats with somebody else, every four seconds. People still writing can lose a hat but not take one. Whoever finishes bareheaded gets a hat. Hats stay as they are from the start of the game until the next lobby.
-- In the Fishbowl lobby, the first person on each team to finish their words is its captain and picks the team's ride: pirate ship, submarine, canoe, bathtub or couch. No two teams share one. A team has a random free ride until its captain picks, and every game starts with new captains and new rides. If a captain leaves or moves, the next to finish takes over.
+- In the Fishbowl lobby, the early ones on each team to finish their words decide about the team. The first is the captain and picks the ride, the second picks the color and the third picks the name. The last one to finish never has a job, so nobody waits for a laggard: on a team of three the second picks the color and the name, and on a team of two the first picks everything.
+- There are six colors, and no two teams share one. A team is called after its color until somebody names it, and anybody on the team can change the name in the lobby. Colors and names stay for the next game.
+- The rides are a pirate ship, submarine, canoe, bathtub and couch. No two teams share one. A team has a random free ride until its captain picks, and every game starts with new captains and new rides. If a captain leaves or moves, the next to finish takes over.
 - Between turns the score is a race. The finish line is a team's even share of all the points in the game, so the winner always reaches it.
 - The host can let the team that is behind start each round. It is off by default.
 - Both games end with a title for everybody, given out one at a time, worth no points. Titles come from what happened in the game and stay with people into the next lobby. There is no ranking of individuals in Fishbowl.
@@ -58,7 +60,7 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 ## Game Design Principles
 Use these to decide whether an idea belongs in a game, and what shape it should take. Each has the example it came from.
 
-1. **Waiting is part of the game.** People finish at different times, so give the early ones something silly to do. Whoever is done can steal hats, and the first one done picks their team's ride.
+1. **Waiting is part of the game.** People finish at different times, so give the early ones something silly to do. Whoever is done can steal hats, and the first ones done pick their team's ride, color and name.
 2. **Reward what keeps the game moving.** Prizes go to the thing we want more of. Finishing your words first makes you captain, and the first captain has the most rides to choose from. Nagging is the last resort.
 3. **The prize is a privilege, never points.** Captains, hats, titles and wins never change the score. The person who hates being timed loses nothing that matters.
 4. **Make people deal with each other.** Prefer things you do to somebody in the room over things you set up alone. Stealing a hat starts an argument; choosing one from a menu doesn't.
@@ -66,7 +68,7 @@ Use these to decide whether an idea belongs in a game, and what shape it should 
 6. **A choice has to show up later.** Don't add a choice that is seen once and forgotten. The ride picked in the lobby is the boat in the race. A stolen hat is worn all game.
 7. **Show the stakes, don't explain them.** The score is a race with a finish line, so a glance from the sofa says who is ahead and how much is left.
 8. **Everybody still has a chance, and everybody gets a moment.** A boat never slides back because another team scored. The ending has a title for each person, and never says who was worst.
-9. **Fun never holds up the game.** Nothing optional can block the next step. A team gets a ride at once and the captain may change it. Nobody waits for a captain, a steal or a show-off.
+9. **Fun never holds up the game.** Nothing optional can block the next step. A team gets a ride at once and the captain may change it. Nobody waits for a captain, a steal or a show-off, and the last one to finish is never given a job.
 10. **Leave the turn alone.** During a turn people look at each other. Jokes, rides and scores belong before it, between turns and at the end.
 11. **Tease with a straight face.** Jokes are deadpan, short and true. They poke at the situation or at what really happened, and never at how good somebody is.
 

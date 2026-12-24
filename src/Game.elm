@@ -2,6 +2,7 @@ module Game exposing
     ( Action(..)
     , Clock(..)
     , Game
+    , Job(..)
     , LastTurn
     , Mode(..)
     , Phase(..)
@@ -24,7 +25,9 @@ module Game exposing
     , isHost
     , isRunning
     , mayShowOff
+    , namer
     , newRoom
+    , painter
     , remainingMs
     , roundScore
     , stealRestMs
@@ -34,6 +37,7 @@ module Game exposing
     , tick
     , turnLengthMs
     , turnOf
+    , upForGrabs
     , whoIsUp
     , winners
     )
@@ -54,6 +58,7 @@ import Random
 import Random.List
 import Rides exposing (Ride)
 import Set exposing (Set)
+import TeamColor exposing (TeamColor)
 import Things
 
 
@@ -142,6 +147,9 @@ type alias Room =
     , theft : Maybe Theft
     , thefts : Int
     , rides : Dict TeamId Ride
+
+    -- One for each team, all different, in the same order as the names.
+    , colors : List TeamColor
     }
 
 
@@ -238,6 +246,7 @@ type Action
     | ShowOff PlayerId
     | StealHat PlayerId PlayerId
     | PickRide TeamId Ride
+    | PickColor TeamId TeamColor
     | SetWordsPerPlayer Int
     | StartGame
     | ClaimClues
@@ -275,13 +284,6 @@ emblemCount =
     19
 
 
-{-| Tanks, in the order the team colours come in.
--}
-defaultTeamNames : List String
-defaultTeamNames =
-    [ "Coral", "Lagoon", "Kelp", "Moonlight" ]
-
-
 newRoom : { code : String, now : Int, session : Session } -> Room
 newRoom { code, now, session } =
     { code = code
@@ -290,7 +292,7 @@ newRoom { code, now, session } =
     , hosts = Set.singleton session
     , wordsPerPlayer = 3
     , wordSet = 1
-    , teamNames = List.take 2 defaultTeamNames
+    , teamNames = List.take 2 TeamColor.all |> List.map TeamColor.name
     , teamBehindStarts = False
     , players = Dict.empty
     , nextPlayerId = 1
@@ -301,6 +303,7 @@ newRoom { code, now, session } =
     , theft = Nothing
     , thefts = 0
     , rides = Dict.empty
+    , colors = List.take 2 TeamColor.all
     }
 
 
@@ -568,15 +571,15 @@ apply ctx action room =
                     room
 
         PickRide team ride ->
-            let
-                isCaptain =
-                    captain team room
-                        |> Maybe.andThen (\id -> Dict.get id room.players)
-                        |> Maybe.map (\player -> player.session == ctx.session)
-                        |> Maybe.withDefault False
-            in
-            if room.phase == Lobby && room.mode == Fishbowl && isCaptain && not (List.member ride (Dict.values room.rides)) then
+            if mayDecide ctx PicksRide team room && not (List.member ride (Dict.values room.rides)) then
                 { room | rides = Dict.insert team ride room.rides }
+
+            else
+                room
+
+        PickColor team color ->
+            if mayDecide ctx PicksColor team room && not (List.member color room.colors) then
+                paint team color room
 
             else
                 room
@@ -1180,11 +1183,41 @@ forgetThefts id room =
 -- RIDES
 
 
-{-| The first on the team to finish their words. Working it out from who is on
-the team means there is always the right one, whoever moves or leaves.
+{-| What there is to decide about a team, in the order the jobs are given out.
 -}
-captain : TeamId -> Room -> Maybe PlayerId
-captain team room =
+type Job
+    = PicksRide
+    | PicksColor
+    | PicksName
+
+
+{-| Which one to finish gets a job: first, second and third, counting from 0.
+The last one never gets any, so that nobody has to wait for them. On a team of
+three the second does the rest, and on a team of two the first does it all.
+-}
+turnFor : Job -> Int -> Int
+turnFor job size =
+    let
+        wanted =
+            case job of
+                PicksRide ->
+                    0
+
+                PicksColor ->
+                    1
+
+                PicksName ->
+                    2
+    in
+    min wanted (max 0 (size - 2))
+
+
+{-| Everybody on the team who has finished their words, first one first. Working
+it out from who is on the team means the jobs are always with the right people,
+whoever moves or leaves.
+-}
+finishers : TeamId -> Room -> List PlayerId
+finishers team room =
     Dict.toList room.players
         |> List.filterMap
             (\( id, player ) ->
@@ -1194,8 +1227,79 @@ captain team room =
                 else
                     Nothing
             )
-        |> List.minimum
-        |> Maybe.map Tuple.second
+        |> List.sort
+        |> List.map Tuple.second
+
+
+whoHas : Job -> TeamId -> Room -> Maybe PlayerId
+whoHas job team room =
+    finishers team room |> List.drop (turnFor job (teamSize team room)) |> List.head
+
+
+{-| Picks the ride.
+-}
+captain : TeamId -> Room -> Maybe PlayerId
+captain =
+    whoHas PicksRide
+
+
+{-| Picks the color.
+-}
+painter : TeamId -> Room -> Maybe PlayerId
+painter =
+    whoHas PicksColor
+
+
+{-| Picks the name, though anybody on the team can change it.
+-}
+namer : TeamId -> Room -> Maybe PlayerId
+namer =
+    whoHas PicksName
+
+
+mayDecide : Context -> Job -> TeamId -> Room -> Bool
+mayDecide ctx job team room =
+    (room.phase == Lobby)
+        && (room.mode == Fishbowl)
+        && (whoHas job team room
+                |> Maybe.andThen (\id -> Dict.get id room.players)
+                |> Maybe.map (\player -> player.session == ctx.session)
+                |> Maybe.withDefault False
+           )
+
+
+{-| A team nobody has named is called after its color, so the name comes along.
+-}
+paint : TeamId -> TeamColor -> Room -> Room
+paint team color room =
+    let
+        rename old called =
+            if called == TeamColor.name old then
+                TeamColor.name color
+
+            else
+                called
+    in
+    { room
+        | colors = setAt team color room.colors
+        , teamNames =
+            List.map2 Tuple.pair room.colors room.teamNames
+                |> List.indexedMap
+                    (\index ( old, called ) ->
+                        if index == team then
+                            rename old called
+
+                        else
+                            called
+                    )
+    }
+
+
+{-| What the next one on the team to finish will get to decide.
+-}
+upForGrabs : TeamId -> Room -> List Job
+upForGrabs team room =
+    List.filter (\job -> turnFor job (teamSize team room) == List.length (finishers team room)) [ PicksRide, PicksColor, PicksName ]
 
 
 {-| Give a ride to every team that should have one by now: those with a captain,
@@ -1379,8 +1483,13 @@ shuffleTeams room =
 
 setTeamCount : Int -> Room -> Room
 setTeamCount count room =
+    let
+        spare =
+            List.filter (\color -> not (List.member color room.colors)) TeamColor.all
+    in
     { room
-        | teamNames = List.take count (room.teamNames ++ List.drop (List.length room.teamNames) defaultTeamNames)
+        | teamNames = List.take count (room.teamNames ++ List.map TeamColor.name spare)
+        , colors = List.take count (room.colors ++ spare)
         , players =
             Dict.map
                 (\_ p ->
