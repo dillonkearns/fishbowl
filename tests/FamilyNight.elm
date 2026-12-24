@@ -18,9 +18,11 @@ import Frontend
 import Game
 import Html
 import Html.Attributes
+import Json.Decode as Decode
 import Json.Encode as Encode
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
+import Test.Runner
 import Things
 import Types exposing (BackendModel, BackendMsg, FrontendModel, FrontendMsg, ToBackend, ToFrontend)
 import Url
@@ -352,6 +354,85 @@ only right while no clock is running.)
 waits : Float -> Step
 waits seconds =
     T.checkState (seconds * 1000) (\_ -> Ok ())
+
+
+{-| What a phone shows should match the server's clock, give or take one redraw.
+-}
+showsTheRightTime : Phone -> Step
+showsTheRightTime phone =
+    T.andThen 0
+        (\data ->
+            case Dict.values data.backend.rooms |> List.filterMap clockEnd of
+                end :: _ ->
+                    let
+                        left =
+                            end - Effect.Time.posixToMillis data.time
+
+                        rounded ms =
+                            String.fromInt (ceiling (toFloat ms / 1000))
+                    in
+                    [ phone.checkView 0
+                        (\html ->
+                            if List.any (\ms -> passes (Query.find [ Selector.id "seconds" ] >> Query.has [ Selector.exactText (rounded ms) ]) html) [ left, left + 150 ] then
+                                Expect.pass
+
+                            else
+                                Expect.fail ("The clock should say " ++ rounded left)
+                        )
+                    ]
+
+                [] ->
+                    [ T.checkState 0 (\_ -> Err "No clock is running") ]
+        )
+
+
+passes : (a -> Expect.Expectation) -> a -> Bool
+passes check value =
+    Test.Runner.getFailureReason (check value) == Nothing
+
+
+clockEnd : Game.Room -> Maybe Int
+clockEnd room =
+    case room.phase of
+        Game.Playing game ->
+            case game.stage of
+                Game.Guessing turn ->
+                    case turn.clock of
+                        Game.Running end ->
+                            Just end
+
+                        Game.Paused _ ->
+                            Nothing
+
+                _ ->
+                    Nothing
+
+        _ ->
+            Nothing
+
+
+{-| How many times a phone has played this sound.
+-}
+hasPlayed : Phone -> String -> Int -> Step
+hasPlayed phone sound times =
+    T.checkState 0
+        (\data ->
+            let
+                played =
+                    List.filter
+                        (\request ->
+                            (request.clientId == phone.clientId)
+                                && (Decode.decodeValue (Decode.field "name" Decode.string) request.value == Ok sound)
+                        )
+                        data.portRequests
+                        |> List.length
+            in
+            if played == times then
+                Ok ()
+
+            else
+                Err ("Expected " ++ sound ++ " " ++ String.fromInt times ++ " times, but it played " ++ String.fromInt played ++ " times")
+        )
 
 
 tests : List EndToEnd
@@ -1019,6 +1100,49 @@ tests =
                     , tap dillon "start-game"
                     , sees sam "Dillon is the judge"
                     ]
+            ]
+        )
+    , gameNight "The clock keeps time when a message is slow to arrive"
+        (\dillon maya _ ->
+            [ tap dillon "claim-clues"
+            , tap dillon "start-clock"
+            , waits 2
+            , showsTheRightTime maya
+            , maya.setNetworkLatency 0 { toBackendLatency = 0, toFrontendLatency = 900 }
+            , tap dillon "skip"
+            , waits 1.5
+            , T.group (List.repeat 8 [ waits 0.25, showsTheRightTime maya ] |> List.concat)
+            ]
+        )
+    , gameNight "A clock that starts out behind catches up at the next quick message"
+        (\dillon maya _ ->
+            [ maya.setNetworkLatency 0 { toBackendLatency = 0, toFrontendLatency = 900 }
+            , fallsAsleep "maya" maya
+            , wakesUp "maya" maya
+            , tap dillon "claim-clues"
+            , tap dillon "start-clock"
+            , waits 2
+            , maya.setNetworkLatency 0 { toBackendLatency = 0, toFrontendLatency = 0 }
+            , tap dillon "skip"
+            , waits 0.5
+            , T.group (List.repeat 8 [ waits 0.25, showsTheRightTime maya ] |> List.concat)
+            ]
+        )
+    , gameNight "Quick taps don't swallow the last five ticks"
+        (\dillon _ _ ->
+            [ tap dillon "claim-clues"
+
+            -- A slow start puts this phone's redraws between the seconds, as
+            -- they are on a real phone.
+            , dillon.setNetworkLatency 0 { toBackendLatency = 0, toFrontendLatency = 60 }
+            , tap dillon "start-clock"
+            , waits 1
+            , dillon.setNetworkLatency 0 { toBackendLatency = 0, toFrontendLatency = 0 }
+            , waits 52
+            , T.group (List.repeat 95 (dillon.click 70 (Dom.id "skip")))
+            , waits 2
+            , hasPlayed dillon "tick" 5
+            , hasPlayed dillon "timesUp" 1
             ]
         )
     ]

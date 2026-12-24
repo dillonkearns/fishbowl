@@ -1,4 +1,4 @@
-module View exposing (chosenCreature, givingClues, runningUntil, view, wordsFor)
+module View exposing (chosenCreature, givingClues, runningUntil, secondsUntil, view, wordsFor)
 
 import Awards
 import Bowl
@@ -183,6 +183,13 @@ givingClues model =
 msLeft : FrontendModel -> Clock -> Int
 msLeft model clock =
     Game.remainingMs (model.now + model.serverAhead) clock
+
+
+{-| The seconds on the clock, as people see them, if it hits zero at `end`.
+-}
+secondsUntil : Int -> FrontendModel -> Int
+secondsUntil end model =
+    wholeSeconds (msLeft model (Running end))
 
 
 {-| The creature this phone would join as: the one picked, or the next one free.
@@ -1183,7 +1190,6 @@ hostSetup model room stillWriting =
             [ span [] [ text "Team behind starts each round" ], span [ class "knob" ] [] ]
         ]
 
-
 stepper : String -> String -> Int -> ( Int, Int ) -> (Int -> Action) -> Html FrontendMsg
 stepper key label value ( least, most ) change =
     div [ class "stepper" ]
@@ -1230,7 +1236,7 @@ displayScreen model room game turn =
     div [ classList [ ( "display", True ), ( teamClass turn.team, True ), ( "hurry", left <= 10000 && not paused ) ] ]
         [ water left
         , div [ class "display-numbers" ]
-            [ div [ class "seconds", id "seconds", Attr.attribute "role" "timer" ] [ text (seconds left) ]
+            [ bigSeconds left
             , div [ class "display-words" ]
                 [ span [ class "display-count", id "words-left" ] [ text (String.fromInt game.wordsLeft) ]
                 , span []
@@ -1275,7 +1281,22 @@ water left =
 
 seconds : Int -> String
 seconds ms =
-    String.fromInt (ceiling (toFloat ms / 1000))
+    String.fromInt (wholeSeconds ms)
+
+
+wholeSeconds : Int -> Int
+wholeSeconds ms =
+    ceiling (toFloat ms / 1000)
+
+
+{-| Each second is a new element, so the pulse of the last ten starts exactly
+when the digits change.
+-}
+bigSeconds : Int -> Html msg
+bigSeconds left =
+    Html.Keyed.node "div"
+        [ class "seconds", id "seconds", Attr.attribute "role" "timer" ]
+        [ ( seconds left, span [ class "second" ] [ text (seconds left) ] ) ]
 
 
 isPaused : Clock -> Bool
@@ -1642,7 +1663,7 @@ clueScreen model _ game turn =
     div [ classList [ ( "clue", True ), ( teamClass turn.team, True ), ( "hurry", left <= 10000 && not paused ) ] ]
         [ water left
         , div [ class "clue-top" ]
-            [ div [ class "seconds", id "seconds", Attr.attribute "role" "timer" ] [ text (seconds left) ]
+            [ bigSeconds left
             , div [ class "clue-count" ]
                 [ span [ class "display-count", id "words-left" ] [ text (String.fromInt game.wordsLeft) ]
                 , span []

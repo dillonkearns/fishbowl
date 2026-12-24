@@ -212,7 +212,8 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .display-count { font-weight: 900; font-size: 64px; line-height: .85; font-variant-numeric: tabular-nums; }
 .display-bowl { min-height: 0; display: flex; justify-content: center; align-items: flex-start; padding-top: 24px; }
 .display-bowl .bowl { height: 112%; width: auto; max-width: 118%; }
-.hurry .seconds { animation: hurry 1s var(--out) infinite; }
+.second { display: block; }
+.hurry .second { animation: hurry 1s var(--out); }
 
 /* The bowl */
 .bowl { display: block; width: 100%; height: auto; overflow: visible; }
