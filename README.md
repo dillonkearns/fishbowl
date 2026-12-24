@@ -15,7 +15,7 @@ lamdera live
 In local development the backend runs inside the first browser tab you open. Keep that tab open on the
 app while testing with other phones, or rooms will stop responding. Deployed apps don't have this limit.
 
-To see all sixteen creatures and their movements, open `/creatures`.
+To see all nineteen creatures and their movements, open `/creatures`.
 
 ## Test it
 

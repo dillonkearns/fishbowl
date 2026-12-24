@@ -187,7 +187,7 @@ turnLengthMs =
 
 emblemCount : Int
 emblemCount =
-    16
+    19
 
 
 {-| Tanks, in the order the team colours come in.

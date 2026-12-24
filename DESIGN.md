@@ -247,7 +247,7 @@ There are two families of shape, and the difference tells you what you can press
 
 Borders are rare. A 3 to 4px navy border means selected or focused. A pale ring around a creature means that player is still writing.
 
-Icons are simple line drawings with round ends (2.75 stroke in a 24-unit box). Creatures are "the regulars": each is an animal and a person at once (the librarian goldfish, the boxing crab), with one big prop, a deadpan face, a bold navy outline and a soft shadow down the right side. They are drawn in a 120-unit box with `Ink.elm`.
+Icons are simple line drawings with round ends (2.75 stroke in a 24-unit box). Creatures are "the regulars": each is an animal and a person at once (the librarian goldfish, the boxing crab, the monk seal with brain freeze), with one big prop, a deadpan face, a bold navy outline and a soft shadow down the right side. They are drawn in a 120-unit box with `Ink.elm`.
 
 ## Components
 

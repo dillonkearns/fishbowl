@@ -1,4 +1,4 @@
-module Ink exposing (Part, ball, body, dot, draw, eye, flipped, form, ink, limb, line, mirrored, moving, oval, shape, spikes, turned)
+module Ink exposing (Part, ball, body, dot, draw, eye, flipped, form, ink, limb, line, mirrored, moving, oval, scaled, shape, spikes, together, turned)
 
 {-| Drawing with a bold outline, like a sticker.
 
@@ -244,6 +244,18 @@ eye e =
 
 
 -- GROUPS
+
+
+together : List (Part msg) -> Part msg
+together =
+    grouped []
+
+
+{-| Moved over by x and y, then made bigger or smaller.
+-}
+scaled : Float -> Float -> Float -> List (Part msg) -> Part msg
+scaled x y size =
+    grouped [ A.transform ("translate(" ++ pair x y ++ ") scale(" ++ String.fromFloat size ++ ")") ]
 
 
 turned : Float -> Float -> Float -> List (Part msg) -> Part msg

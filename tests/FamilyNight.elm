@@ -292,14 +292,19 @@ tests =
                     )
                 ]
         ]
-    , evening "The creature page shows all sixteen, and tapping one puts it in the bowl"
+    , evening "The creature page shows everyone, and tapping one puts it in the bowl"
         [ opensPhone "dillon" "/creatures" duo <|
             \dillon ->
                 [ sees dillon "Meet the regulars"
-                , T.group (List.map (\i -> has dillon ("show-" ++ String.fromInt i)) (List.range 0 15))
+                , T.group (List.map (\i -> has dillon ("show-" ++ String.fromInt i)) (List.range 0 18))
+                , sees dillon "Humuhumu"
+                , sees dillon "Monk seal"
+                , sees dillon "Walrus"
                 , notInTheBowl dillon [ 14 ]
                 , tap dillon "show-14"
                 , inTheBowl dillon [ 14 ]
+                , tap dillon "show-18"
+                , inTheBowl dillon [ 18 ]
                 , T.checkState 0
                     (\data ->
                         if Dict.isEmpty data.backend.rooms then

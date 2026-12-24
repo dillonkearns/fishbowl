@@ -1,5 +1,6 @@
 module GameTests exposing (suite)
 
+import Creature
 import Dict
 import Expect
 import Game exposing (Action(..), Clock(..), Game, Phase(..), Room, Stage(..))
@@ -132,6 +133,15 @@ suite =
                 \_ -> lobby |> at 0 "maya" (Join "Nana" 0) |> .players |> Dict.size |> Expect.equal 5
             , test "you get the creature you picked" <|
                 \_ -> lobby |> at 0 "x" (Join "Ruth" 9) |> .players |> Dict.get 5 |> Maybe.map .emblem |> Expect.equal (Just 9)
+            , test "the last creature in the roster can be picked" <|
+                \_ -> lobby |> at 0 "x" (Join "Ruth" 18) |> .players |> Dict.get 5 |> Maybe.map .emblem |> Expect.equal (Just 18)
+            , test "every creature has its own name and story" <|
+                \_ ->
+                    List.range 0 (Game.emblemCount - 1)
+                        |> List.map (\i -> ( Creature.name i, Creature.persona i ))
+                        |> Set.fromList
+                        |> Set.size
+                        |> Expect.equal 19
             , test "two people cannot be the same creature" <|
                 \_ ->
                     lobby
