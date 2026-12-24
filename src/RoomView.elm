@@ -29,6 +29,7 @@ type alias RoomView =
     , isHost : Bool
     , hostHere : Bool
     , wordsPerPlayer : Int
+    , wordSet : Int
     , teamNames : List String
     , teamBehindStarts : Bool
 
@@ -117,6 +118,7 @@ forPhone { now, session, here } room =
     , isHost = Game.isHost session room
     , hostHere = not (Set.isEmpty (Set.intersect here room.hosts))
     , wordsPerPlayer = room.wordsPerPlayer
+    , wordSet = room.wordSet
     , teamNames = room.teamNames
     , teamBehindStarts = room.teamBehindStarts
     , wonBefore = Dict.values room.players |> List.any (\p -> p.wins > 0)

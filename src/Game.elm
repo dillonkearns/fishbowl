@@ -94,6 +94,10 @@ type alias Room =
     , mode : Mode
     , hosts : Set Session
     , wordsPerPlayer : Int
+
+    -- Goes up each time everyone starts over with new words, so that a phone
+    -- that slept through it knows to forget the old ones.
+    , wordSet : Int
     , teamNames : List String
     , teamBehindStarts : Bool
     , players : Dict PlayerId Player
@@ -240,6 +244,7 @@ newRoom { code, now, session } =
     , mode = Fishbowl
     , hosts = Set.singleton session
     , wordsPerPlayer = 3
+    , wordSet = 1
     , teamNames = List.take 2 defaultTeamNames
     , teamBehindStarts = False
     , players = Dict.empty
@@ -953,7 +958,10 @@ freshLobby room =
         lobby =
             backToLobby room
     in
-    { lobby | players = Dict.map (\_ p -> { p | words = [], finalized = False }) lobby.players }
+    { lobby
+        | wordSet = lobby.wordSet + 1
+        , players = Dict.map (\_ p -> { p | words = [], finalized = False }) lobby.players
+    }
 
 
 join : Session -> String -> Int -> Room -> Room

@@ -283,7 +283,7 @@ update msg model =
                     else
                         Nothing
                 , drafts =
-                    if room.game == Nothing then
+                    if room.game == Nothing && wordSetOf model.room == Just room.wordSet then
                         Dict.filter (\id _ -> not (List.member id finished)) model.drafts
 
                     else
@@ -482,6 +482,16 @@ orElse second first =
 
     else
         first
+
+
+wordSetOf : RoomStatus -> Maybe Int
+wordSetOf status =
+    case status of
+        InRoom room ->
+            Just room.wordSet
+
+        _ ->
+            Nothing
 
 
 {-| A phone that was asleep can go straight from one prompt to the next, so it

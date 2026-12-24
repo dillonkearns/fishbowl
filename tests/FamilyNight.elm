@@ -173,6 +173,59 @@ gameNight name steps =
         ]
 
 
+{-| A locked phone loses its connection and hears nothing until it wakes.
+-}
+fallsAsleep : String -> Phone -> Step
+fallsAsleep session phone =
+    T.backendUpdate 100 (Types.Disconnected (Effect.Lamdera.sessionIdFromString session) phone.clientId)
+
+
+wakesUp : String -> Phone -> Step
+wakesUp session phone =
+    T.backendUpdate 100 (Types.Connected (Effect.Lamdera.sessionIdFromString session) phone.clientId)
+
+
+wordBoxSays : Phone -> String -> Step
+wordBoxSays maya text =
+    maya.checkView 500 (Query.find [ Selector.id "word-2-0" ] >> Query.has [ Selector.attribute (valueIs text) ])
+
+
+{-| Maya types a word but never drops it in. Dillon starts without her, and her
+phone sleeps until he has started over with new words.
+-}
+sleepsThroughTheGame : String -> (Phone -> Phone -> List Step) -> EndToEnd
+sleepsThroughTheGame name steps =
+    evening name
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , T.group (joins dillon "Dillon")
+                , tap dillon "words-minus"
+                , tap dillon "words-minus"
+                , T.group (writes dillon 1 [ "Lighthouse" ])
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ T.group (joins maya "Maya")
+                                , types maya "word-2-0" "Karaoke"
+                                , fallsAsleep "maya" maya
+                                , tap dillon "start-game"
+                                , tap dillon "confirm-yes"
+                                , tap dillon "claim-clues"
+                                , T.group (List.repeat 3 [ tap dillon "start-clock", tap dillon "got-it", tap dillon "got-it" ] |> List.concat)
+                                , waits 3
+                                , tap dillon "play-again"
+                                , wakesUp "maya" maya
+                                , has maya "words-form-2"
+                                , T.group (steps dillon maya)
+                                ]
+                        ]
+                    )
+                ]
+        ]
+
+
 {-| Dillon hosts Things on the Duo, Maya has her own phone, and Sam shares his
 with Grandma. Players are numbered in the order they join.
 -}
@@ -682,6 +735,36 @@ tests =
                     (Expect.all
                         [ Query.has [ Selector.id "name-input", Selector.attribute (valueIs "") ]
                         , Query.find [ Selector.id "creature-14" ] >> Query.has [ Selector.class "chosen" ]
+                        ]
+                    )
+                ]
+        ]
+    , sleepsThroughTheGame "Words never dropped in are gone when a phone wakes up in the next game"
+        (\_ maya -> [ wordBoxSays maya "" ])
+    , sleepsThroughTheGame "After sleeping through a game, the button waits for new words and then works"
+        (\dillon maya ->
+            [ maya.checkView 200 (Query.find [ Selector.id "finalize-2" ] >> Query.has [ Selector.disabled True ])
+            , T.group (writes maya 2 [ "Snorkel" ])
+            , sees maya "Your words are in"
+            , sees dillon "Waiting for Dillon"
+            ]
+        )
+    , evening "Words typed so far survive a dropped connection in the lobby"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , T.group (joins dillon "Dillon")
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ T.group (joins maya "Maya")
+                                , types maya "word-2-0" "Karaoke"
+                                , fallsAsleep "maya" maya
+                                , tap dillon "shuffle-teams"
+                                , wakesUp "maya" maya
+                                , wordBoxSays maya "Karaoke"
+                                ]
                         ]
                     )
                 ]
