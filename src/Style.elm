@@ -104,6 +104,8 @@ label { font-weight: 700; font-size: 21px; }
 .stage { flex: 1; min-width: 0; position: relative; container: stage / inline-size; }
 .corners { position: absolute; z-index: 5; top: var(--safe-t); right: var(--safe-r); display: flex; gap: 8px; }
 .corner { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 18px 6px 14px; border-radius: 999px; background: var(--ink); color: var(--white); font-weight: 600; font-size: 17px; }
+.my-creature { width: 48px; height: 48px; margin-top: -2px; padding: 2px; border-radius: 50%; background: var(--white); flex: none; }
+.my-creature:not(.showing-off) .creature * { animation: none; }
 .corner.sound { width: 44px; padding: 0; justify-content: center; font-size: 18px; }
 
 /* Somebody new swims up to meet the room, then sinks away */
@@ -111,6 +113,15 @@ label { font-weight: 700; font-size: 21px; }
 .entrance-creature { width: 150px; flex: none; margin-top: -58px; animation: hop .7s .25s var(--out) backwards; }
 .entrance-words { min-width: 0; font-size: 22px; font-weight: 600; line-height: 1.15; }
 .entrance-name { font-size: 46px; font-weight: 800; letter-spacing: -.03em; line-height: 1; overflow-wrap: anywhere; }
+
+/* Showing off during a game, from the bottom edge */
+.audience { position: fixed; z-index: 6; inset: auto 0 0 0; height: 0; pointer-events: none; }
+.peek { position: absolute; bottom: 0; width: min(26vw, 24dvh); display: grid; justify-items: center; transform: translateX(-50%); animation: peek 2.4s both; }
+@media (min-width: 600px) {
+  /* Over the bowl, so that nobody covers the numbers. */
+  .audience.by-the-bowl { left: 50%; }
+}
+.peek-name { position: relative; margin-top: -14px; margin-bottom: 10px; padding: 5px 16px 6px; border-radius: 999px; background: var(--ink); color: var(--white); font-weight: 700; font-size: 20px; line-height: 1.1; white-space: nowrap; }
 
 /* Joining */
 .join { min-height: 100dvh; display: grid; gap: 16px; padding: calc(var(--safe-t) + 14px) var(--safe-r) var(--safe-b) var(--safe-l); max-width: 520px; margin: 0 auto; align-content: start; }
@@ -239,12 +250,14 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .seconds { font-weight: 900; line-height: .8; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .display .seconds { font-size: min(52cqi, 34dvh); }
 .display-numbers { display: grid; gap: 22px; justify-items: center; align-content: center; }
-.display-words { display: flex; align-items: center; gap: 14px; font-weight: 700; font-size: 26px; line-height: 1; }
+.display-words { display: flex; align-items: flex-start; gap: 44px; font-weight: 700; font-size: 24px; line-height: 1; }
+.display-tally { display: grid; justify-items: center; gap: 8px; }
 .display-paused { position: absolute; z-index: 2; top: var(--safe-t); left: var(--safe-l); background: var(--white); font-weight: 800; font-size: 24px; line-height: 1; padding: 9px 20px 11px; border-radius: 999px; }
 .display-count { font-weight: 900; font-size: 64px; line-height: .85; font-variant-numeric: tabular-nums; }
 .display-bowl { min-height: 0; display: flex; justify-content: center; align-items: flex-start; padding-top: 24px; }
 .display-bowl .bowl { height: 112%; width: auto; max-width: 118%; }
-.hurry .seconds { animation: hurry 1s var(--out) infinite; }
+.second { display: block; }
+.hurry .second { animation: hurry 1s var(--out); }
 
 /* The bowl */
 .bowl { display: block; width: 100%; height: auto; overflow: visible; }
@@ -266,24 +279,46 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .up-next { background: var(--team); padding: calc(var(--safe-t) + 52px) var(--safe-r) 34px var(--safe-l); display: grid; gap: 12px; align-content: center; justify-items: start; border-radius: 0 0 90px 54px / 0 0 54px 70px; }
 .up-next h1 { font-size: 46px; letter-spacing: -.03em; }
 .up-round { display: grid; gap: 3px; }
-.up-name { font-size: 46px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
-.new-round .up-round { gap: 10px; }
-.new-round .up-round p { font-size: 25px; font-weight: 600; line-height: 1.2; }
-.new-round .up-name { font-size: 25px; letter-spacing: -.01em; }
 .up-creature { width: 132px; margin-left: -6px; }
 .up-team { font-size: 20px; font-weight: 600; }
+.turns { grid-template-columns: minmax(0, 1fr); }
+.turns .race { grid-template-columns: minmax(0, 1fr); }
+.turns .up-round h2 { font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.turns .up-round p { font-size: 21px; font-weight: 600; line-height: 1.2; }
+.up-next .up-name { overflow-wrap: anywhere; line-height: 1; }
+.up-next .name-medium { font-size: 40px; }
+.up-next .name-long { font-size: 30px; }
+
+/* Everybody on the team that's up. Whoever goes next is out in front. */
+.roster-holder { display: grid; gap: 8px; justify-items: start; }
+.roster { display: flex; align-items: flex-end; gap: 14px; }
+.mates { display: flex; flex-wrap: wrap; gap: 10px 12px; min-width: 0; }
+.mate { display: grid; justify-items: center; gap: 4px; line-height: 1.1; }
+.mate-bubble { display: block; width: 64px; padding: 3px; border-radius: 50%; background: #effcfd; }
+.mate-bubble .bob { display: block; }
+.mate:not(.up) .bob, .mate:not(.up) .creature * { animation: none; }
+.mate.up { flex: none; animation: arrive .6s var(--out); }
+.mate.up .mate-bubble { width: 132px; padding: 0; background: none; }
+.mate.up .mate-name { display: none; }
+.mate-name { max-width: 104px; font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+.roster-hint { font-size: 16px; font-weight: 600; }
+
+/* Starting a turn */
+.up-next .go { width: 100%; min-height: 96px; flex-direction: column; gap: 4px; font-size: 32px; font-weight: 800; letter-spacing: -.01em; }
+.go .under { font-size: 18px; letter-spacing: 0; }
+.start-where { display: grid; justify-items: start; font-size: 24px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.start-where .quiet { padding-inline: 0; }
 .up-next .primary, .up-next .secondary { margin-top: 8px; }
 .between-side { display: grid; gap: 26px; align-content: center; padding: 28px var(--safe-r) calc(var(--safe-b) + 12px) var(--safe-l); }
 .standing { display: grid; gap: 12px; }
-.headline { font-size: 28px; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; }
+.headline { overflow-wrap: anywhere; font-size: 28px; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; }
 /* The race. Each lane is a container, so a boat can be as tall as its lane and
    go as far along it as there is room. */
-.standing { container: race / inline-size; }
 .race { display: grid; gap: 10px; }
 .lane { --deep: 0px; --top: 34px; --tall: calc(100cqh - var(--top) - var(--deep) - 4px); --long: calc(var(--tall) * 1.2316); --start: 14px; --total: 104px; --room: calc(100cqw - var(--start) - var(--total) - var(--long)); position: relative; height: 146px; container-type: size; overflow: hidden; background: var(--team); border-radius: 44px 34px 48px 32px / 38px 46px 34px 48px; }
 .many .lane { height: 116px; }
 /* At the end the water is deep enough to write each round's points in. */
-.told .lane, .told.many .lane { --deep: 36px; --top: 34px; height: 172px; }
+.told .lane, .told.many .lane { --deep: 36px; --top: 34px; --total: 128px; height: 172px; }
 .told.many .lane { height: 146px; }
 .lane-boat { position: absolute; left: var(--start); bottom: calc(var(--deep) + 4px); height: var(--tall); width: var(--long); transform: translateX(calc(var(--at) * var(--room))); animation: sail 1.5s .35s cubic-bezier(.4, 0, .15, 1) backwards; transition: transform .7s var(--out); }
 .lane-boat .vessel { height: 100%; }
@@ -295,14 +330,29 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .lane-name h2 { font-size: 24px; }
 .lane-rounds { position: absolute; left: 24px; right: 16px; bottom: 9px; font-weight: 600; font-size: 16px; line-height: 1.2; display: flex; column-gap: 9px; white-space: nowrap; letter-spacing: -.01em; }
 .lane .total { position: absolute; right: 26px; top: calc(50% - var(--deep) / 2); translate: 0 -50%; }
-.score-title { display: flex; align-items: center; gap: 10px; }
+.score-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .score-title h2 { overflow-wrap: anywhere; min-width: 0; }
 .gained { flex: none; background: var(--white); font-weight: 800; font-size: 20px; line-height: 1; padding: 5px 11px; border-radius: 999px; font-variant-numeric: tabular-nums; animation: gained .5s .15s var(--out) backwards; }
 .landed { display: inline-block; animation: landed .6s .4s var(--out); }
 .unread { visibility: hidden; }
+.story { display: grid; gap: 10px; }
+.story ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 21px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.graph { display: block; width: 100%; height: auto; overflow: visible; }
+.graph-edge, .graph-line { fill: none; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; }
+.graph-edge { stroke: var(--ink); stroke-width: 12; }
+.graph-line { stroke: var(--team); stroke-width: 6; }
+.graph path { animation: draw 2.4s var(--out); }
+.graph-end circle { fill: var(--team); stroke: var(--ink); stroke-width: 3; }
+.graph-end text { fill: var(--ink); font-size: 20px; font-weight: 800; }
+.graph-round { stroke: #0b254533; stroke-width: 2; }
+.graph-label { fill: var(--soft); font-size: 18px; font-weight: 600; }
+@keyframes draw { from { stroke-dashoffset: 1; } }
 .round-points { white-space: nowrap; min-width: 4.6em; }
 .total { min-width: 1.15em; text-align: right; font-weight: 900; font-size: 76px; line-height: .95; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.last-turn { display: grid; gap: 12px; justify-items: start; }
+.last-turn { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 10px; }
+.last-news { flex: 1 1 100%; display: flex; align-items: center; gap: 14px; }
+.last-news p { font-weight: 600; font-size: 20px; line-height: 1.2; }
+.last-medal { width: 60px; flex: none; animation: arrive .7s .5s var(--out) backwards; }
 .fix-words summary { list-style: none; cursor: pointer; }
 .fix-words summary::-webkit-details-marker { display: none; }
 .fix-words p { margin: 12px 0 8px; font-size: 16px; }
@@ -345,6 +395,7 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .ready-words h2 { font-size: 30px; font-weight: 800; letter-spacing: -.01em; }
 .ready-go { display: grid; justify-items: center; gap: 6px; }
 .ready-creature { width: min(38vw, 22dvh); justify-self: center; margin-top: 14px; }
+.ready .ready-name { font-size: 40px; overflow-wrap: anywhere; }
 .giant { width: 100%; min-height: 128px; flex-direction: column; gap: 6px; font-size: 30px; font-weight: 800; border-radius: 64px; text-wrap: balance; }
 .under { font-size: 19px; font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -403,8 +454,8 @@ button.swimmer { font-size: inherit; line-height: inherit; }
   .display { grid-template: 1fr / 10fr 11fr; padding-top: var(--safe-t); gap: 12px; }
   .display .seconds { font-size: min(37cqi, 64dvh); }
   .display-numbers { padding-bottom: var(--safe-b); gap: min(6dvh, 40px); }
-  .display-words { font-size: min(5.2cqi, 40px); }
-  .display-count { font-size: min(16cqi, 22dvh); }
+  .display-words { font-size: min(3.6cqi, 5dvh); gap: 6cqi; }
+  .display-count { font-size: min(14cqi, 20dvh); }
   .display-bowl { padding: 0; align-items: flex-end; justify-content: flex-end; }
   .display-bowl .bowl { flex: none; width: min(118%, 108dvh); height: auto; max-width: none; margin: 0 -4cqi -4cqi 0; }
 
@@ -430,33 +481,46 @@ button.swimmer { font-size: inherit; line-height: inherit; }
   .up-next h1 { font-size: min(7cqi, 72px); }
   .up-round h2 { font-size: min(3.9cqi, 30px); text-wrap: balance; }
   .up-round p { font-size: 21px; }
-  .new-round .up-round p { font-size: 30px; }
-  .new-round .up-name { font-size: 28px; }
-  .new-round .up-creature { width: min(16cqi, 22dvh); }
   .up-creature { width: min(18cqi, 22dvh); }
   .between-side { padding: calc(var(--safe-t) + 54px) var(--safe-r) var(--safe-b) 32px; overflow-y: auto; align-content: safe center; }
-  .many { gap: 7px; }
-  .many .total { font-size: 56px; }
+  .total { font-size: 88px; }
 
-  /* The race gets the whole width, and who is up goes along the bottom. */
-  .regatta { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
-  .regatta .between-side { grid-row: 1; padding: var(--safe-t) var(--safe-r) 16px var(--safe-l); gap: 12px; align-content: stretch; grid-template-rows: minmax(min-content, 1fr) auto; }
-  .regatta .standing { grid-template-rows: auto minmax(min-content, 1fr); gap: 10px; }
-  .regatta .headline { font-size: 36px; min-height: 48px; padding-right: 190px; display: flex; align-items: center; }
-  .regatta .race { grid-row: 2; grid-auto-rows: minmax(76px, 1fr); }
-  .regatta .last-turn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 44px; }
-  .regatta .up-next { grid-row: 2; border-radius: 120px 84px 0 0 / 54px 46px 0 0; padding: 18px max(40px, env(safe-area-inset-right)) calc(var(--safe-b) + 2px) max(36px, env(safe-area-inset-left)); display: grid; grid-template: "creature name go" auto "creature team go" auto "creature round go" auto / auto minmax(0, 1fr) auto; column-gap: 24px; row-gap: 3px; overflow: visible; }
-  .regatta .up-creature { grid-area: creature; width: min(15cqi, 20dvh); margin: -30px 0 0; align-self: end; }
-  .regatta .up-name { grid-area: name; font-size: min(4.6cqi, 44px); }
-  .regatta .up-team { grid-area: team; }
-  .regatta .up-round { grid-area: round; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
-  .regatta .up-round h2 { font-size: 20px; }
-  .regatta .up-round p { font-size: 18px; }
-  .regatta .up-next button { grid-area: go; align-self: center; margin: 0; }
-  .regatta.new-round .up-next { grid-template-areas: "creature round go" "creature name go" "creature team go"; }
-  .regatta.new-round .up-round h1 { font-size: min(4.6cqi, 44px); }
-  .regatta.new-round .up-round p { font-size: 24px; }
-  .regatta.new-round .up-name { font-size: 24px; margin-top: 6px; }
+  .turns { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); }
+  .turns .up-next { gap: min(2.4dvh, 22px); }
+  .turns .up-round h2 { font-size: min(3.6cqi, 5.6dvh); }
+  .turns .up-round p { font-size: min(2.5cqi, 3.6dvh); }
+  .up-next .name-short { font-size: min(7.4cqi, 14dvh); }
+  .up-next .name-medium { font-size: min(5.2cqi, 11dvh); }
+  .up-next .name-long { font-size: min(3.8cqi, 8dvh); }
+  .turns .up-team { font-size: min(2.4cqi, 3.6dvh); }
+  .mate-bubble { width: min(7cqi, 11dvh); }
+  .mate-name { max-width: 7.2em; }
+  .turns .mate.up .mate-bubble { width: min(21cqi, 31dvh); }
+  .turns .mate-name { font-size: max(16px, min(1.6cqi, 2.4dvh)); }
+  .up-next .go { width: auto; min-height: min(14dvh, 120px); padding-inline: min(5cqi, 72px); font-size: min(3.8cqi, 5.6dvh); }
+  .go .under { font-size: max(16px, min(1.7cqi, 2.6dvh)); }
+  .start-where { font-size: min(3cqi, 4.6dvh); }
+  .turns .between-side { display: flex; flex-direction: column; gap: min(2.6dvh, 24px); }
+  .turns .standing, .turns .race { flex: 1 0 auto; }
+  .turns .standing { display: flex; flex-direction: column; }
+  .turns .headline { font-size: min(3.2cqi, 5dvh); }
+  .turns .race { align-content: stretch; grid-auto-rows: minmax(130px, 1fr); }
+  .turns .lane { --top: min(8.4dvh, 24cqh); --total: 34cqw; --tall: min(100cqh - var(--top) - 6px, 27cqw); --start: 4cqw; height: auto; border-radius: 84px 64px 92px 60px / 72px 88px 64px 92px; }
+  .turns .lane-name { left: 7cqw; top: 5cqh; right: 7cqw; }
+  .turns .lane-name h2 { font-size: min(8.4cqw, 5.6dvh); }
+  .turns .lane .total { right: 7cqw; top: calc(50% + 4cqh); }
+  .turns .gained { font-size: min(6.4cqw, 4dvh); padding: .24em .56em .3em; }
+  .turns .total { font-size: min(29cqw, 56cqh); line-height: .85; }
+  .turns .last-news h2 { font-size: min(2.6cqi, 4dvh); }
+  .turns .last-news p { font-size: min(2.2cqi, 3.2dvh); }
+  .last-medal { width: min(7cqi, 10dvh); }
+  .many { gap: 7px; }
+  .many .total { font-size: 50px; }
+  .turns .many .total { font-size: min(20cqw, 62cqh); }
+  .turns .many .gained { font-size: max(16px, min(4.6cqw, 3dvh)); }
+  .turns .many { grid-auto-rows: minmax(92px, 1fr); }
+  .turns .many .lane { --top: 32cqh; --total: 27cqw; border-radius: 60px 44px 64px 42px / 48px 60px 44px 62px; }
+  .turns .many .lane-name h2 { font-size: min(6.4cqw, 4.2dvh); }
   .over-bowl { width: min(34cqi, 54dvh); }
   .title-medal { width: min(24cqi, 34dvh); }
   .title-creature { width: min(15cqi, 20dvh); }
@@ -488,20 +552,8 @@ button.swimmer { font-size: inherit; line-height: inherit; }
   .tanks[data-count="3"] > :first-child { grid-row: auto; }
   .status { padding-right: 0; }
   .games p { display: none; }
-  .regatta .headline { padding-right: 0; font-size: 30px; }
-  .regatta .up-next { column-gap: 18px; padding-inline: 30px 24px; }
-  .regatta .up-creature, .regatta:not(.new-round) .up-round p { display: none; }
-  .regatta .up-name, .regatta.new-round .up-round h1 { font-size: 32px; }
-  .regatta.new-round .up-round p, .regatta.new-round .up-name { font-size: 19px; }
-  .regatta .up-team { font-size: 18px; }
-  .regatta .up-next button { padding-inline: 20px; font-size: 18px; }
-}
-@container race (min-width: 540px) {
-  .lane, .many .lane { --top: 6px; --start: clamp(170px, 23cqi, 210px); --total: clamp(110px, 16cqi, 150px); height: auto; }
-  .lane-name { right: auto; width: 150px; top: 14px; left: 26px; }
-  .many .lane-name { top: 9px; }
-  .lane-name .score-title { flex-wrap: wrap; gap: 4px 10px; }
-  .lane .total { font-size: min(104px, 80cqh); right: 34px; }
+  .turns .lane, .turns .many .lane { border-radius: 40px 32px 44px 30px / 34px 42px 32px 44px; }
+  .turns .lane-name, .turns .many .lane-name { left: 20px; top: 8px; }
 }
 @container stage (min-width: 820px) {
   .choices { grid-template-columns: repeat(5, 1fr); }
@@ -537,6 +589,7 @@ button.swimmer { font-size: inherit; line-height: inherit; }
   .host-away { display: none; }
   .ready { gap: 12px; }
   .ready-creature { display: none; }
+  .ready .mate.up .mate-bubble { width: 84px; }
   .clue { gap: 10px; }
   .clue-top { padding-top: 0; }
   .clue .seconds { font-size: 104px; }
@@ -557,6 +610,7 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 @keyframes launch { from { transform: translateY(60px) rotate(-7deg) scale(.86); } }
 @keyframes sail { from { transform: translateX(calc(var(--from-at) * var(--room))); } }
 @keyframes visit { 0% { transform: translate(-50%, 130%); animation-timing-function: cubic-bezier(.16, 1, .3, 1); } 24%, 84% { transform: translate(-50%, 0); animation-timing-function: cubic-bezier(.7, 0, .84, 0); } 100% { transform: translate(-50%, 150%); } }
+@keyframes peek { 0% { transform: translate(-50%, 110%); animation-timing-function: cubic-bezier(.16, 1, .3, 1); } 22%, 82% { transform: translate(-50%, 0); animation-timing-function: cubic-bezier(.7, 0, .84, 0); } 100% { transform: translate(-50%, 110%); } }
 @keyframes hop { from { transform: translateY(90px) rotate(-14deg); } }
 @keyframes gained { from { transform: translateY(18px) scale(.4); } }
 @keyframes landed { 0% { transform: none; } 30% { transform: scale(1.22); } }

@@ -1,4 +1,4 @@
-module Race exposing (along, finish)
+module Race exposing (along, finish, quietLine)
 
 {-| Where each boat is when the score is shown as a race.
 -}
@@ -32,3 +32,14 @@ along { points, teams } score =
 
     else
         1 - (1 - finish) / (1 + 2 * (shares - 1))
+
+
+{-| What to say above the race when there is no news about the score.
+-}
+quietLine : List Int -> Maybe String
+quietLine totals =
+    if List.all ((==) 0) totals then
+        Just "Nobody's moved yet"
+
+    else
+        Nothing

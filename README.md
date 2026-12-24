@@ -5,7 +5,7 @@ Things.
 
 One phone starts a room and shows it to everybody. The others scan the code, pick a name and a
 sea creature, and write their words. Then phones go away: one phone keeps the time, and whoever is
-giving clues taps "Give clues on this phone" on any phone.
+up taps "Start my turn" on their own phone, or starts it from any other.
 
 The host picks the game at the top of the lobby, and can switch after any game without anybody
 rejoining. In Things, a judge picks a prompt, everyone writes an answer, and the judge reads them out
@@ -54,5 +54,6 @@ preview app instead. Deploying reloads everybody's phone, so do it between games
 - `src/View.elm`, `src/Style.elm`: the screens.
 - `src/Bowl.elm`, `src/Creature.elm`: the drawings. `src/Hats.elm` lists the hats and who starts with one.
 - `src/Rides.elm`: the vessels a captain can pick. `src/Vessel.elm` draws them with their crew. `src/Race.elm` says how far along each boat is.
+- `src/Standing.elm`, `src/Story.elm`, `src/Graph.elm`: how close it is, how the game went for the teams, and the graph of it.
 - `src/Sounds.elm`: which sound goes with which change in the room. `elm-pkg-js-includes.js` makes the sounds.
 - `src/Finale.elm`, `src/Awards.elm`: the ending and its awards. `src/Standing.elm` is the line above the scores.

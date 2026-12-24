@@ -22,6 +22,7 @@ import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), Tea
 import Hats exposing (Hat)
 import Rides exposing (Ride)
 import Set exposing (Set)
+import Story
 import ThingsView exposing (ThingsView)
 
 
@@ -72,6 +73,7 @@ type alias Mine =
     -- When they last stole a hat, by the server's clock.
     , stoleAt : Int
     , robbed : Maybe { by : PlayerId, hat : Hat }
+    , mayShowOff : Bool
     }
 
 
@@ -103,12 +105,18 @@ type alias GameView =
     , suggested : Maybe PlayerId
     , nextTurnMs : Int
     , last : Maybe LastTurnView
+
+    -- Everybody's points after each turn, once the game is over.
+    , history : List Story.Point
     , moment : Moment
     }
 
 
+{-| `gained` came from the turn being played, or else the one that just ended.
+`ledBefore` is about the time before that turn.
+-}
 type alias Score =
-    { team : TeamId, rounds : List Int, corrections : Int, total : Int, gained : Int }
+    { team : TeamId, rounds : List Int, corrections : Int, total : Int, gained : Int, ledBefore : Bool }
 
 
 type alias LastTurnView =
@@ -118,6 +126,7 @@ type alias LastTurnView =
     , canFix : Bool
     , wordInPlay : Bool
     , sameRound : Bool
+    , remark : Maybe Award
     }
 
 
@@ -168,6 +177,7 @@ forPhone { now, session, here } room =
                     , finalized = p.finalized
                     , stoleAt = p.stoleAt
                     , robbed = p.robbed
+                    , mayShowOff = Game.mayShowOff p room
                     }
                 )
     , people =
@@ -219,14 +229,21 @@ forPhone { now, session, here } room =
 gameView : String -> Room -> Game.Game -> GameView
 gameView session room game =
     let
-        -- Emptying the bowl shows the score in the middle of a turn.
-        justPlayed =
-            case game.stage of
-                RoundBreak turn ->
-                    Just turn
+        latestTurn =
+            case game.lastTurn of
+                Just last ->
+                    Just last.turn.id
 
-                _ ->
-                    Maybe.map .turn game.lastTurn
+                Nothing ->
+                    Game.turnOf game.stage |> Maybe.map .id
+
+        history =
+            Story.history
+                { teams = List.length room.teamNames
+                , turns = game.turnCount
+                , corrections = Dict.toList game.adjustments
+                , solved = game.solved
+                }
     in
     { round = game.round
     , wordsLeft = List.length game.bowl
@@ -238,18 +255,13 @@ gameView session room game =
                 , rounds = List.map (\round -> Game.roundScore team round game) [ 1, 2, 3 ]
                 , corrections = Dict.get team game.adjustments |> Maybe.withDefault 0
                 , total = Game.teamScore team game
-                , gained =
-                    case justPlayed of
-                        Just turn ->
-                            List.filter (\s -> s.turn == turn.id && s.team == team) game.solved |> List.length
-
-                        Nothing ->
-                            0
+                , gained = List.filter (\s -> Just s.turn == latestTurn && s.team == team) game.solved |> List.length
+                , ledBefore = Story.isLedBefore (Maybe.withDefault 0 latestTurn) team history
                 }
             )
             room.teamNames
     , upTeam = game.upTeam
-    , suggested = Game.suggestedPlayer game.upTeam room
+    , suggested = Game.whoIsUp room game
     , nextTurnMs = game.nextTurnMs
     , last =
         Maybe.map
@@ -277,9 +289,16 @@ gameView session room game =
                 , canFix = canFix
                 , wordInPlay = last.inPlay /= Nothing
                 , sameRound = last.round == game.round
+                , remark = Awards.ofTurn last.turn.id room.players game
                 }
             )
             game.lastTurn
+    , history =
+        if game.stage == Over then
+            history
+
+        else
+            []
     , moment =
         case game.stage of
             Between ->

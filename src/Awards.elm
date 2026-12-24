@@ -1,4 +1,4 @@
-module Awards exposing (Award, Title(..), all, assign, fishbowl, fishbowlOptions, things, thingsOptions)
+module Awards exposing (Award, Title(..), all, assign, fishbowl, fishbowlOptions, ofTurn, things, thingsOptions)
 
 {-| A title for everybody at the end of a game. They are worth nothing, and each
 is a plain fact about the game, so nobody can argue with one. A few are teasing,
@@ -17,10 +17,11 @@ type alias PlayerId =
 
 
 {-| `count` is the number in the sentence: words, seconds or times, depending on
-the title. `other` is somebody else it is about.
+the title. `other` is somebody else it is about, and `word` the word it is about,
+which is only for the end of a game: Fishbowl is a memory game.
 -}
 type alias Award =
-    { player : PlayerId, title : Title, count : Int, other : Maybe PlayerId }
+    { player : PlayerId, title : Title, count : Int, other : Maybe PlayerId, word : Maybe String }
 
 
 type Title
@@ -107,7 +108,7 @@ type alias People p =
 type alias Fishbowl g s w =
     { g
         | solved : List { s | word : Int, round : Int, turn : Int, by : Maybe PlayerId, ms : Maybe Int, into : Maybe Int, left : Maybe Int }
-        , words : Dict Int { w | by : PlayerId }
+        , words : Dict Int { w | by : PlayerId, text : String }
         , wordTimes : Dict Int Int
         , skips : Dict PlayerId Int
     }
@@ -127,6 +128,36 @@ fishbowl people game =
 
     else
         assign people (fishbowlOptions people game)
+
+
+{-| The most remarkable thing about one turn, for the shared screen to mention
+before the next one. Most turns aren't, and then it says nothing.
+-}
+ofTurn : Int -> People p -> Fishbowl g s w -> Maybe Award
+ofTurn turn people game =
+    let
+        during =
+            List.filter (\s -> s.turn == turn) game.solved
+
+        turnSizes =
+            List.filterMap (\s -> Maybe.map (always s.turn) s.by) game.solved |> tally
+
+        -- Being best so far means nothing until somebody else has had a go.
+        record =
+            Dict.remove turn turnSizes
+                |> Dict.values
+                |> List.maximum
+                |> Maybe.map (\before -> List.length during > before)
+                |> Maybe.withDefault False
+
+        worthSaying award =
+            List.member award.title [ SlowBurn, BuzzerBeater, OnARoll, TheCloser ] || (award.title == FastestFins && record)
+    in
+    fishbowlOptions people { game | solved = during }
+        |> List.filter worthSaying
+        |> List.sortBy (.title >> rank)
+        |> List.head
+        |> Maybe.map (\award -> { award | word = Nothing })
 
 
 things : People p -> Things s r -> List Award
@@ -183,7 +214,7 @@ assign people options =
                             given
 
                 Nothing ->
-                    List.map (\id -> { player = id, title = NoDrama, count = 0, other = Nothing }) waiting ++ given
+                    List.map (\id -> { player = id, title = NoDrama, count = 0, other = Nothing, word = Nothing }) waiting ++ given
     in
     share (Dict.keys people) options []
         |> List.sortBy (\award -> ( -(rank award.title), award.player ))
@@ -219,18 +250,31 @@ fishbowlOptions people game =
             Dict.filter (\_ person -> person.cluesGiven > 0) people |> Dict.keys
 
         brandNew =
-            List.filter (\s -> s.round == 1) solves |> List.filterMap (\s -> Maybe.map (Tuple.pair s.by) s.ms)
+            List.filter (\s -> s.round == 1) solves |> List.filterMap (\s -> Maybe.map (\ms -> { by = s.by, ms = ms, word = s.word }) s.ms)
 
         hardest =
             Dict.values game.wordTimes |> List.maximum |> Maybe.withDefault 0
 
         wordTimesByWriter =
             Dict.toList game.wordTimes
-                |> List.filterMap (\( word, ms ) -> Dict.get word game.words |> Maybe.map (\written -> ( written.by, ms )))
+                |> List.filterMap (\( word, ms ) -> Dict.get word game.words |> Maybe.map (\written -> { by = written.by, ms = ms, word = word }))
+
+        about title holders entries =
+            List.map (\entry -> ( entry.by, entry.ms )) entries |> holders |> give title seconds |> List.map (naming entries)
+
+        -- Counts are rounded, so look for the time that made them.
+        naming entries award =
+            { award
+                | word =
+                    List.filter (\entry -> entry.by == award.player && seconds entry.ms == award.count) entries
+                        |> List.head
+                        |> Maybe.andThen (\entry -> Dict.get entry.word game.words)
+                        |> Maybe.map .text
+            }
     in
     List.concat
-        [ wordTimesByWriter |> List.filter (\( _, ms ) -> ms >= 5000) |> most |> give EvilGenius seconds
-        , wordTimesByWriter |> List.filter (\( _, ms ) -> ms * 2 < hardest) |> least |> give SoftTouch seconds
+        [ wordTimesByWriter |> List.filter (\entry -> entry.ms >= 5000) |> about EvilGenius most
+        , wordTimesByWriter |> List.filter (\entry -> entry.ms * 2 < hardest) |> about SoftTouch least
         , List.filterMap
             (\( key, _ ) ->
                 case intoTurn key of
@@ -247,7 +291,7 @@ fishbowlOptions people game =
             turns
             |> most
             |> give SlowBurn seconds
-        , List.filterMap (\s -> Maybe.map (Tuple.pair s.by) s.left) solves |> List.filter (\( _, left ) -> left <= 3000) |> least |> give BuzzerBeater seconds
+        , List.filterMap (\s -> Maybe.map (\left -> { by = s.by, ms = left, word = s.word }) s.left) solves |> List.filter (\entry -> entry.ms <= 3000) |> about BuzzerBeater least
         , Dict.toList game.skips |> List.filter (\( _, skips ) -> skips >= 2) |> most |> give PickyEater identity
         , List.concatMap
             (\( key, _ ) ->
@@ -261,8 +305,8 @@ fishbowlOptions people game =
             |> List.filter (\( _, ms ) -> ms <= 12000)
             |> least
             |> give OnARoll seconds
-        , brandNew |> List.filter (\( _, ms ) -> ms >= 15000) |> most |> give TheCloser seconds
-        , brandNew |> List.filter (\( _, ms ) -> ms <= 10000) |> least |> give QuickCatch seconds
+        , brandNew |> List.filter (\entry -> entry.ms >= 15000) |> about TheCloser most
+        , brandNew |> List.filter (\entry -> entry.ms <= 10000) |> about QuickCatch least
         , List.map (\( ( by, _ ), count ) -> ( by, count )) turns |> List.filter (\( _, count ) -> count >= 3) |> most |> give FastestFins identity
         , Dict.toList wordsBy |> List.filter (\( _, count ) -> count >= 2) |> most |> give MindReader identity
         , Dict.toList people
@@ -347,7 +391,7 @@ thingsOptions people game =
             |> times
             |> List.filter (\( _, count ) -> count >= 2)
             |> List.sortBy (Tuple.second >> negate)
-            |> List.map (\( ( by, writer ), count ) -> { player = by, title = KnowsTooMuch, count = count, other = Just writer })
+            |> List.map (\( ( by, writer ), count ) -> { player = by, title = KnowsTooMuch, count = count, other = Just writer, word = Nothing })
         , List.map (\guess -> ( guess.by, guess.writer )) caught |> different |> List.filter (\( _, count ) -> count >= 3) |> most |> give WideNet identity
         , List.map (\guess -> ( guess.writer, guess.by )) caught |> different |> List.filter (\( _, count ) -> count >= 2) |> most |> give HouseholdName identity
         , Dict.keys people
@@ -372,7 +416,7 @@ showPony people =
 
 give : Title -> (Int -> Int) -> List ( PlayerId, Int ) -> List Award
 give title count holders =
-    List.map (\( id, amount ) -> { player = id, title = title, count = count amount, other = Nothing }) holders
+    List.map (\( id, amount ) -> { player = id, title = title, count = count amount, other = Nothing, word = Nothing }) holders
 
 
 {-| Whoever has the biggest number, or all of them when it's a tie.

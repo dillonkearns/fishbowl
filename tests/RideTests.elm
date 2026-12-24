@@ -229,7 +229,11 @@ suite =
                         |> Expect.equal [ { team = 0, captain = Just 3, ride = Just Couch }, { team = 1, captain = Nothing, ride = Nothing } ]
             ]
         , describe "The race"
-            [ test "shows what was just won when the bowl is emptied in the middle of a turn" <|
+            [ test "only says nobody has moved while that's true" <|
+                \_ ->
+                    ( Race.quietLine [ 0, 0 ], Race.quietLine [ 9, 1 ] )
+                        |> Expect.equal ( Just "Nobody's moved yet", Nothing )
+            , test "shows what was just won when the bowl is emptied in the middle of a turn" <|
                 \_ ->
                     lobby
                         |> finishes 1000 "sam" 3

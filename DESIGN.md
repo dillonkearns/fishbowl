@@ -214,7 +214,7 @@ These appear only inside the bowl drawing.
 - **Label** (600, 16px): names, round scores and side notes. This is the usual smallest size.
 
 ### Named Rules
-**The Across the Room Rule.** During a turn, seconds and words left are the largest things on the shared display. Size them from the screen, not with fixed pixels.
+**The Across the Room Rule.** During a turn, seconds, words guessed and words left are the largest things on the shared display. Between turns, they are who is up and the totals. Size them from the screen, not with fixed pixels.
 
 **The Steady Digits Rule.** Every changing number uses tabular figures so it does not jiggle.
 
@@ -265,7 +265,7 @@ Big, soft and easy to hit without looking.
 - **States:** hover changes the fill. Pressing shrinks the button to 96%. Focus is a 4px navy outline set 3px away. A disabled primary goes pale yellow and can say what is missing, such as "3 more to write".
 
 ### Chips
-- **Player choice:** a creature and a name on translucent white. The chosen one is solid white with a 3px navy border. In the host panel, team chips use the team colour and keep it when chosen.
+- **Team choice:** in the host panel, team chips use the team colour. The chosen one has a 3px navy border.
 - **Caught word:** Foam pill, 44px high, with a small cross that puts it back in the bowl. Only behind "Fix a mistake", because Fishbowl is a memory game.
 
 ### Cards / Containers
@@ -310,18 +310,28 @@ Every hat has its own drawing and every creature has a place to wear one (`headO
 ### Entrance
 When somebody joins, the shared screen shows them for 2.6 seconds on a tank that rises from the bottom edge: the creature, the name in large type, and who it is ("The gentleman"). It never blocks taps, and only appears in the lobby.
 
-### The race
-Between turns each team has a lane, and its ride sits as far along as its score. A line of white buoys marks the finish, four fifths of the way across. The boat sails from its old place to its new one in 1.5s. On a shared display the lanes fill the top and the next player sits below; on a phone they stack under the next player. The points for each round are written in the water, only at the end. With reduced motion on, boats are simply in the right place. The turn screen never shows the race, because the bowl is the clock.
+### Who's up
+The team that's up, all on one tank. Whoever goes next is large, with no circle, and named in the heading below. Teammates sit beside them in small pale circles, and tapping one swaps them in. The yellow "Start my turn" button is on that person's own phone. Other phones say to start there, with a quiet way to start here instead.
 
-One line above the lanes says what changed ("Lagoon takes the lead", "Lagoon is 1 behind"). A white "+n" pill hops up beside the name of the team that just scored, and its total swells once. Before any points it says "Nobody's moved yet".
+### Showing off during a game
+Your own creature sits in a white circle in the top corner of your phone. Tapping it makes the creature pop up along the bottom of every screen for 2.4 seconds, with its name. During a turn it stays on the bowl's side, never over the numbers, and never appears on the clue giver's phone.
+
+### The race
+Between turns each team has a lane in place of a plain score row, beside who's up. Its ride sits as far along as its score, and a line of white buoys marks the finish, four fifths of the way across. The boat sails from its old place to its new one in 1.5s. The total stays the largest thing in the lane, because it has to be read from across the room. The points for each round are written in the water, only at the end. With reduced motion on, boats are simply in the right place. The turn screen never shows the race, because the bowl is the clock.
+
+Below the lanes, one line says what the last turn got. A remarkable turn adds the medal for it and a short fact, but not the title's name, so the ending keeps its surprise.
+
+One line above the lanes says what changed ("Lagoon takes the lead back") or what the team that's up needs ("Lagoon needs 4 to catch up", and near the end "Coral needs 3 of the last 5 to win"). It goes quiet about a gap that can't be closed any more. A white "+n" pill hops up beside the name of the team that just scored, and its total swells once. Before any points it says "Nobody's moved yet".
 
 ### The ending
 "And the winner is" stays up for 2.6 seconds while the scores count up, the boats sail with them and the bowl is empty. Then the winner's colour fills the tank and the winning creatures bounce in the bowl. After about three seconds everybody gets a title, one at a time (see Titles). Then the winner comes back with every title listed, the best first. "Wins so far" appears from the second game.
 
+In Fishbowl the points for each team sit beside all of this as a graph: one line per team, in team colour with a navy outline, ending in a circle with its score. It draws itself once, in 2.4 seconds. Under it are up to three facts about the teams, such as a comeback or how often the lead changed hands. They follow the same rules as titles. In the last list they go below the titles.
+
 ### Titles
 Everybody gets one at the end of both games. The drawing and the title come up on Foam with "goes to", and 1.4 seconds later the tank fills with colour, the creature surfaces and says its line, and one plain sentence says why. The best are saved for last. Each takes 2.8 to 4 seconds, and "Show them all" skips to the end. In the next lobby the drawing is pinned to the creature's circle and the title sits under the name.
 
-Titles are deadpan. They may tease, but each is a true fact about the game, none says who was worst, and none gives away a word or an answer. They are never worth points.
+Titles are deadpan. They may tease, but each is a true fact about the game, none says who was worst, and none gives away an answer. A title may name its word, because by then Fishbowl is over. What gets said between turns never does. They are never worth points.
 
 ### Mute
 A 48px navy circle beside the Host capsule, only on screens that play sound.
@@ -329,7 +339,7 @@ A 48px navy circle beside the Host capsule, only on screens that play sound.
 ### The bowl
 White rim, pale glass, two waves drifting at different speeds, sand and weed. The water level shows time left in a turn, or words written while joining. There is one bubble per word, and a bubble pops when its word is guessed. Creatures bob gently. The water moves in a straight line so it reads as a clock.
 
-For the last ten seconds the digits pulse once a second. Movements that respond to people ease out quickly (`cubic-bezier(.16, 1, .3, 1)`). Each regular also has one small habit (the crab throws two punches, the axolotl looks over its shades) that lasts about two seconds and comes round every 9 to 14 seconds, never in step with the others. Creatures in pickers, chips and lists keep still. With reduced motion on, habits, waves, bobbing, pulses and entrances stop, but the water still falls because it carries the time.
+For the last ten seconds each new digit pulses as it appears. Movements that respond to people ease out quickly (`cubic-bezier(.16, 1, .3, 1)`). Each regular also has one small habit (the crab throws two punches, the axolotl looks over its shades) that lasts about two seconds and comes round every 9 to 14 seconds, never in step with the others. Creatures in pickers, chips and lists keep still. With reduced motion on, habits, waves, bobbing, pulses and entrances stop, but the water still falls because it carries the time.
 
 ## Sound
 
