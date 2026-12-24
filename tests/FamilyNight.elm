@@ -49,7 +49,7 @@ config =
     , handlePortToJs = always Nothing
     , handleFileUpload = always T.UnhandledFileUpload
     , handleMultipleFilesUpload = always T.UnhandledMultiFileUpload
-    , domain = { protocol = Url.Https, host = "fishbowl.lamdera.app", port_ = Nothing, path = "", query = Nothing, fragment = Nothing }
+    , domain = { protocol = Url.Https, host = "yarrcade.lamdera.app", port_ = Nothing, path = "", query = Nothing, fragment = Nothing }
     }
 
 
@@ -210,7 +210,15 @@ waits seconds =
 
 tests : List EndToEnd
 tests =
-    [ evening "The lobby: joining, writing words, and the nudge for stragglers"
+    [ evening "The front door says Yarrcade"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ sees dillon "Yarrcade"
+                , sees dillon "Party games for everyone in the room."
+                , has dillon "create-room"
+                ]
+        ]
+    , evening "The lobby: joining, writing words, and the nudge for stragglers"
         [ opensPhone "dillon" "/" duo <|
             \dillon ->
                 [ tap dillon "create-room"

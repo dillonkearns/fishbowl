@@ -13,7 +13,7 @@ Lamdera (latest compiler) with `lamdera/program-test` for multi-client end-to-en
 One family, mostly adults, playing together in one room. Dillon runs the game (the host). Everyone else joins from a link, writes words, then puts their phone away. No public audience.
 
 ## Product Purpose
-Runs the social game Fishbowl: players each write a few words, two or more teams guess the same words over three rounds (describe, act out, one word). The app collects words, keeps time, deals words to the person giving clues, and keeps score. Success is that people look at each other, not at phones, and the game never gets stuck.
+Yarrcade is a home for party games. It runs the social game Fishbowl: players each write a few words, two or more teams guess the same words over three rounds (describe, act out, one word). The app collects words, keeps time, deals words to the person giving clues, and keeps score. Success is that people look at each other, not at phones, and the game never gets stuck.
 
 ## Operating Context
 - One phone is the shared display, often an iPhone Duo in landscape, propped where everyone can see it. The host also runs the game from it.

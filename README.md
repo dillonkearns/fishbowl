@@ -1,6 +1,7 @@
-# Fishbowl
+# Yarrcade
 
-A [Lamdera](https://lamdera.com) app for playing Fishbowl with everyone in the same room.
+A [Lamdera](https://lamdera.com) app for playing party games with everyone in the same room. The first
+game is Fishbowl.
 
 One phone starts a room and shows it to everybody. The others scan the code, pick a name and a
 sea creature, and write their words. Then phones go away: one phone keeps the time, and whoever is

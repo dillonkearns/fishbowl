@@ -1,5 +1,5 @@
 ---
-name: Fishbowl
+name: Yarrcade
 description: An aquarium guide map for a family word game, where the draining bowl is the clock.
 colors:
   sun: "#ffd23f"
@@ -138,7 +138,7 @@ components:
     height: "44px"
 ---
 
-# Design System: Fishbowl
+# Design System: Yarrcade
 
 ## Overview
 

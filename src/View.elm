@@ -21,10 +21,10 @@ view model =
     { title =
         case model.room of
             InRoom room ->
-                "Fishbowl " ++ room.code
+                "Yarrcade " ++ room.code
 
             _ ->
-                "Fishbowl"
+                "Yarrcade"
     , body =
         [ Html.node "style" [] [ text Style.css ]
         , case model.room of
@@ -220,8 +220,8 @@ homeScreen model missing =
         [ div [ class "home-tank" ] []
         , div [ class "home-bowl" ] [ Bowl.view { level = 0.8, bubbles = 9, mostBubbles = 9, creatures = [ 0, 2, 5 ] } ]
         , div [ class "home-words" ]
-            [ h1 [] [ text "Fishbowl" ]
-            , p [ class "lead" ] [ text "Everyone writes a few words. Guess them three times: describe, act, one word." ]
+            [ h1 [] [ text "Yarrcade" ]
+            , p [ class "lead" ] [ text "Party games for everyone in the room." ]
             , button [ class "primary", id "create-room", onClick PressedCreateRoom ] [ text "Start a room" ]
             , Html.form [ class "code-form", id "code-form", onSubmit PressedOpenCode ]
                 [ Html.label [ Attr.for "code-input" ] [ text "Or join with a room code" ]

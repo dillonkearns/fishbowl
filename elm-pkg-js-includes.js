@@ -50,7 +50,7 @@ exports.init = async function init(app) {
 
   const share = async (url) => {
     try {
-      if (navigator.share) return await navigator.share({ title: "Fishbowl", url });
+      if (navigator.share) return await navigator.share({ title: "Yarrcade", url });
       await navigator.clipboard.writeText(url);
     } catch (_) {
       // Closing the share sheet is not a problem.
