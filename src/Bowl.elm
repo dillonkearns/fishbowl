@@ -5,6 +5,7 @@ written), and there is one bubble in it for every word.
 -}
 
 import Creature
+import Hats exposing (Look)
 import Html exposing (Html)
 import Svg exposing (Svg)
 import Svg.Attributes as A
@@ -14,7 +15,7 @@ type alias Bowl =
     { level : Float
     , bubbles : Int
     , mostBubbles : Int
-    , creatures : List Int
+    , creatures : List Look
     }
 
 
@@ -36,13 +37,13 @@ view bowl =
 {-| The bowl during a turn: whoever is giving clues in the middle, with the
 people guessing around them. `creatures` holds the ones guessing.
 -}
-withTeam : Int -> Bowl -> Html msg
+withTeam : Look -> Bowl -> Html msg
 withTeam giver bowl =
     draw bowl (List.indexedMap teammate (List.take 4 bowl.creatures) ++ [ { creature = giver, size = 150, dx = 0, dy = -14 } ])
 
 
 type alias Swimmer =
-    { creature : Int
+    { creature : Look
     , size : Float
     , dx : Float
     , dy : Float
@@ -88,7 +89,7 @@ wave color class y =
         ]
 
 
-swimmer : Int -> Int -> Int -> Swimmer
+swimmer : Int -> Int -> Look -> Swimmer
 swimmer count index creature =
     let
         size =
@@ -129,7 +130,7 @@ swimmer count index creature =
     { creature = creature, size = size, dx = dx, dy = dy }
 
 
-teammate : Int -> Int -> Swimmer
+teammate : Int -> Look -> Swimmer
 teammate index creature =
     let
         ( dx, dy ) =

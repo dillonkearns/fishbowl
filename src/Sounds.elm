@@ -55,7 +55,7 @@ encode sound =
 between : { shared : Bool } -> RoomView -> RoomView -> List Sound
 between { shared } before after =
     if shared && before.code == after.code then
-        List.concat [ people before after, fishbowl before after, things before after ]
+        List.concat [ people before after, hats before after, fishbowl before after, things before after ]
 
     else
         []
@@ -77,6 +77,17 @@ people before after =
                     Just (Voice person.emblem 0)
         )
         after.people
+
+
+{-| The thief can't resist saying something.
+-}
+hats : RoomView -> RoomView -> List Sound
+hats before after =
+    if after.thefts > before.thefts then
+        voice after 0 (Maybe.map .thief after.theft)
+
+    else
+        []
 
 
 voice : RoomView -> Int -> Maybe PlayerId -> List Sound

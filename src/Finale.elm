@@ -12,6 +12,7 @@ import Awards exposing (Award)
 import Bowl
 import Creature
 import Game
+import Hats exposing (Look)
 import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
 import Html.Attributes as Attr exposing (class, classList, id)
 import Html.Events exposing (onClick)
@@ -140,7 +141,7 @@ screen :
         { best : Int
         , title : String
         , tint : String
-        , creatures : List Int
+        , creatures : List Look
         , next : List (Html FrontendMsg)
         , scores : Maybe Int -> Html FrontendMsg
         }
@@ -225,7 +226,7 @@ reveal room named award =
         , div [ class "title-holder" ]
             (case ( named, person ) of
                 ( True, Just winner ) ->
-                    [ div [ class "title-creature showing-off" ] [ Creature.view winner.emblem ]
+                    [ div [ class "title-creature showing-off" ] [ Creature.wearing winner ]
                     , div []
                         [ p
                             [ classList
@@ -272,7 +273,7 @@ awards room =
                     div [ class "award" ]
                         [ div [ class "award-medal" ]
                             [ Medal.view award.title
-                            , span [ class "award-creature" ] [ Creature.view person.emblem ]
+                            , span [ class "award-creature" ] [ Creature.wearing person ]
                             ]
                         , div []
                             [ h3 [] [ text (Titles.name award.title) ]
@@ -304,7 +305,7 @@ winsSoFar room =
                     |> List.map
                         (\person ->
                             span [ class "win" ]
-                                [ Creature.view person.emblem
+                                [ Creature.wearing person
                                 , text person.name
                                 , span [ class "win-count" ] [ text (String.fromInt person.wins) ]
                                 ]

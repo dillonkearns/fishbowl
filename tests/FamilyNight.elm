@@ -531,6 +531,38 @@ tests =
                     )
                 ]
         ]
+    , evening "Finishing your words lets you steal a hat, and the victim has to finish to get it back"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , tap dillon "creature-12"
+                , T.group (joins dillon "Dillon")
+                , tap dillon "words-minus"
+                , tap dillon "words-minus"
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ tap maya "creature-2"
+                                , T.group (joins maya "Maya")
+                                , hasNo maya "steal-1"
+                                , T.group (writes maya 2 [ "Karaoke" ])
+                                , tap maya "steal-1"
+                                , reads maya "theft" "You took Dillon's captain's cap"
+                                , reads dillon "robbed-1" "Maya took your captain's cap"
+                                , hasNo dillon "theft"
+                                , hasNo dillon "steal-2"
+                                , T.group (writes dillon 1 [ "Lighthouse" ])
+                                , tap dillon "steal-2"
+                                , reads dillon "theft" "Dillon took Maya's captain's cap"
+                                , reads maya "robbed-2" "Dillon took your captain's cap"
+                                , tap dillon "start-game"
+                                , hasNo maya "steal-1"
+                                ]
+                        ]
+                    )
+                ]
+        ]
     , evening "Two people can share one phone to write their words"
         [ opensPhone "maya" "/" handheld <|
             \maya ->

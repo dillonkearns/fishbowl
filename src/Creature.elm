@@ -1,4 +1,4 @@
-module Creature exposing (name, persona, placed, view)
+module Creature exposing (name, persona, placed, view, wearing)
 
 {-| The nineteen regulars. Each is an animal and a person at once, drawn in a
 120 by 120 box with a little room around it for hats and fins.
@@ -8,6 +8,7 @@ thing it always does; those movements are named here and live in the stylesheet.
 
 -}
 
+import Hats exposing (Hat(..), Look)
 import Html exposing (Html)
 import Ink exposing (Part, ball, body, dot, eye, flipped, form, ink, limb, line, mirrored, moving, oval, scaled, shape, spikes, together, turned)
 import Svg exposing (Svg)
@@ -138,17 +139,26 @@ persona index =
             "Asked for the week off"
 
 
+{-| The way they normally look.
+-}
 view : Int -> Html msg
 view index =
+    wearing (Hats.own index)
+
+
+{-| The way somebody looks now, which may be in somebody else's hat.
+-}
+wearing : { a | emblem : Int, hat : Maybe Hat } -> Html msg
+wearing { emblem, hat } =
     Svg.svg
-        [ A.viewBox "0 0 144 144", A.class ("creature cast-" ++ String.fromInt index) ]
-        [ framed index ]
+        [ A.viewBox "0 0 144 144", A.class ("creature cast-" ++ String.fromInt emblem) ]
+        [ framed { emblem = emblem, hat = hat } ]
 
 
 {-| The same creature inside another drawing, centred on a point.
 -}
-placed : { x : Float, y : Float, size : Float } -> Int -> Svg msg
-placed { x, y, size } index =
+placed : { x : Float, y : Float, size : Float } -> Look -> Svg msg
+placed { x, y, size } look =
     Svg.g
         [ A.style
             ("transform: translate("
@@ -159,28 +169,45 @@ placed { x, y, size } index =
                 ++ String.fromFloat (size / 144)
                 ++ ")"
             )
-        , A.class ("placed cast-" ++ String.fromInt index)
+        , A.class ("placed cast-" ++ String.fromInt look.emblem)
         ]
-        [ Svg.g [ A.class "bob" ] [ framed index ] ]
+        [ Svg.g [ A.class "bob" ] [ framed look ] ]
 
 
-framed : Int -> Svg msg
-framed index =
-    Svg.g [ A.transform "translate(12 20)" ] (Ink.draw (drawing index))
+framed : Look -> Svg msg
+framed look =
+    Svg.g [ A.transform "translate(12 20)" ] (Ink.draw (drawing look))
 
 
-drawing : Int -> List (Part msg)
-drawing index =
-    case index of
+drawing : Look -> List (Part msg)
+drawing look =
+    let
+        hat =
+            hatOn look
+
+        bare =
+            look.hat == Nothing
+    in
+    case look.emblem of
         0 ->
             -- Goldfish
             [ form "#e0651c" "M28 72C14 50-4 54-3 70c1 8 7 7 8 12s-6 9-2 16c9 5 21-2 28-14zM92 72c14-22 32-18 31-2-1 8-7 7-8 12s6 9 2 16c-9 5-21-2-28-14z"
-            , ball "#94a0b3" 62 11 15
+            , -- The bun goes up inside a hat.
+              if bare then
+                ball "#94a0b3" 62 11 15
+
+              else
+                together []
             , body "#ff8a2f"
                 "M60 26c25 0 41 18 41 43S84 112 60 112 19 94 19 69s16-43 41-43z"
                 "M29.3 98.5L32.3 101.6L35.3 104.2L38.6 106.4L42.9 108.6L46.6 110L50.5 111L54.4 111.7L59.2 112L64 111.8L67.9 111.3L71.8 110.4L75.6 109.2L80 107.2L83.4 105.1L86.6 102.7L89.5 99.9L92.1 96.9L94.3 93.6L96.3 90.1L98.2 85.7L99.4 81.9L100.4 77.2L100.9 72.5L101 67.7L100.7 62.9L100.1 59L99 54.3L97.7 50.5L95.6 46.2L93.6 42.8L91.2 39.6L88.4 36.7L86 34.6L83 32.4L85.6 35.8L88 39.9L89.9 44.3L91.4 48.8L92.4 53.5L92.9 58.3L93 63.9L92.6 68.7L91.9 72.6L91.2 75.7L89 81.7L87.2 85.2L85.5 88L83.6 90.5L81.5 92.9L79.2 95.1L76.7 97.2L74 99L70.6 100.9L67.6 102.2L63.8 103.4L60.7 104.2L56.8 104.8L53.6 105L49.6 104.9L45.6 104.6L42.5 104L38.6 103L35.6 101.9L32 100.2z"
             , form "#94a0b3" "M18 62C16 34 34 20 60 20s44 14 42 42C96 50 86 42 66 36 46 38 28 46 18 62z"
-            , line "#6f7c90" 2.6 "M53 9c4-6 13-6 18 0M34 40c6-6 14-9 22-10"
+            , line "#6f7c90" 2.6 "M34 40c6-6 14-9 22-10"
+            , if bare then
+                line "#6f7c90" 2.6 "M53 9c4-6 13-6 18 0"
+
+              else
+                together []
             , eye { x = 44, y = 60, size = 10.5, lid = "#f0761f", top = 0.36, low = 0, tilt = 0, look = ( 0, 0 ), pupil = 0.46 }
             , eye { x = 76, y = 60, size = 10.5, lid = "#f0761f", top = 0.36, low = 0, tilt = 0, look = ( 0, 0 ), pupil = 0.46 }
             , line "#c45a14" 4 "M34 47l15-3M71 41l16 1"
@@ -190,6 +217,7 @@ drawing index =
                 , line "#b3243f" 4 "M56 75c2-2 6-2 8 0M34 75l-12-6M86 75l12-6"
                 ]
             , line ink 3.4 "M53 98q7-5 14 0"
+            , hat
             ]
 
         1 ->
@@ -210,15 +238,7 @@ drawing index =
                 , form "#e39a1c" "M51 84c3-5 7-4 9-1 2-3 6-4 9 1 1 5-4 9-9 9s-10-4-9-9z"
                 , line ink 2.8 "M54 86h12"
                 ]
-            , moving "bowler"
-                [ turned -9
-                    58
-                    26
-                    [ form ink "M36 28C35 2 44-6 60-6s25 8 24 34z"
-                    , shape "#e8593a" "M36 15h48v11H36z"
-                    , form ink "M25 24h70c8 0 8 10 0 10H25c-8 0-8-10 0-10z"
-                    ]
-                ]
+            , hat
             ]
 
         2 ->
@@ -238,13 +258,7 @@ drawing index =
             , line ink 3.8 "M49 85q9-7 18-1"
             , shape "#ffc933" "M24 72c4-4 10-1 9 4s-9 5-10 1z"
             , shape "#4db0f8" "M31 82c3-1 5 2 3 4s-5-2-3-4z"
-            , turned -10
-                50
-                24
-                [ form "#d8432f" "M12 34C6 12 30-2 58-2s46 10 42 27c-3 9-15 9-24 9-20 0-46 12-64 0z"
-                , shape "#a92d1e" "M12 29c20 9 40 1 62 0 11-1 21 0 26-6 1 13-13 13-26 13-24 0-46 11-62-1z"
-                , limb "#d8432f" 6 "M56-1l3-8"
-                ]
+            , hat
             , moving "paint"
                 [ limb "#c98a3a" 6 "M104 72L118 26"
                 , form "#ffffff" "M111 28l13 4 2-9-11-4z"
@@ -280,6 +294,7 @@ drawing index =
                     ]
                 , form "#ffd23f" "M45 3h30c8 0 8 19 0 19H45c-8 0-8-19 0-19z"
                 , line "#c9951a" 2.6 "M50 4v17M60 4v17M70 4v17"
+                , hat
                 ]
             ]
 
@@ -298,15 +313,7 @@ drawing index =
             , form "#c9372c" "M37 63c13 8 26 9 39 5-2 7-5 10-10 12 1 6 0 10-3 15-6-4-9-8-10-14-9-2-14-9-16-18z"
             , dot "#ffffff" 50 73 2.4
             , dot "#ffffff" 61 77 2.4
-            , moving "stetson"
-                [ turned -6
-                    60
-                    24
-                    [ form "#7a4a26" "M39 24C38 0 48-6 55-1c4 3 7 3 11 0 8-5 16 2 17 25z"
-                    , shape "#3f220d" "M39 15h43l1 10H39z"
-                    , form "#8f5a30" "M4 14c8 11 20 12 34 9h42c14 3 26 1 34-9 4 16-9 24-26 24H31C13 38 0 30 4 14z"
-                    ]
-                ]
+            , hat
             ]
 
         5 ->
@@ -330,13 +337,7 @@ drawing index =
                 [ ball "#dff6ff" 79 75 10
                 , dot "#ffffff" 75 71 2.6
                 ]
-            , turned 8
-                60
-                28
-                [ form "#8c7a5c" "M26 32C20 6 42-3 62-2s38 12 35 32c-24-6-48-5-71 2z"
-                , form "#6b5b41" "M20 36C36 21 78 19 104 29c8 5 3 11-5 10-28-6-52-5-73 3-7 2-12-2-6-6z"
-                , dot "#6b5b41" 61 -2 4
-                ]
+            , hat
             ]
 
         6 ->
@@ -360,6 +361,7 @@ drawing index =
                 , limb "#ffc933" 4.6 "M61.5 55a14.5 14.5 0 1 0 29 0a14.5 14.5 0 1 0-29 0"
                 , line ink 3.8 "M49 80q12 6 22-3"
                 , form "#ffffff" "M34 88c16 8 36 8 52 0l2 11c-18 9-38 9-56 0z"
+                , hat
                 ]
             ]
 
@@ -390,11 +392,7 @@ drawing index =
             , eye { x = 24, y = 70, size = 9.5, lid = "#33688f", top = 0.46, low = 0, tilt = 12, look = ( 2, 1.5 ), pupil = 0.46 }
             , eye { x = 96, y = 70, size = 9.5, lid = "#33688f", top = 0.46, low = 0, tilt = -12, look = ( 2, 1.5 ), pupil = 0.46 }
             , moving "brows" [ line "#ffffff" 6 "M12 58q10-6 19 0M108 58q-10-6-19 0" ]
-            , form "#e8733a" "M30 32C28 6 42-6 60-6s32 12 30 38z"
-            , line "#c9561f" 3.6 "M46 0c-5 8-7 16-7 24M60-3v27M74 0c5 8 7 16 7 24"
-            , form "#c9561f" "M25 25h70c8 0 8 17 0 17H25c-8 0-8-17 0-17z"
-            , line "#e8733a" 3.6 "M35 29v9M47 29v9M60 29v9M73 29v9M85 29v9"
-            , moving "hook" [ limb "#ffc933" 3.4 "M83 6l14-9M97-3c8 1 7 11 1 10" ]
+            , hat
             ]
 
         8 ->
@@ -423,6 +421,7 @@ drawing index =
                 , ball "#ffc933" 104 23 5
                 , ball "#ffc933" 118 18 5
                 ]
+            , hat
             ]
 
         9 ->
@@ -468,6 +467,7 @@ drawing index =
             , shape "#7d1f3f" "M58 68h8v8h-8z"
             , form "#ffc933" "M14 94c26 9 66 9 92 0l-3 10c-24 9-62 9-86 0z"
             , ball "#fff0b8" 60 103 9
+            , hat
             ]
 
         10 ->
@@ -486,6 +486,7 @@ drawing index =
                 , moving "quiff"
                     [ form ink "M34 78C28 60 26 42 36 30 24 8 46-10 68-8c22 1 35 14 31 27-3 9-14 10-19 6 7 9 10 28 7 50l-7-2c1-10 1-18-3-26-12-7-24-6-34 0-4 8-3 18-2 29z"
                     , line "#3a5f98" 4 "M46 14C50 1 66-3 82 3M49 25c6-8 14-11 23-10"
+                    , hat
                     ]
                 ]
             ]
@@ -506,6 +507,7 @@ drawing index =
             , eye { x = 82, y = 55, size = 8, lid = "#f292b3", top = 0.16, low = 0, tilt = 0, look = ( 1, 0 ), pupil = 0.46 }
             , shades
             , line ink 3.6 "M50 79q12 5 21-3"
+            , hat
             ]
 
         12 ->
@@ -525,16 +527,7 @@ drawing index =
             , eye { x = 80, y = 53, size = 11, lid = "#7d5034", top = 0.34, low = 0, tilt = -4, look = ( -1, 1 ), pupil = 0.46 }
             , oval ink 60 66 8.5 5.5 0
             , moving "moustache" [ form "#5a3522" "M60 71c-7-4-13-1-19 6-6 6-13 6-19 0 0 13 14 18 26 12 5-2 9-5 12-10 3 5 7 8 12 10 12 6 26 1 26-12-6 6-13 6-19 0-6-7-12-10-19-6z" ]
-            , moving "cap"
-                [ turned -6
-                    60
-                    24
-                    [ form "#ffffff" "M22 26C12 2 34-8 60-8s48 10 38 34z"
-                    , form "#1d3b6b" "M23 22h74v11H23z"
-                    , form ink "M26 33h68c-4 11-64 11-68 0z"
-                    , ball "#ffc933" 60 9 8
-                    ]
-                ]
+            , hat
             ]
 
         13 ->
@@ -554,6 +547,7 @@ drawing index =
                 , line "#ff8d7d" 4 "M33 85l-1 9M49 89l-1 9M88 85l2 9"
                 , limb "#e8593a" 7 "M17 44C17 14 34-1 60-1s43 15 43 45"
                 , form "#ff8d7d" "M15 34c13-3 17 6 17 16s-4 19-17 16C5 62 5 38 15 34zM105 34c-13-3-17 6-17 16s4 19 17 16c10-4 10-28 0-32z"
+                , hat
                 ]
             ]
 
@@ -582,6 +576,13 @@ drawing index =
                 , ball "#ffffff" 68 42 4.8
                 , ball "#ffffff" 81 39 4.8
                 ]
+            , hat
+            , -- The horn goes right through.
+              if bare then
+                together []
+
+              else
+                turned 7 60 46 [ form "#ffe9b0" "M55.6-6L57-15c1-5 7-5 8 0l1.4 9z", line "#c99a3c" 3 "M58-9l6-3" ]
             , eye { x = 37, y = 70, size = 11.5, lid = "#6d9cc4", top = 0.44, low = 0, tilt = -5, look = ( 1, 2 ), pupil = 0.46 }
             , eye { x = 83, y = 70, size = 11.5, lid = "#6d9cc4", top = 0.44, low = 0, tilt = 5, look = ( 1, 2 ), pupil = 0.46 }
             , oval "#f3a6bd" 26 86 6 4 0
@@ -602,6 +603,7 @@ drawing index =
                 [ limb "#0f5257" 6 "M42 22C38-4 76-14 94 2"
                 , ball "#fff0b8" 100 9 13
                 , moving "star" [ shape "#ffc933" "M100-1l3 7 7 .6-5.500 4.600 1.800 7-6.300-3.800-6.300 3.800 1.800-7-5.500-4.600 7-.6z" ]
+                , hat
                 ]
             , mirrored [ form "#0f5257" "M16 62C2 54-10 66-10 84c12 2 24-4 30-12z" ]
             , body "#1d8088"
@@ -655,7 +657,7 @@ drawing index =
                 ]
             , moving "uke" [ dot "#ee3b30" 22 85 3, dot "#6fce7d" 36 89 3, dot "#ffd23f" 48 91 3 ]
             , moving "strum" [ form "#ffd23f" "M88 70c10 2 12 12 6 20-6 6-16 8-22 4 0-12 6-22 16-24z", line "#d99a1c" 2.4 "M86 78l-6 12M91 80l-5 9" ]
-            , scaled 24 2 0.62 [ santaHat ]
+            , hat
             ]
 
         17 ->
@@ -673,7 +675,7 @@ drawing index =
                 , oval ink 54 66 8 5.5 0
                 , form "#ffffff" "M41 78h26v8H41z"
                 , line ink 2.2 "M49.700 78v8M58.300 78v8"
-                , scaled 6 -1 0.76 [ santaHat ]
+                , hat
                 ]
             , limb "#ffd23f" 4 "M117 53l8-20"
             , form "#ee3b30" "M85 81C81 59 91 47 105 47s26 12 22 34z"
@@ -712,9 +714,211 @@ drawing index =
                 , line "#ffffff" 6 "M29 36q9-5 18 2M72 36q9-8 18-3"
                 , scaled 5 2 0.92 [ shades ]
                 ]
-            , moving "santa" [ santaHat ]
+            , hat
             , lei "#ff5f93" "#ffd0e0" 101 40
             ]
+
+
+
+-- HATS
+
+
+{-| A hat on its owner, or on whoever has it now.
+-}
+hatOn : Look -> Part msg
+hatOn { emblem, hat } =
+    case hat of
+        Nothing ->
+            together []
+
+        Just it ->
+            moving "hat"
+                [ if emblem < 16 && Hats.homeOf emblem == Just it then
+                    atHome it
+
+                  else
+                    let
+                        head =
+                            headOf emblem
+
+                        band =
+                            bandOf it
+                    in
+                    Ink.fitted
+                        { from = ( band.x, band.y )
+                        , to = ( head.x, head.y )
+                        , size = head.width / band.width
+                        , angle = head.tilt
+                        }
+                        (drawnHat it)
+                ]
+
+
+atHome : Hat -> Part msg
+atHome hat =
+    case hat of
+        Bowler ->
+            turned -9 58 26 (drawnHat hat)
+
+        Beret ->
+            turned -10 50 24 (drawnHat hat)
+
+        Stetson ->
+            turned -6 60 24 (drawnHat hat)
+
+        FlatCap ->
+            turned 8 60 28 (drawnHat hat)
+
+        CaptainsCap ->
+            turned -6 60 24 (drawnHat hat)
+
+        _ ->
+            together (drawnHat hat)
+
+
+{-| Where the bottom of a hat sits on each head, how wide a head it should fit,
+and how far it leans. Some of these are not heads: the crab hangs it on an eye,
+the narwhal spears it, and the anglerfish keeps it on the lure.
+-}
+headOf : Int -> { x : Float, y : Float, width : Float, tilt : Float }
+headOf emblem =
+    case emblem of
+        0 ->
+            { x = 60, y = 34, width = 68, tilt = -4 }
+
+        1 ->
+            { x = 59, y = 35, width = 62, tilt = -7 }
+
+        2 ->
+            { x = 57, y = 31, width = 74, tilt = -8 }
+
+        3 ->
+            { x = 60, y = 14, width = 50, tilt = 5 }
+
+        4 ->
+            { x = 62, y = 34, width = 50, tilt = -6 }
+
+        5 ->
+            { x = 60, y = 38, width = 68, tilt = 5 }
+
+        6 ->
+            { x = 60, y = 25, width = 56, tilt = -5 }
+
+        7 ->
+            { x = 60, y = 40, width = 72, tilt = -4 }
+
+        8 ->
+            { x = 60, y = 22, width = 60, tilt = 5 }
+
+        9 ->
+            { x = 42, y = 24, width = 34, tilt = -12 }
+
+        10 ->
+            { x = 66, y = -2, width = 44, tilt = 10 }
+
+        11 ->
+            { x = 60, y = 33, width = 66, tilt = -5 }
+
+        12 ->
+            { x = 60, y = 36, width = 74, tilt = -6 }
+
+        13 ->
+            { x = 60, y = 11, width = 58, tilt = 4 }
+
+        14 ->
+            { x = 64, y = 13, width = 38, tilt = 10 }
+
+        15 ->
+            { x = 101, y = 2, width = 30, tilt = 12 }
+
+        16 ->
+            { x = 58.1, y = 23.7, width = 49.6, tilt = 0 }
+
+        17 ->
+            { x = 47.8, y = 25.6, width = 60.8, tilt = 0 }
+
+        _ ->
+            { x = 55, y = 35, width = 80, tilt = 0 }
+
+
+{-| The middle of the bottom of each hat as it is drawn, and the width of head
+it was drawn for.
+-}
+bandOf : Hat -> { x : Float, y : Float, width : Float }
+bandOf hat =
+    case hat of
+        Bowler ->
+            { x = 60, y = 34, width = 62 }
+
+        Beret ->
+            { x = 54, y = 36, width = 80 }
+
+        Stetson ->
+            { x = 60, y = 36, width = 60 }
+
+        FlatCap ->
+            { x = 60, y = 36, width = 74 }
+
+        Beanie ->
+            { x = 60, y = 41, width = 68 }
+
+        CaptainsCap ->
+            { x = 60, y = 38, width = 74 }
+
+        SantaHat ->
+            { x = 55, y = 35, width = 80 }
+
+
+drawnHat : Hat -> List (Part msg)
+drawnHat hat =
+    case hat of
+        Bowler ->
+            [ moving "bowler"
+                [ form ink "M36 28C35 2 44-6 60-6s25 8 24 34z"
+                , shape "#e8593a" "M36 15h48v11H36z"
+                , form ink "M25 24h70c8 0 8 10 0 10H25c-8 0-8-10 0-10z"
+                ]
+            ]
+
+        Beret ->
+            [ form "#d8432f" "M12 34C6 12 30-2 58-2s46 10 42 27c-3 9-15 9-24 9-20 0-46 12-64 0z"
+            , shape "#a92d1e" "M12 29c20 9 40 1 62 0 11-1 21 0 26-6 1 13-13 13-26 13-24 0-46 11-62-1z"
+            , limb "#d8432f" 6 "M56-1l3-8"
+            ]
+
+        Stetson ->
+            [ moving "stetson"
+                [ form "#7a4a26" "M39 24C38 0 48-6 55-1c4 3 7 3 11 0 8-5 16 2 17 25z"
+                , shape "#3f220d" "M39 15h43l1 10H39z"
+                , form "#8f5a30" "M4 14c8 11 20 12 34 9h42c14 3 26 1 34-9 4 16-9 24-26 24H31C13 38 0 30 4 14z"
+                ]
+            ]
+
+        FlatCap ->
+            [ form "#8c7a5c" "M26 32C20 6 42-3 62-2s38 12 35 32c-24-6-48-5-71 2z"
+            , form "#6b5b41" "M20 36C36 21 78 19 104 29c8 5 3 11-5 10-28-6-52-5-73 3-7 2-12-2-6-6z"
+            , dot "#6b5b41" 61 -2 4
+            ]
+
+        Beanie ->
+            [ form "#e8733a" "M30 32C28 6 42-6 60-6s32 12 30 38z"
+            , line "#c9561f" 3.6 "M46 0c-5 8-7 16-7 24M60-3v27M74 0c5 8 7 16 7 24"
+            , form "#c9561f" "M25 25h70c8 0 8 17 0 17H25c-8 0-8-17 0-17z"
+            , line "#e8733a" 3.6 "M35 29v9M47 29v9M60 29v9M73 29v9M85 29v9"
+            , moving "hook" [ limb "#ffc933" 3.4 "M83 6l14-9M97-3c8 1 7 11 1 10" ]
+            ]
+
+        CaptainsCap ->
+            [ moving "cap"
+                [ form "#ffffff" "M22 26C12 2 34-8 60-8s48 10 38 34z"
+                , form "#1d3b6b" "M23 22h74v11H23z"
+                , form ink "M26 33h68c-4 11-64 11-68 0z"
+                , ball "#ffc933" 60 9 8
+                ]
+            ]
+
+        SantaHat ->
+            [ moving "santa" [ santaHat ] ]
 
 
 

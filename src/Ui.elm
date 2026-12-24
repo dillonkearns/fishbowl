@@ -1,9 +1,10 @@
-module Ui exposing (confirmation, findPerson, listNames, plural, possessive, pressed)
+module Ui exposing (confirmation, findPerson, listNames, look, plural, possessive, pressed)
 
 {-| Small pieces shared by the screens of both games.
 -}
 
 import Game exposing (Action, PlayerId)
+import Hats exposing (Look)
 import Html exposing (Html, button, div, p, text)
 import Html.Attributes as Attr exposing (class, id)
 import Html.Events exposing (onClick)
@@ -14,6 +15,13 @@ import Types exposing (..)
 findPerson : RoomView -> Maybe PlayerId -> Maybe Person
 findPerson room player =
     List.filter (\person -> Just person.id == player) room.people |> List.head
+
+
+{-| How somebody looks right now, in whichever hat they have.
+-}
+look : { a | emblem : Int, hat : Maybe Hats.Hat } -> Look
+look { emblem, hat } =
+    { emblem = emblem, hat = hat }
 
 
 possessive : String -> String

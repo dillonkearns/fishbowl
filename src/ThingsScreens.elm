@@ -105,7 +105,7 @@ nextJudgeScreen room things =
                 ]
             , case Ui.findPerson room things.judge of
                 Just person ->
-                    div [ class "up-creature" ] [ div [ class "bob" ] [ Creature.view person.emblem ] ]
+                    div [ class "up-creature" ] [ div [ class "bob" ] [ Creature.wearing person ] ]
 
                 Nothing ->
                     text ""
@@ -219,7 +219,7 @@ answerForm model room things writing mine =
                     [ h1 [ class (promptSize writing.prompt), id "prompt" ] [ text writing.prompt ] ]
                 , div [ class "answer-write" ]
                     [ div [ class "answer-who" ]
-                        [ div [ class "arrive" ] [ Maybe.map (.emblem >> Creature.view) person |> Maybe.withDefault (text "") ]
+                        [ div [ class "arrive" ] [ Maybe.map Creature.wearing person |> Maybe.withDefault (text "") ]
                         , Html.label [ Attr.for ("answer-" ++ key) ]
                             [ text
                                 (if passing then
@@ -327,7 +327,7 @@ waitingScreen model room things writing =
                     { level = 0.25 + 0.6 * toFloat (List.length done) / toFloat (max 1 (List.length room.people))
                     , bubbles = List.length done
                     , mostBubbles = List.length room.people
-                    , creatures = List.map .emblem done |> List.take 5
+                    , creatures = List.map Ui.look done |> List.take 5
                     }
                 ]
             , if List.isEmpty writing.mine then
@@ -396,7 +396,7 @@ answerCard model room answer =
                 , onClick (do (Things.Award answer.id (Just person.id)))
                 , Ui.pressed (answer.guessedBy == Just person.id)
                 ]
-                [ span [ class "guesser-bubble" ] [ Creature.view person.emblem ], span [] [ text person.name ] ]
+                [ span [ class "guesser-bubble" ] [ Creature.wearing person ], span [] [ text person.name ] ]
     in
     div [ classList [ ( "answer", True ), ( "open", open ), ( "guessed", answer.guessedBy /= Nothing ) ] ]
         [ button
@@ -430,7 +430,7 @@ answerCard model room answer =
                 ]
             , case Ui.findPerson room answer.guessedBy of
                 Just person ->
-                    span [ class "guesser-bubble small-bubble" ] [ Creature.view person.emblem ]
+                    span [ class "guesser-bubble small-bubble" ] [ Creature.wearing person ]
 
                 Nothing ->
                     text ""
@@ -506,7 +506,7 @@ reveal room answer =
     div [ class "reveal", id "reveal", Attr.attribute "aria-live" "polite" ]
         [ p [ classList [ ( "reveal-answer", True ), ( "long", String.length answer.text > 45 ) ] ] [ text answer.text ]
         , div [ class "reveal-who" ]
-            [ div [ class "reveal-creature showing-off" ] [ Maybe.map (.emblem >> Creature.view) writer |> Maybe.withDefault (text "") ]
+            [ div [ class "reveal-creature showing-off" ] [ Maybe.map Creature.wearing writer |> Maybe.withDefault (text "") ]
             , div []
                 [ h1 [] [ text (name answer.writtenBy ++ " wrote it") ]
                 , if answer.guessedBy == answer.writtenBy then
@@ -556,7 +556,7 @@ scores counted scorer room things =
         row tally =
             ( String.fromInt tally.person.id
             , div [ class "tally team-1" ]
-                [ span [ class "guesser-bubble small-bubble" ] [ Creature.view tally.person.emblem ]
+                [ span [ class "guesser-bubble small-bubble" ] [ Creature.wearing tally.person ]
                 , span [ class "tally-name" ] [ text tally.person.name ]
                 , case tally.person.title of
                     Just title ->
@@ -611,7 +611,7 @@ overScreen model room things =
         { best = List.map .points everyone |> List.maximum |> Maybe.withDefault 0
         , title = title
         , tint = "team-1"
-        , creatures = List.map (.person >> .emblem) winners |> List.take 5
+        , creatures = List.map (.person >> Ui.look) winners |> List.take 5
         , next =
             if room.isHost then
                 [ button [ class "primary", id "play-again", onClick (Did PlayAgain) ] [ text "Play Things again" ]
@@ -657,7 +657,7 @@ hostNow room things =
                                 , onClick (do (Things.SetJudge person.id))
                                 , Ui.pressed (Just person.id == things.judge)
                                 ]
-                                [ Creature.view person.emblem, text person.name ]
+                                [ Creature.wearing person, text person.name ]
                         )
                         room.people
                     )

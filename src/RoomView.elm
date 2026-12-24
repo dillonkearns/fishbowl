@@ -17,7 +17,8 @@ can leak to another screen.
 
 import Awards exposing (Award, Title)
 import Dict
-import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), TeamId, Turn, WordId)
+import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), TeamId, Theft, Turn, WordId)
+import Hats exposing (Hat)
 import Set exposing (Set)
 import ThingsView exposing (ThingsView)
 
@@ -39,6 +40,10 @@ type alias RoomView =
     , people : List Person
     , canUndo : Bool
 
+    -- The latest stolen hat, and how many there have been.
+    , theft : Maybe Theft
+    , thefts : Int
+
     -- Everybody's title, once the game is over.
     , awards : List Award
     , game : Maybe GameView
@@ -47,13 +52,28 @@ type alias RoomView =
 
 
 type alias Mine =
-    { id : PlayerId, name : String, emblem : Int, words : List String, finalized : Bool }
+    { id : PlayerId
+    , name : String
+    , emblem : Int
+    , hat : Maybe Hat
+    , words : List String
+    , finalized : Bool
+
+    -- When they last stole a hat, by the server's clock.
+    , stoleAt : Int
+    , robbed : Maybe { by : PlayerId, hat : Hat }
+    }
 
 
 type alias Person =
     { id : PlayerId
     , name : String
     , emblem : Int
+    , hat : Maybe Hat
+
+    -- Their hat arrived after they last showed off, so that is what to play.
+    , hatIsNews : Bool
+    , hatMoves : Int
     , team : TeamId
     , finalized : Bool
     , here : Bool
@@ -133,8 +153,11 @@ forPhone { now, session, here } room =
                     { id = id
                     , name = p.name
                     , emblem = p.emblem
+                    , hat = p.hat
                     , words = List.take room.wordsPerPlayer (p.words ++ List.repeat room.wordsPerPlayer "")
                     , finalized = p.finalized
+                    , stoleAt = p.stoleAt
+                    , robbed = p.robbed
                     }
                 )
     , people =
@@ -144,6 +167,9 @@ forPhone { now, session, here } room =
                     { id = id
                     , name = p.name
                     , emblem = p.emblem
+                    , hat = p.hat
+                    , hatIsNews = p.hatAt > p.showedAt
+                    , hatMoves = p.hatMoves
                     , team = p.team
                     , finalized = p.finalized
                     , here = Set.member p.session here
@@ -159,6 +185,8 @@ forPhone { now, session, here } room =
                     }
                 )
     , canUndo = not (List.isEmpty room.history)
+    , theft = room.theft
+    , thefts = room.thefts
     , awards = Game.awards room
     , game =
         case room.phase of

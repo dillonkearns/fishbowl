@@ -127,6 +127,21 @@ label { font-weight: 700; font-size: 21px; }
 .join-go { display: grid; justify-items: center; gap: 4px; position: sticky; bottom: 0; padding: 10px 0 var(--safe-b); background: var(--glass); }
 .join-go .primary { width: 100%; }
 
+/* Stealing hats */
+.news { justify-self: start; background: var(--ink); color: var(--white); font-weight: 700; padding: 10px 20px; border-radius: 26px; animation: arrive .5s var(--out); }
+.theft:empty { display: none; }
+.theft { display: grid; }
+.swimmer-steal { display: block; margin-top: 2px; }
+.steal { display: block; padding: 4px 14px; border-radius: 999px; background: linear-gradient(var(--white), var(--white)) 0 0 / 100% 100% no-repeat #ffffff66; font-weight: 700; font-size: 16px; line-height: 1.2; }
+.steal.resting { animation: rest 4s linear; }
+@keyframes rest { from { background-size: 0 100%; } }
+.hat-lands-0 .hat { animation: hat-lands-0 .6s var(--out); }
+.hat-lands-1 .hat { animation: hat-lands-1 .6s var(--out); }
+@keyframes hat-lands-0 { 0% { transform: translateY(-44px) rotate(-16deg); } 60% { transform: translateY(3px); } }
+@keyframes hat-lands-1 { 0% { transform: translateY(-44px) rotate(-16deg); } 60% { transform: translateY(3px); } }
+.fittings { grid-column: 1 / -1; position: relative; z-index: 1; display: grid; gap: 10px; margin-top: -36px; padding-top: 48px; background: var(--glass); }
+.fitting { display: grid; grid-template-columns: repeat(8, minmax(0, 96px)); justify-content: space-between; gap: 10px; padding: 18px 24px; border-radius: 40px; background: #4289c9; }
+
 /* Lobby */
 .lobby { min-height: 100dvh; display: grid; gap: 30px; align-content: start; padding: calc(var(--safe-t) + 52px) var(--safe-r) calc(var(--safe-b) + 12px) var(--safe-l); }
 .lobby-me, .lobby-room { display: grid; gap: 18px; align-content: start; min-width: 0; }
@@ -408,6 +423,7 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 }
 
 @container stage (max-width: 599px) {
+  .stealing .away-bowl { display: none; }
   .hosting .lobby-me { order: 2; }
 }
 @media (min-width: 720px) {
@@ -573,6 +589,8 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }
+  /* This one says when you can steal again. */
+  .steal.resting { animation: rest 4s linear !important; }
   .bubble, button { transition: none; }
 }
 """

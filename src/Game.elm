@@ -11,6 +11,7 @@ module Game exposing
     , Solved
     , Stage(..)
     , TeamId
+    , Theft
     , Turn
     , Word
     , WordId
@@ -24,6 +25,7 @@ module Game exposing
     , newRoom
     , remainingMs
     , roundScore
+    , stealRestMs
     , suggestedPlayer
     , takenEmblems
     , teamScore
@@ -44,6 +46,7 @@ undo, reopen, or skip past anything.
 
 import Awards exposing (Award)
 import Dict exposing (Dict)
+import Hats exposing (Hat)
 import Random
 import Random.List
 import Set exposing (Set)
@@ -86,7 +89,22 @@ type alias Player =
 
     -- What they were called at the end of the last game that got that far.
     , title : Maybe Awards.Title
+
+    -- What is on their head, and when they last got it from the bowl or by
+    -- stealing it. `robbed` is who last took a hat from them, until they steal
+    -- one themselves.
+    , hat : Maybe Hat
+    , hatAt : Int
+    , hatMoves : Int
+    , stoleAt : Int
+    , robbed : Maybe { by : PlayerId, hat : Hat }
     }
+
+
+{-| The latest hat to be stolen in the lobby.
+-}
+type alias Theft =
+    { thief : PlayerId, victim : PlayerId, hat : Hat }
 
 
 type alias Word =
@@ -113,6 +131,8 @@ type alias Room =
 
     -- Prompts this room has played, so that a second game brings new ones.
     , promptsSeen : Set String
+    , theft : Maybe Theft
+    , thefts : Int
     }
 
 
@@ -204,6 +224,7 @@ type Action
     | RenameTeam TeamId String
     | LetTeamBehindStart Bool
     | ShowOff PlayerId
+    | StealHat PlayerId PlayerId
     | SetWordsPerPlayer Int
     | StartGame
     | ClaimClues
@@ -264,6 +285,8 @@ newRoom { code, now, session } =
     , history = []
     , seed = Random.initialSeed now
     , promptsSeen = Set.empty
+    , theft = Nothing
+    , thefts = 0
     }
 
 
@@ -424,7 +447,18 @@ apply ctx action room =
                 room
 
             else
-                asOwner id (\player -> { player | emblem = emblem })
+                asOwner id
+                    (\player ->
+                        { player
+                            | emblem = emblem
+                            , hat =
+                                if player.hat == Hats.homeOf player.emblem then
+                                    Hats.homeOf emblem
+
+                                else
+                                    player.hat
+                        }
+                    )
 
         SetWord id index text ->
             if index < 0 || index >= room.wordsPerPlayer then
@@ -441,7 +475,7 @@ apply ctx action room =
                     )
 
         Finalize id ->
-            asWriter id (\player -> { player | finalized = isComplete room.wordsPerPlayer player })
+            asWriter id (\player -> { player | finalized = isComplete room.wordsPerPlayer player }) |> coverHead ctx.now id
 
         Unfinalize id ->
             asWriter id (\player -> { player | finalized = False })
@@ -453,7 +487,7 @@ apply ctx action room =
                         players =
                             Dict.remove id r.players
                     in
-                    onThings (Things.forget id players) { r | players = players }
+                    onThings (Things.forget id players) (forgetThefts id { r | players = players })
                 )
 
         MovePlayer id team ->
@@ -491,6 +525,18 @@ apply ctx action room =
                 ( Lobby, Just player ) ->
                     if player.session == ctx.session && ctx.now - player.showedAt >= showOffRestMs then
                         { room | players = Dict.insert id { player | shows = player.shows + 1, showedAt = ctx.now } room.players }
+
+                    else
+                        room
+
+                _ ->
+                    room
+
+        StealHat thief victim ->
+            case ( Dict.get thief room.players, Dict.get victim room.players ) of
+                ( Just taker, Just owner ) ->
+                    if taker.session == ctx.session && canSteal ctx.now room taker owner then
+                        stealHat ctx.now ( thief, taker ) ( victim, owner ) room
 
                     else
                         room
@@ -976,6 +1022,111 @@ startThings room =
 
 
 
+-- HATS
+
+
+{-| Long enough for the room to see who did it.
+-}
+stealRestMs : Int
+stealRestMs =
+    4000
+
+
+{-| Anybody can be robbed, but only somebody whose words are in can do it.
+-}
+canSteal : Int -> Room -> Player -> Player -> Bool
+canSteal now room thief victim =
+    (room.phase == Lobby)
+        && (room.mode == Fishbowl)
+        && thief.finalized
+        && (now - thief.stoleAt >= stealRestMs)
+        && (victim.hat /= Nothing)
+        && (victim.hat /= thief.hat)
+
+
+{-| The thief's old hat lands on the victim.
+-}
+stealHat : Int -> ( PlayerId, Player ) -> ( PlayerId, Player ) -> Room -> Room
+stealHat now ( thief, taker ) ( victim, owner ) room =
+    case owner.hat of
+        Just hat ->
+            { room
+                | players =
+                    room.players
+                        |> Dict.insert thief { taker | hat = Just hat, hatAt = now, hatMoves = taker.hatMoves + 1, stoleAt = now, robbed = Nothing }
+                        |> Dict.insert victim { owner | hat = taker.hat, hatAt = now, hatMoves = owner.hatMoves + 1, robbed = Just { by = thief, hat = hat } }
+                , theft = Just { thief = thief, victim = victim, hat = hat }
+                , thefts = room.thefts + 1
+            }
+
+        Nothing ->
+            room
+
+
+{-| A bare head gets a hat out of the bowl once the words are in, one that
+nobody is wearing if there is one left.
+-}
+coverHead : Int -> PlayerId -> Room -> Room
+coverHead now id room =
+    case Dict.get id room.players of
+        Just player ->
+            if player.finalized && player.hat == Nothing then
+                let
+                    worn =
+                        Dict.values room.players |> List.filterMap .hat
+
+                    spare =
+                        List.filter (\option -> not (List.member option worn)) Hats.all
+
+                    ( ( hat, _ ), seed ) =
+                        Random.step
+                            (Random.List.choose
+                                (if List.isEmpty spare then
+                                    Hats.all
+
+                                 else
+                                    spare
+                                )
+                            )
+                            room.seed
+                in
+                { room | seed = seed, players = Dict.insert id { player | hat = hat, hatAt = now, hatMoves = player.hatMoves + 1 } room.players }
+
+            else
+                room
+
+        Nothing ->
+            room
+
+
+forgetThefts : PlayerId -> Room -> Room
+forgetThefts id room =
+    { room
+        | theft =
+            case room.theft of
+                Just theft ->
+                    if theft.thief == id || theft.victim == id then
+                        Nothing
+
+                    else
+                        room.theft
+
+                Nothing ->
+                    Nothing
+        , players =
+            Dict.map
+                (\_ p ->
+                    if Maybe.map .by p.robbed == Just id then
+                        { p | robbed = Nothing }
+
+                    else
+                        p
+                )
+                room.players
+    }
+
+
+
 -- LOBBY
 
 
@@ -990,11 +1141,13 @@ backToLobby room =
     { room
         | phase = Lobby
         , history = []
+        , theft = Nothing
         , players =
             Dict.map
                 (\id p ->
                     { p
                         | cluesGiven = 0
+                        , robbed = Nothing
                         , wins =
                             if List.member id (winners room) then
                                 p.wins + 1
@@ -1067,6 +1220,11 @@ join session name wantedEmblem room =
                     , shows = 0
                     , showedAt = 0
                     , title = Nothing
+                    , hat = Hats.homeOf (freeEmblem (takenEmblems room) wantedEmblem)
+                    , hatAt = 0
+                    , hatMoves = 0
+                    , stoleAt = 0
+                    , robbed = Nothing
                     }
                     room.players
         }

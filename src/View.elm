@@ -7,6 +7,7 @@ import Creature
 import Dict
 import Finale
 import Game exposing (Action(..), Clock(..), Mode(..), PlayerId, TeamId)
+import Hats
 import Html exposing (Html, button, div, h1, h2, p, span, text)
 import Html.Attributes as Attr exposing (class, classList, disabled, id)
 import Html.Events exposing (onClick, onInput, onSubmit)
@@ -42,7 +43,7 @@ view model =
 
             Opening _ ->
                 div [ class "app center" ]
-                    [ div [ class "loading" ] [ Bowl.view { level = 0.6, bubbles = 5, mostBubbles = 5, creatures = [ 0 ] } ]
+                    [ div [ class "loading" ] [ Bowl.view { level = 0.6, bubbles = 5, mostBubbles = 5, creatures = [ Hats.own 0 ] } ]
                     , p [ class "lead" ] [ text "Finding the room" ]
                     ]
 
@@ -60,6 +61,21 @@ view model =
 
 
 -- THE REGULARS
+
+
+{-| Every hat on every head, for checking that they all sit well.
+-}
+fittings : Html msg
+fittings =
+    div [ class "fittings" ]
+        (h2 [] [ text "What they might steal" ]
+            :: List.map
+                (\index ->
+                    div [ class "fitting" ]
+                        (List.map (\hat -> Creature.wearing { emblem = index, hat = hat }) (Nothing :: List.map Just Hats.all))
+                )
+                (List.range 0 (Game.emblemCount - 1))
+        )
 
 
 {-| A page for looking at the creatures, at /creatures. Tapping one puts it in
@@ -104,7 +120,7 @@ regularsScreen { inBowl, times } =
                 [ id "team-bowl" ]
                 [ ( String.fromInt times
                   , div [ classList [ ( "showing-off", times > 0 ) ] ]
-                        [ Bowl.withTeam inBowl { level = 0.86, bubbles = 7, mostBubbles = 7, creatures = [ neighbour 5, neighbour 9 ] } ]
+                        [ Bowl.withTeam (Hats.own inBowl) { level = 0.86, bubbles = 7, mostBubbles = 7, creatures = List.map Hats.own [ neighbour 5, neighbour 9 ] } ]
                   )
                 ]
             ]
@@ -117,6 +133,7 @@ regularsScreen { inBowl, times } =
                     Awards.all
                 )
             ]
+        , fittings
         ]
 
 
@@ -247,7 +264,7 @@ homeScreen : FrontendModel -> Maybe String -> Html FrontendMsg
 homeScreen model missing =
     div [ class "app home" ]
         [ div [ class "home-tank" ] []
-        , div [ class "home-bowl" ] [ Bowl.view { level = 0.8, bubbles = 9, mostBubbles = 9, creatures = [ 0, 2, 5 ] } ]
+        , div [ class "home-bowl" ] [ Bowl.view { level = 0.8, bubbles = 9, mostBubbles = 9, creatures = List.map Hats.own [ 0, 2, 5 ] } ]
         , div [ class "home-words" ]
             [ h1 [] [ text "Yarrcade" ]
             , p [ class "lead" ] [ text "Party games for everyone in the room." ]
@@ -371,7 +388,7 @@ entrance model room =
                 (\person ->
                     ( String.fromInt person.id
                     , div [ class "entrance", id "entrance" ]
-                        [ div [ class "entrance-creature showing-off" ] [ Creature.view person.emblem ]
+                        [ div [ class "entrance-creature showing-off" ] [ Creature.wearing person ]
                         , div [ class "entrance-words" ]
                             [ p [ class "entrance-name" ] [ text person.name ]
                             , p [] [ text (Creature.persona person.emblem) ]
@@ -532,10 +549,29 @@ lobbyScreen model room =
         guestDone =
             not room.isHost && writing == Nothing && not (List.isEmpty done)
 
+        canSteal =
+            List.any (\person -> stealing room person /= Nothing) room.people
+
+        doneWriting =
+            if List.isEmpty done then
+                text ""
+
+            else
+                div [ class "done" ]
+                    (List.map
+                        (\mine ->
+                            div [ class "done-row" ]
+                                [ span [] [ text (possessive mine.name ++ " words are in the bowl") ]
+                                , button [ class "small", id ("unfinalize-" ++ String.fromInt mine.id), onClick (Did (Unfinalize mine.id)) ] [ text "Edit" ]
+                                ]
+                        )
+                        done
+                    )
+
         ready =
             List.isEmpty stillWriting && not (List.isEmpty room.people)
     in
-    div [ classList [ ( "lobby", True ), ( "hosting", room.isHost && writing == Nothing && not (List.isEmpty room.people) ) ] ]
+    div [ classList [ ( "lobby", True ), ( "stealing", guestDone && canSteal ), ( "hosting", room.isHost && writing == Nothing && not (List.isEmpty room.people) ) ] ]
         [ gameSwitch room
         , div [ class "lobby-me" ]
             [ case writing of
@@ -550,30 +586,29 @@ lobbyScreen model room =
                                     { level = 0.85
                                     , bubbles = room.wordsPerPlayer * List.length done
                                     , mostBubbles = room.wordsPerPlayer * List.length done
-                                    , creatures = List.map .emblem done
+                                    , creatures = List.map Ui.look done
                                     }
                                 ]
                             , h1 [] [ text "Your words are in" ]
-                            , p [ class "lead" ] [ text "Put your phone away. Somebody else's is keeping time." ]
+                            , p [ class "lead" ]
+                                [ text
+                                    (if canSteal then
+                                        "Put your phone away, or steal a hat first. Tap somebody whose hat you like. What you have on when the game starts, you wear all game."
+
+                                     else
+                                        "Put your phone away. Somebody else's is keeping time."
+                                    )
+                                ]
                             ]
 
                     else
                         invite model room
-            , if List.isEmpty done then
+            , if guestDone then
                 text ""
 
               else
-                div [ class "done" ]
-                    (List.map
-                        (\mine ->
-                            div [ class "done-row" ]
-                                [ span [] [ text (possessive mine.name ++ " words are in the bowl") ]
-                                , button [ class "small", id ("unfinalize-" ++ String.fromInt mine.id), onClick (Did (Unfinalize mine.id)) ] [ text "Edit" ]
-                                ]
-                        )
-                        done
-                    )
-            , if writing == Nothing then
+                doneWriting
+            , if writing == Nothing && not guestDone then
                 addPerson room
 
               else
@@ -581,6 +616,7 @@ lobbyScreen model room =
             ]
         , div [ class "lobby-room" ]
             [ lobbyStatus stillWriting room
+            , theftNews room
             , if room.isHost && ready then
                 button [ class "primary start", id "start-game", onClick (Did StartGame) ] [ text "Start the game" ]
 
@@ -588,7 +624,17 @@ lobbyScreen model room =
                 text ""
             , div [ class "tanks", Attr.attribute "data-count" (String.fromInt (List.length room.teamNames)) ]
                 (List.indexedMap (tank model room) room.teamNames)
-            , showOffHint room
+            , showOffHint canSteal room
+            , if guestDone then
+                doneWriting
+
+              else
+                text ""
+            , if guestDone then
+                addPerson room
+
+              else
+                text ""
             , if room.isHost then
                 hostSetup model room stillWriting
 
@@ -670,7 +716,7 @@ thingsLobby model room =
         , div [ class "lobby-me" ]
             [ if guestIn then
                 div [ class "phone-away" ]
-                    [ div [ class "away-bowl" ] [ Bowl.view { level = 0.85, bubbles = 6, mostBubbles = 6, creatures = List.map .emblem room.mine } ]
+                    [ div [ class "away-bowl" ] [ Bowl.view { level = 0.85, bubbles = 6, mostBubbles = 6, creatures = List.map Ui.look room.mine } ]
                     , h1 [] [ text "You're in" ]
                     , p [ class "lead" ] [ text ("We're playing Things. " ++ gameSummary Things) ]
                     , p [ class "lead" ] [ text "Keep your phone nearby. You'll write an answer each round." ]
@@ -705,7 +751,7 @@ thingsLobby model room =
                   else
                     shoal { waitsForWords = False } room room.people
                 ]
-            , showOffHint room
+            , showOffHint False room
             , if guestIn then
                 invite model room
 
@@ -763,7 +809,7 @@ wordsForm model room mine writers =
                 { level = 0.25 + 0.55 * toFloat written / toFloat (max 1 room.wordsPerPlayer)
                 , bubbles = written
                 , mostBubbles = room.wordsPerPlayer
-                , creatures = [ mine.emblem ]
+                , creatures = [ Ui.look mine ]
                 }
             ]
         , div [ class "words-head" ]
@@ -776,6 +822,7 @@ wordsForm model room mine writers =
                         mine.name ++ ", write " ++ String.fromInt room.wordsPerPlayer ++ " words"
                     )
                 ]
+            , robbery room mine "Finish your words to steal it back." |> Maybe.withDefault (text "")
             , if writers == 1 && List.length room.people > 1 then
                 p [ class "nudge", id "nudge" ] [ text "You're the last one. The room is waiting!" ]
 
@@ -840,13 +887,109 @@ invite model room =
         ]
 
 
-showOffHint : RoomView -> Html msg
-showOffHint room =
+showOffHint : Bool -> RoomView -> Html msg
+showOffHint canSteal room =
     if List.isEmpty room.mine then
         text ""
 
     else
-        p [ class "hint" ] [ text "Tap your creature to make it show off." ]
+        p [ class "hint" ]
+            [ text
+                (if canSteal then
+                    "Tap your creature to make it show off, or somebody else's to swap hats with them."
+
+                 else
+                    "Tap your creature to make it show off."
+                )
+            ]
+
+
+{-| Which of this phone's people would take this person's hat, if anybody can.
+On a shared phone it is whoever has gone longest without stealing.
+-}
+stealing : RoomView -> Person -> Maybe { thief : RoomView.Mine, hat : Hats.Hat }
+stealing room victim =
+    case ( room.mode, victim.hat ) of
+        ( Fishbowl, Just hat ) ->
+            if isMine room victim then
+                Nothing
+
+            else
+                List.filter (\mine -> mine.finalized && mine.hat /= victim.hat) room.mine
+                    |> List.sortBy .stoleAt
+                    |> List.head
+                    |> Maybe.map (\thief -> { thief = thief, hat = hat })
+
+        _ ->
+            Nothing
+
+
+{-| Who took what. Somebody who was robbed hears about their own hat instead.
+-}
+theftNews : RoomView -> Html msg
+theftNews room =
+    let
+        nameOf player =
+            findPerson room (Just player) |> Maybe.map .name |> Maybe.withDefault "Somebody"
+
+        grievances =
+            List.filter .finalized room.mine
+                |> List.filterMap (\mine -> robbery room mine "Go and steal it back.")
+
+        news =
+            case ( grievances, room.theft ) of
+                ( [], Just theft ) ->
+                    if List.any (\mine -> mine.id == theft.victim && not mine.finalized) room.mine then
+                        -- It says so above the words they still have to write.
+                        []
+
+                    else
+                        [ p [ class "news", id "theft" ]
+                            [ text
+                                ((if not room.isHost && List.map .id room.mine == [ theft.thief ] then
+                                    "You"
+
+                                  else
+                                    nameOf theft.thief
+                                 )
+                                    ++ " took "
+                                    ++ possessive (nameOf theft.victim)
+                                    ++ " "
+                                    ++ Hats.name theft.hat
+                                )
+                            ]
+                        ]
+
+                _ ->
+                    grievances
+    in
+    Html.Keyed.node "div"
+        [ class "theft", Attr.attribute "aria-live" "polite" ]
+        (List.map (\item -> ( String.fromInt room.thefts, item )) (List.take 1 news))
+
+
+robbery : RoomView -> RoomView.Mine -> String -> Maybe (Html msg)
+robbery room mine advice =
+    Maybe.map
+        (\{ by, hat } ->
+            p [ class "news", id ("robbed-" ++ String.fromInt mine.id) ]
+                [ text
+                    ((findPerson room (Just by) |> Maybe.map .name |> Maybe.withDefault "Somebody")
+                        ++ " took "
+                        ++ (if List.length room.mine > 1 then
+                                possessive mine.name
+
+                            else
+                                "your"
+                           )
+                        ++ " "
+                        ++ Hats.name hat
+                        ++ ". "
+                        ++ advice
+                    )
+                ]
+        )
+        mine.robbed
 
 
 tank : FrontendModel -> RoomView -> Int -> String -> Html FrontendMsg
@@ -928,21 +1071,42 @@ swimmer : { waitsForWords : Bool } -> RoomView -> Person -> Html FrontendMsg
 swimmer { waitsForWords } room person =
     let
         looks =
-            classList [ ( "swimmer", True ), ( "writing", waitsForWords && not person.finalized ) ]
+            classList
+                [ ( "swimmer", True )
+                , ( "writing", waitsForWords && not person.finalized )
+                , ( "hat-lands-" ++ String.fromInt (modBy 2 person.hatMoves), person.hatIsNews )
+                ]
+
+        target =
+            if waitsForWords then
+                stealing room person
+
+            else
+                Nothing
 
         shell =
             if isMine room person then
                 button [ looks, id ("show-off-" ++ String.fromInt person.id), onClick (Did (ShowOff person.id)) ]
 
             else
-                div [ looks ]
+                case target of
+                    Just { thief, hat } ->
+                        button
+                            [ looks
+                            , id ("steal-" ++ String.fromInt person.id)
+                            , onClick (Did (StealHat thief.id person.id))
+                            , Attr.attribute "aria-label" ("Steal " ++ possessive person.name ++ " " ++ Hats.name hat)
+                            ]
+
+                    Nothing ->
+                        div [ looks ]
     in
     shell
         [ div [ class "swimmer-bubble" ]
             [ -- A new key starts the movement from the top.
               Html.Keyed.node "div"
                 [ classList [ ( "showing-off", person.shows > 0 ) ] ]
-                [ ( String.fromInt person.shows, Creature.view person.emblem ) ]
+                [ ( String.fromInt person.shows, Creature.wearing person ) ]
             , if waitsForWords && person.finalized then
                 span [ class "tick", Attr.attribute "aria-label" "words are in" ] [ Icon.check ]
 
@@ -967,6 +1131,18 @@ swimmer { waitsForWords } room person =
 
           else
             text ""
+        , case target of
+            Just { thief } ->
+                -- A new key fills it up again from empty.
+                Html.Keyed.node "span"
+                    [ class "swimmer-steal" ]
+                    [ ( String.fromInt thief.stoleAt
+                      , span [ classList [ ( "steal", True ), ( "resting", thief.stoleAt > 0 ) ] ] [ text "Steal" ]
+                      )
+                    ]
+
+            Nothing ->
+                text ""
         ]
 
 
@@ -1015,6 +1191,7 @@ stepper key label value ( least, most ) change =
         , div [ class "stepper-words" ] [ span [ class "stepper-value" ] [ text (String.fromInt value) ], span [] [ text label ] ]
         , button [ class "round", id (key ++ "-plus"), disabled (value >= most), onClick (Did (change (value + 1))), Attr.attribute "aria-label" ("More: " ++ label) ] [ Icon.plus ]
         ]
+
 
 
 -- GAME, ON EVERY PHONE THAT ISN'T GIVING CLUES
@@ -1073,13 +1250,13 @@ displayScreen model room game turn =
           else
             text ""
         , div [ class "display-bowl", id "team-bowl" ]
-            [ Bowl.withTeam (findPerson room turn.player |> Maybe.map .emblem |> Maybe.withDefault 0)
+            [ Bowl.withTeam (findPerson room turn.player |> Maybe.map Ui.look |> Maybe.withDefault (Hats.own 0))
                 { level = toFloat left / toFloat Game.turnLengthMs
                 , bubbles = game.wordsLeft
                 , mostBubbles = game.wordsTotal
                 , creatures =
                     List.filter (\person -> person.team == turn.team && Just person.id /= turn.player) room.people
-                        |> List.map .emblem
+                        |> List.map Ui.look
                 }
             ]
         ]
@@ -1155,7 +1332,7 @@ betweenScreen room game claimed =
                 ]
             , case player of
                 Just person ->
-                    div [ class "up-creature" ] [ div [ class "bob" ] [ Creature.view person.emblem ] ]
+                    div [ class "up-creature" ] [ div [ class "bob" ] [ Creature.wearing person ] ]
 
                 Nothing ->
                     text ""
@@ -1347,7 +1524,7 @@ overScreen model room game =
 
         creatures =
             List.filter (\person -> List.any (\winner -> winner.team == person.team) winners) room.people
-                |> List.map .emblem
+                |> List.map Ui.look
                 |> List.take 5
     in
     Finale.screen model
@@ -1388,7 +1565,7 @@ readyScreen room game turn =
                         "false"
                     )
                 ]
-                [ Creature.view person.emblem, text person.name ]
+                [ Creature.wearing person, text person.name ]
     in
     div [ class ("ready " ++ teamClass turn.team) ]
         [ div [ class "ready-words" ]
@@ -1414,7 +1591,7 @@ readyCreature : RoomView -> TurnView -> Html msg
 readyCreature room turn =
     case findPerson room turn.player of
         Just person ->
-            div [ class "ready-creature" ] [ div [ class "bob" ] [ Creature.view person.emblem ] ]
+            div [ class "ready-creature" ] [ div [ class "bob" ] [ Creature.wearing person ] ]
 
         Nothing ->
             text ""
@@ -1767,14 +1944,18 @@ hostPeople model room =
                             "false"
                         )
                     ]
-                    [ span [ class ("person-creature "
+                    [ span
+                        [ class
+                            ("person-creature "
                                 ++ (if teams then
                                         teamClass person.team
 
                                     else
                                         "team-1"
                                    )
-                            ) ] [ Creature.view person.emblem ]
+                            )
+                        ]
+                        [ Creature.wearing person ]
                     , span [ class "person-name" ] [ text person.name ]
                     , span [ class "person-note" ]
                         [ text
