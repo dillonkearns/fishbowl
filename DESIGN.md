@@ -311,7 +311,7 @@ A 48px navy circle beside the Host capsule, only on screens that play sound.
 ### The bowl
 White rim, pale glass, two waves drifting at different speeds, sand and weed. The water level shows time left in a turn, or words written while joining. There is one bubble per word, and a bubble pops when its word is guessed. Creatures bob gently. The water moves in a straight line so it reads as a clock.
 
-For the last ten seconds the digits pulse once a second. Movements that respond to people ease out quickly (`cubic-bezier(.16, 1, .3, 1)`). Each regular also has one small habit (the crab throws two punches, the axolotl looks over its shades) that lasts about two seconds and comes round every 9 to 14 seconds, never in step with the others. Creatures in pickers, chips and lists keep still. With reduced motion on, habits, waves, bobbing, pulses and entrances stop, but the water still falls because it carries the time.
+For the last ten seconds each new digit pulses as it appears. Movements that respond to people ease out quickly (`cubic-bezier(.16, 1, .3, 1)`). Each regular also has one small habit (the crab throws two punches, the axolotl looks over its shades) that lasts about two seconds and comes round every 9 to 14 seconds, never in step with the others. Creatures in pickers, chips and lists keep still. With reduced motion on, habits, waves, bobbing, pulses and entrances stop, but the water still falls because it carries the time.
 
 ## Sound
 
