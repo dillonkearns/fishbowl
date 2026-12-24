@@ -46,8 +46,65 @@ view model =
 
             InRoom room ->
                 roomScreen model room
+
+            MeetingRegulars showing ->
+                regularsScreen showing
         ]
     }
+
+
+
+-- THE REGULARS
+
+
+{-| A page for looking at the creatures, at /creatures. Tapping one puts it in
+the bowl and has it do its thing right away.
+-}
+regularsScreen : { inBowl : Int, times : Int } -> Html FrontendMsg
+regularsScreen { inBowl, times } =
+    let
+        everyone =
+            List.range 0 (Game.emblemCount - 1)
+
+        neighbour step =
+            modBy Game.emblemCount (inBowl + step)
+
+        showingOff index =
+            index == inBowl && times > 0
+
+        -- A new key starts the movement from the top.
+        key index =
+            if showingOff index then
+                String.fromInt index ++ "-" ++ String.fromInt times
+
+            else
+                String.fromInt index
+
+        regular index =
+            button
+                [ classList [ ( "regular", True ), ( "showing-off", showingOff index ) ]
+                , id ("show-" ++ String.fromInt index)
+                , onClick (ShowedOff index)
+                ]
+                [ Html.Keyed.node "div" [ class "bob" ] [ ( key index, Creature.view index ) ]
+                , span [ class "regular-name" ] [ text (Creature.name index) ]
+                , span [] [ text (Creature.persona index) ]
+                ]
+    in
+    div [ class "app regulars" ]
+        [ div [ class "regulars-bowl" ]
+            [ h1 [] [ text "Meet the regulars" ]
+            , p [ class "lead" ] [ text "Each one does its thing every ten seconds or so. Tap one to see it now." ]
+            , Html.Keyed.node "div"
+                [ id "team-bowl" ]
+                [ ( String.fromInt times
+                  , div [ classList [ ( "showing-off", times > 0 ) ] ]
+                        [ Bowl.withTeam inBowl { level = 0.86, bubbles = 7, mostBubbles = 7, creatures = [ neighbour 5, neighbour 9 ] } ]
+                  )
+                ]
+            ]
+        , div [ class "regulars-tank" ] (List.map regular everyone)
+        ]
 
 
 
@@ -819,12 +876,14 @@ displayScreen model room game turn =
 
           else
             text ""
-        , div [ class "display-bowl" ]
-            [ Bowl.view
+        , div [ class "display-bowl", id "team-bowl" ]
+            [ Bowl.withTeam (findPerson room turn.player |> Maybe.map .emblem |> Maybe.withDefault 0)
                 { level = toFloat left / toFloat Game.turnLengthMs
                 , bubbles = game.wordsLeft
                 , mostBubbles = game.wordsTotal
-                , creatures = findPerson room turn.player |> Maybe.map (.emblem >> List.singleton) |> Maybe.withDefault [ 0 ]
+                , creatures =
+                    List.filter (\person -> person.team == turn.team && Just person.id /= turn.player) room.people
+                        |> List.map .emblem
                 }
             ]
         ]

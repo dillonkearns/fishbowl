@@ -146,7 +146,7 @@ components:
 
 The app looks like the fold-out map you get at an aquarium. Big flat pools of colour are tanks. They sit on pale sea glass, with navy ink for everything you read. Players are drawn sea creatures, and they live in the tanks.
 
-The bowl is the clock. Its water falls as the turn runs out, each word left is a bubble, and the clue giver's creature sinks with the water. On the clue giver's phone the whole screen is the tank, and the team colour drains down it.
+The bowl is the clock. Its water falls as the turn runs out, each word left is a bubble, and the clue giver's creature sinks with the water, with the people guessing around it. On the clue giver's phone the whole screen is the tank, and the team colour drains down it.
 
 The screens are loud but sparse. A turn shows very large numbers, one word and two buttons, so people can read it across a room and look away again.
 
@@ -247,7 +247,7 @@ There are two families of shape, and the difference tells you what you can press
 
 Borders are rare. A 3 to 4px navy border means selected or focused. A pale ring around a creature means that player is still writing.
 
-Icons are simple line drawings with round ends (2.75 stroke in a 24-unit box). Creatures are flat shapes in a 120-unit box, facing right or straight ahead, with navy eyes and a white glint.
+Icons are simple line drawings with round ends (2.75 stroke in a 24-unit box). Creatures are "the regulars": each is an animal and a person at once (the librarian goldfish, the boxing crab), with one big prop, a deadpan face, a bold navy outline and a soft shadow down the right side. They are drawn in a 120-unit box with `Ink.elm`.
 
 ## Components
 
@@ -294,7 +294,7 @@ A creature in a pale circle with a small white glint, the player's name below, a
 ### The bowl
 White rim, pale glass, two waves drifting at different speeds, sand and weed. The water level shows time left in a turn, or words written while joining. There is one bubble per word, and a bubble pops when its word is guessed. Creatures bob gently. The water moves in a straight line so it reads as a clock.
 
-For the last ten seconds the digits pulse once a second. Movements that respond to people ease out quickly (`cubic-bezier(.16, 1, .3, 1)`). With reduced motion on, waves, bobbing, pulses and entrances stop, but the water still falls because it carries the time.
+For the last ten seconds the digits pulse once a second. Movements that respond to people ease out quickly (`cubic-bezier(.16, 1, .3, 1)`). Each regular also has one small habit (the crab throws two punches, the axolotl looks over its shades) that lasts about two seconds and comes round every 9 to 14 seconds, never in step with the others. Creatures in pickers, chips and lists keep still. With reduced motion on, habits, waves, bobbing, pulses and entrances stop, but the water still falls because it carries the time.
 
 ## Do's and Don'ts
 
@@ -304,7 +304,7 @@ For the last ten seconds the digits pulse once a second. Movements that respond 
 - **Do** keep one yellow action per screen, and make everything else white, quiet or navy.
 - **Do** put the team's name next to its colour, on scores and in the lobby.
 - **Do** keep controls at least 44px high, and much larger during a turn.
-- **Do** draw new creatures and icons in the existing flat style.
+- **Do** draw new creatures with `Ink.elm`: animal first, one prop, an expression nobody else has. Check them at 34px and on blue water at `/creatures`.
 - **Do** check new screens on a narrow phone, a short folded phone and a wide one, with the host panel open.
 
 ### Don't:

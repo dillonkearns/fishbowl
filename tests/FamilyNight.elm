@@ -13,6 +13,7 @@ import Effect.Browser.Dom as Dom
 import Effect.Lamdera
 import Effect.Test as T
 import Effect.Time
+import Expect
 import Frontend
 import Game
 import Html
@@ -264,6 +265,22 @@ seesOneWord phone =
         )
 
 
+inTheBowl : Phone -> List Int -> Step
+inTheBowl phone creatures =
+    phone.checkView 200
+        (Query.find [ Selector.id "team-bowl" ]
+            >> Expect.all (List.map (\i -> Query.has [ Selector.class ("cast-" ++ String.fromInt i) ]) creatures)
+        )
+
+
+notInTheBowl : Phone -> List Int -> Step
+notInTheBowl phone creatures =
+    phone.checkView 200
+        (Query.find [ Selector.id "team-bowl" ]
+            >> Expect.all (List.map (\i -> Query.hasNot [ Selector.class ("cast-" ++ String.fromInt i) ]) creatures)
+        )
+
+
 {-| Let time pass with every timer firing. (`fastForward` skips timers, so it is
 only right while no clock is running.)
 -}
@@ -321,6 +338,56 @@ tests =
                             \refreshed ->
                                 [ refreshed.checkView 200 (Query.find [ Selector.id "word-1-0" ] >> Query.has [ Selector.attribute (valueIs "Karaoke") ]) ]
                         ]
+                    )
+                ]
+        ]
+    , evening "While a team is guessing, all of them swim in the bowl on the display"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , tap dillon "creature-8"
+                , T.group (joins dillon "Dillon")
+                , tap dillon "words-minus"
+                , tap dillon "words-minus"
+                , T.group (writes dillon 1 [ "Lighthouse" ])
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ tap maya "creature-2"
+                                , T.group (joins maya "Maya")
+                                , T.group (writes maya 2 [ "Karaoke" ])
+                                , opensPhone "sam" link handheld <|
+                                    \sam ->
+                                        [ tap sam "creature-9"
+                                        , T.group (joins sam "Sam")
+                                        , T.group (writes sam 3 [ "Snorkel" ])
+                                        , tap dillon "start-game"
+                                        , tap sam "claim-clues"
+                                        , tap sam "start-clock"
+                                        , inTheBowl dillon [ 8, 9 ]
+                                        , notInTheBowl dillon [ 2 ]
+                                        ]
+                                ]
+                        ]
+                    )
+                ]
+        ]
+    , evening "The creature page shows all sixteen, and tapping one puts it in the bowl"
+        [ opensPhone "dillon" "/creatures" duo <|
+            \dillon ->
+                [ sees dillon "Meet the regulars"
+                , T.group (List.map (\i -> has dillon ("show-" ++ String.fromInt i)) (List.range 0 15))
+                , notInTheBowl dillon [ 14 ]
+                , tap dillon "show-14"
+                , inTheBowl dillon [ 14 ]
+                , T.checkState 0
+                    (\data ->
+                        if Dict.isEmpty data.backend.rooms then
+                            Ok ()
+
+                        else
+                            Err "Looking at the creatures should not open a room"
                     )
                 ]
         ]
