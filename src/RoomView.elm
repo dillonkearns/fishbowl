@@ -1,5 +1,6 @@
 module RoomView exposing
-    ( GameView
+    ( Boat
+    , GameView
     , LastTurnView
     , Mine
     , Moment(..)
@@ -19,6 +20,7 @@ import Awards exposing (Award, Title)
 import Dict
 import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), TeamId, Theft, Turn, WordId)
 import Hats exposing (Hat)
+import Rides exposing (Ride)
 import Set exposing (Set)
 import ThingsView exposing (ThingsView)
 
@@ -43,12 +45,20 @@ type alias RoomView =
     -- The latest stolen hat, and how many there have been.
     , theft : Maybe Theft
     , thefts : Int
+    , fleet : List Boat
 
     -- Everybody's title, once the game is over.
     , awards : List Award
     , game : Maybe GameView
     , things : Maybe ThingsView
     }
+
+
+{-| One for each team. The captain is whoever finished their words first, and
+the boat turns up when they do.
+-}
+type alias Boat =
+    { team : TeamId, captain : Maybe PlayerId, ride : Maybe Ride }
 
 
 type alias Mine =
@@ -187,6 +197,7 @@ forPhone { now, session, here } room =
     , canUndo = not (List.isEmpty room.history)
     , theft = room.theft
     , thefts = room.thefts
+    , fleet = List.indexedMap (\team _ -> { team = team, captain = Game.captain team room, ride = Dict.get team room.rides }) room.teamNames
     , awards = Game.awards room
     , game =
         case room.phase of
@@ -207,6 +218,16 @@ forPhone { now, session, here } room =
 
 gameView : String -> Room -> Game.Game -> GameView
 gameView session room game =
+    let
+        -- Emptying the bowl shows the score in the middle of a turn.
+        justPlayed =
+            case game.stage of
+                RoundBreak turn ->
+                    Just turn
+
+                _ ->
+                    Maybe.map .turn game.lastTurn
+    in
     { round = game.round
     , wordsLeft = List.length game.bowl
     , wordsTotal = Dict.size game.words
@@ -218,9 +239,9 @@ gameView session room game =
                 , corrections = Dict.get team game.adjustments |> Maybe.withDefault 0
                 , total = Game.teamScore team game
                 , gained =
-                    case game.lastTurn of
-                        Just last ->
-                            List.filter (\s -> s.turn == last.turn.id && s.team == team) game.solved |> List.length
+                    case justPlayed of
+                        Just turn ->
+                            List.filter (\s -> s.turn == turn.id && s.team == team) game.solved |> List.length
 
                         Nothing ->
                             0

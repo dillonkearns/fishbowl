@@ -118,7 +118,7 @@ persona index =
             "The one on holiday"
 
         12 ->
-            "The captain"
+            "The commodore"
 
         13 ->
             "The cold one"

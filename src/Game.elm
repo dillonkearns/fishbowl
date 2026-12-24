@@ -18,6 +18,7 @@ module Game exposing
     , apply
     , awards
     , canStartThings
+    , captain
     , emblemCount
     , freeEmblem
     , isHost
@@ -49,6 +50,7 @@ import Dict exposing (Dict)
 import Hats exposing (Hat)
 import Random
 import Random.List
+import Rides exposing (Ride)
 import Set exposing (Set)
 import Things
 
@@ -78,6 +80,10 @@ type alias Player =
     , session : Session
     , words : List String
     , finalized : Bool
+
+    -- When they first had all their words in. It stays when they go back to
+    -- change one, so a second thought doesn't cost anybody their captaincy.
+    , finishedAt : Maybe Int
     , cluesGiven : Int
 
     -- Games won in this room, before the one being played.
@@ -133,6 +139,7 @@ type alias Room =
     , promptsSeen : Set String
     , theft : Maybe Theft
     , thefts : Int
+    , rides : Dict TeamId Ride
     }
 
 
@@ -225,6 +232,7 @@ type Action
     | LetTeamBehindStart Bool
     | ShowOff PlayerId
     | StealHat PlayerId PlayerId
+    | PickRide TeamId Ride
     | SetWordsPerPlayer Int
     | StartGame
     | ClaimClues
@@ -287,6 +295,7 @@ newRoom { code, now, session } =
     , promptsSeen = Set.empty
     , theft = Nothing
     , thefts = 0
+    , rides = Dict.empty
     }
 
 
@@ -475,7 +484,16 @@ apply ctx action room =
                     )
 
         Finalize id ->
-            asWriter id (\player -> { player | finalized = isComplete room.wordsPerPlayer player }) |> coverHead ctx.now id
+            asWriter id
+                (\player ->
+                    if isComplete room.wordsPerPlayer player then
+                        { player | finalized = True, finishedAt = Just (Maybe.withDefault ctx.now player.finishedAt) }
+
+                    else
+                        { player | finalized = False }
+                )
+                |> coverHead ctx.now id
+                |> launch
 
         Unfinalize id ->
             asWriter id (\player -> { player | finalized = False })
@@ -494,17 +512,17 @@ apply ctx action room =
             asHost
                 (\r ->
                     if team >= 0 && team < List.length r.teamNames then
-                        { r | players = Dict.update id (Maybe.map (\p -> { p | team = team })) r.players }
+                        launch { r | players = Dict.update id (Maybe.map (\p -> { p | team = team })) r.players }
 
                     else
                         r
                 )
 
         ShuffleTeams ->
-            asHost shuffleTeams
+            asHost (shuffleTeams >> launch)
 
         SetTeamCount count ->
-            asHost (setTeamCount (clamp 2 4 count))
+            asHost (setTeamCount (clamp 2 4 count) >> launch)
 
         RenameTeam team name ->
             let
@@ -543,6 +561,20 @@ apply ctx action room =
 
                 _ ->
                     room
+
+        PickRide team ride ->
+            let
+                isCaptain =
+                    captain team room
+                        |> Maybe.andThen (\id -> Dict.get id room.players)
+                        |> Maybe.map (\player -> player.session == ctx.session)
+                        |> Maybe.withDefault False
+            in
+            if room.phase == Lobby && room.mode == Fishbowl && isCaptain && not (List.member ride (Dict.values room.rides)) then
+                { room | rides = Dict.insert team ride room.rides }
+
+            else
+                room
 
         SetWordsPerPlayer count ->
             asHost
@@ -1127,6 +1159,57 @@ forgetThefts id room =
 
 
 
+-- RIDES
+
+
+{-| The first on the team to finish their words. Working it out from who is on
+the team means there is always the right one, whoever moves or leaves.
+-}
+captain : TeamId -> Room -> Maybe PlayerId
+captain team room =
+    Dict.toList room.players
+        |> List.filterMap
+            (\( id, player ) ->
+                if player.team == team then
+                    Maybe.map (\finished -> ( finished, id )) player.finishedAt
+
+                else
+                    Nothing
+            )
+        |> List.minimum
+        |> Maybe.map Tuple.second
+
+
+{-| Give a ride to every team that should have one by now: those with a captain,
+and everybody once a game is on. It is one nobody else has, and the captain can
+swap it, so a captain who has already put their phone down isn't holding
+anything up.
+-}
+launch : Room -> Room
+launch room =
+    let
+        fits team =
+            team < List.length room.teamNames
+
+        ready team =
+            not (Dict.member team room.rides) && (room.phase /= Lobby || captain team room /= Nothing)
+
+        give team r =
+            let
+                spare =
+                    List.filter (\option -> not (List.member option (Dict.values r.rides))) Rides.all
+
+                ( ( ride, _ ), seed ) =
+                    Random.step (Random.List.choose spare) r.seed
+            in
+            { r | seed = seed, rides = Dict.update team (always ride) r.rides }
+    in
+    List.range 0 (List.length room.teamNames - 1)
+        |> List.filter ready
+        |> List.foldl give { room | rides = Dict.filter (\team _ -> fits team) room.rides }
+
+
+
 -- LOBBY
 
 
@@ -1184,7 +1267,8 @@ freshLobby room =
     in
     { lobby
         | wordSet = lobby.wordSet + 1
-        , players = Dict.map (\_ p -> { p | words = [], finalized = False }) lobby.players
+        , rides = Dict.empty
+        , players = Dict.map (\_ p -> { p | words = [], finalized = False, finishedAt = Nothing }) lobby.players
     }
 
 
@@ -1215,6 +1299,7 @@ join session name wantedEmblem room =
                     , session = session
                     , words = []
                     , finalized = False
+                    , finishedAt = Nothing
                     , cluesGiven = 0
                     , wins = 0
                     , shows = 0
@@ -1347,7 +1432,7 @@ startGame room =
         room
 
     else
-        shuffleBowl
+        (shuffleBowl >> launch)
             { room
                 | history = []
                 , phase =

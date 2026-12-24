@@ -777,7 +777,7 @@ tests =
         (\dillon maya ->
             [ maya.checkView 200 (Query.find [ Selector.id "finalize-2" ] >> Query.has [ Selector.disabled True ])
             , T.group (writes maya 2 [ "Snorkel" ])
-            , sees maya "Your words are in"
+            , sees maya "Maya's words are in the bowl"
             , sees dillon "Waiting for Dillon"
             ]
         )
@@ -975,6 +975,54 @@ tests =
             , has dillon "awards"
             , has dillon "play-again"
             , has maya "title-reveal"
+            ]
+        )
+    , evening "The lobby: the first one done on each team is its captain and picks the ride"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , T.group (joins dillon "Dillon")
+                , tap dillon "words-minus"
+                , tap dillon "words-minus"
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ T.group (joins maya "Maya")
+                                , reads dillon "tank-1" "First one done picks the ride"
+                                , hasNo dillon "ride-1"
+                                , hasNo maya "captain-1"
+                                , T.group (writes maya 2 [ "Karaoke" ])
+                                , reads maya "captain-1" "You're the captain"
+                                , sees maya "Put your phone away"
+                                , hasNo dillon "captain-1"
+                                , tap maya "pick-ride-1-Couch"
+                                , reads dillon "ride-1" "Found it like this."
+                                , T.group (writes dillon 1 [ "Lighthouse" ])
+                                , has dillon "captain-0"
+                                , dillon.checkView 200 (Query.find [ Selector.id "pick-ride-0-Couch" ] >> Query.has [ Selector.disabled True ])
+                                , tap dillon "pick-ride-0-Submarine"
+                                , reads maya "ride-0" "Submarine"
+                                , tap maya "show-off-2"
+                                , tap dillon "start-game"
+                                , reads dillon "lane-0" "Coral"
+                                , dillon.checkView 200 (Query.find [ Selector.id "lane-1" ] >> Query.has [ Selector.attribute (Html.Attributes.attribute "aria-label" "Couch") ])
+                                ]
+                        ]
+                    )
+                ]
+        ]
+    , gameNight "The score is a race, and scoring moves the boat"
+        (\dillon maya _ ->
+            [ dillon.checkView 200 (Query.find [ Selector.id "lane-0" ] >> Query.has [ Selector.attribute (Html.Attributes.attribute "data-along" "0") ])
+            , tap dillon "claim-clues"
+            , tap dillon "start-clock"
+            , hasNo maya "lane-0"
+            , tap dillon "got-it"
+            , tap dillon "host-button"
+            , tap dillon "end-turn"
+            , dillon.checkView 200 (Query.find [ Selector.id "lane-0" ] >> Query.hasNot [ Selector.attribute (Html.Attributes.attribute "data-along" "0") ])
+            , maya.checkView 200 (Query.find [ Selector.id "lane-1" ] >> Query.has [ Selector.attribute (Html.Attributes.attribute "data-along" "0") ])
             ]
         )
     , gameNight "The scoreboard says how close it is"

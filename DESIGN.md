@@ -158,6 +158,9 @@ The screens are loud but sparse. A turn shows very large numbers, one word and t
 - Uneven, swelling tanks beside even, pill-shaped controls
 - Drawn creatures and a drawn bowl, never emoji
 
+### Named Rules
+**The Fun Has a Job Rule.** Before designing or changing anything people play with, read "Game Design Principles" in PRODUCT.md and check the idea against it.
+
 ## Colors
 
 Bright, flat sea-life colours on a pale blue-green ground, all carrying the same navy ink.
@@ -166,7 +169,7 @@ Bright, flat sea-life colours on a pale blue-green ground, all carrying the same
 - **Sun Yellow** (#ffd23f): the main action on a screen. It pales when disabled and lightens on hover.
 
 ### Secondary
-Each of these belongs to one team. The colour fills the tank, score row, turn screen and anything else about that team.
+Each of these belongs to one team. The colour fills the tank, race lane, turn screen and anything else about that team.
 - **Coral** (#ff7d69): team one. Also the text cursor in inputs.
 - **Lagoon** (#4db1f7): team two. Also the tank wherever there are no teams: the home and join screens, and all of Things.
 - **Kelp** (#6fce7d): team three.
@@ -241,7 +244,7 @@ The system is flat. Depth comes from colour laid on colour: a white card on a ta
 
 There are two families of shape, and the difference tells you what you can press.
 
-**Tanks swell.** Tanks, score rows and the word card have a different radius at each corner, across and down. The lobby tank is `64px 44px 72px 48px / 48px 60px 44px 64px`. The word card is `120px 96px 128px 104px / 100px 124px 96px 116px`. Neighbouring lobby tanks alternate between two outlines. On wide screens the tank for whose turn it is bulges out along its right side.
+**Tanks swell.** Tanks, race lanes and the word card have a different radius at each corner, across and down. The lobby tank is `64px 44px 72px 48px / 48px 60px 44px 64px`. The word card is `120px 96px 128px 104px / 100px 124px 96px 116px`. Neighbouring lobby tanks alternate between two outlines. On wide screens the tank for whose turn it is bulges out along its right side.
 
 **Controls are even.** Buttons, inputs, tabs, chips and steppers are full pills. Icon buttons and creature pickers are circles. The largest buttons are rounded blocks with corners of 60 to 110px.
 
@@ -267,7 +270,7 @@ Big, soft and easy to hit without looking.
 
 ### Cards / Containers
 - **Tank:** team colour, swelling corners, 20 to 24px of padding, team name at the top left, creatures below.
-- **Score row:** a shorter tank with the team name and round scores on the left and a very large total on the right.
+- **Lane:** a shorter tank with the team name on the left, the team's ride in the water and a very large total on the right (see The race).
 - **Word card:** white, swelling corners, one word in the centre. Each new word surfaces from below in 0.42s.
 
 ### Inputs / Fields
@@ -289,7 +292,15 @@ Two equal pills in a white track at the top of the host's lobby, with one line s
 A white rounded block with one answer. Tapping it opens a row of creatures inside the card to choose who guessed it. Once guessed, it turns translucent, says who wrote it and who got it, and shows the guesser's creature. It can always be opened again to fix a mistake.
 
 ### Creature in a tank
-A creature in a pale circle with a small white glint, the player's name below, and a navy tick once their words are in. Until then the circle is only a ring and the creature is faded. New arrivals swim up into place in 0.7s. In the lobby, tapping your own creature plays its habit and its voice, at most once every three seconds. Wins from earlier games sit under the name.
+A creature in a pale circle with a small white glint, the player's name below, and a navy tick once their words are in. Until then the circle is only a ring and the creature is faded. New arrivals swim up into place in 0.7s. In Fishbowl, once their words are in they leave the circle and climb aboard the team's ride. In the lobby, tapping your own creature plays its habit and its voice, at most once every three seconds. Wins from earlier games sit under the name.
+
+### Rides
+Five vessels, drawn with `Ink.elm` in `Vessel.elm`: pirate ship, submarine, canoe, bathtub and couch. Each has the navy outline and right-hand shadow of the creatures, its own colours on any team's tank, and a deadpan line ("Mostly paperwork."). The crew sit behind the rail, or one to a porthole, wearing whatever hats they have. More than five sit in two rows. A new ride drops into the water and rocks once.
+
+Water is Navy Ink at 17% over the team colour, with a wavy top edge. It is one shape, so it has no seam, and it fills the tank to the bottom.
+
+### The captain's pick
+On the captain's own phone, a tank shows the ride with them in it, above five circles. The chosen circle has a navy border. Rides taken by another team fade and can't be pressed. Picking applies at once, so there is no button to confirm and Sun Yellow stays free for starting the game. Before anybody on a team is done, its tank says "First one done picks the ride".
 
 ### Stealing hats
 A white "Steal" pill under anybody whose hat this phone can take, for people whose words are in. After a steal the pill fills from left to right over four seconds, and it can be used again when it is full. Both hats drop onto their new heads in 0.6s. A navy pill under the lobby's heading says who took what, and somebody who was robbed while writing reads it above their words. It never gets in the way of putting the phone down.
@@ -299,11 +310,13 @@ Every hat has its own drawing and every creature has a place to wear one (`headO
 ### Entrance
 When somebody joins, the shared screen shows them for 2.6 seconds on a tank that rises from the bottom edge: the creature, the name in large type, and who it is ("The gentleman"). It never blocks taps, and only appears in the lobby.
 
-### Scoreboard
-One line above the scores says what changed ("Lagoon takes the lead", "Lagoon is 1 behind"). A white "+n" pill hops up beside the name of the team that just scored, and its total swells once.
+### The race
+Between turns each team has a lane, and its ride sits as far along as its score. A line of white buoys marks the finish, four fifths of the way across. The boat sails from its old place to its new one in 1.5s. On a shared display the lanes fill the top and the next player sits below; on a phone they stack under the next player. The points for each round are written in the water, only at the end. With reduced motion on, boats are simply in the right place. The turn screen never shows the race, because the bowl is the clock.
+
+One line above the lanes says what changed ("Lagoon takes the lead", "Lagoon is 1 behind"). A white "+n" pill hops up beside the name of the team that just scored, and its total swells once. Before any points it says "Nobody's moved yet".
 
 ### The ending
-"And the winner is" stays up for 2.6 seconds while the scores count up together and the bowl is empty. Then the winner's colour fills the tank and the winning creatures bounce in the bowl. After about three seconds everybody gets a title, one at a time (see Titles). Then the winner comes back with every title listed, the best first. "Wins so far" appears from the second game.
+"And the winner is" stays up for 2.6 seconds while the scores count up, the boats sail with them and the bowl is empty. Then the winner's colour fills the tank and the winning creatures bounce in the bowl. After about three seconds everybody gets a title, one at a time (see Titles). Then the winner comes back with every title listed, the best first. "Wins so far" appears from the second game.
 
 ### Titles
 Everybody gets one at the end of both games. The drawing and the title come up on Foam with "goes to", and 1.4 seconds later the tank fills with colour, the creature surfaces and says its line, and one plain sentence says why. The best are saved for last. Each takes 2.8 to 4 seconds, and "Show them all" skips to the end. In the next lobby the drawing is pinned to the creature's circle and the title sits under the name.
@@ -322,7 +335,7 @@ For the last ten seconds the digits pulse once a second. Movements that respond 
 
 Sounds belong to the room, so they come from the shared screen and not from everybody's phone. The one exception is the sound at the end of a turn, which also plays on the phone giving clues.
 
-- **Creature voices:** one for each regular, about a second long and in character (the librarian shushes, the captain sounds a ship's horn). They play on joining, on being up next, on showing off, on getting a title, on stealing a hat, and in Things when an answer turns out to be theirs.
+- **Creature voices:** one for each regular, about a second long and in character (the librarian shushes, the commodore sounds a ship's horn). They play on joining, on being up next, on showing off, on getting a title, on stealing a hat, and in Things when an answer turns out to be theirs.
 - **Game sounds:** a pop for a guessed word, a tick for each of the last five seconds, four falling plops for time up (the last water going down the plughole), a splash when the bowl is emptied, and at the end rising bubbles, then one loose, warm chord on soft mallets.
 - **Made on the spot:** everything is synthesised in `elm-pkg-js-includes.js`. Struck sounds ring away; sung or blown ones hold, then fade.
 - **Soft and round.** The plop for a guessed word sets the level. Nothing is harsher or much louder than it, so no buzzers, alarms, fanfares or video game jingles. It should suit a living room with everybody's mom in it.

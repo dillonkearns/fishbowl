@@ -132,7 +132,7 @@ exports.init = async function init(app) {
     (t) => { [[0, 0.16, [180, 205]], [0.22, 0.16, [205, 185]], [0.44, 0.45, [220, 150]]].forEach(([d, l, hz]) => note(t, d, l, hz, { wave: "sawtooth", muffle: 850, loud: 0.5, wobble: 7, wobbleHz: 7 })); },
     // Axolotl, on holiday: steel drums
     (t) => [523, 659, 784, 659, 880].forEach((hz, i) => { pluck(t, i * 0.12, hz, 0.28); note(t, i * 0.12, 0.2, hz * 2, { loud: 0.1, attack: 0.003 }); }),
-    // Sea otter, the captain: a small, far-off ship's horn, twice
+    // Sea otter, the commodore: a small, far-off ship's horn, twice
     (t) => [[0, 0.24], [0.32, 0.6]].forEach(([d, l]) => [196, 294].forEach((hz) => note(t, d, l, hz, { wave: "triangle", loud: 0.24, attack: 0.06 }))),
     // Penguin, the cold one: teeth chattering, then a honk
     (t) => { for (let i = 0; i < 9; i++) hiss(t, i * 0.055, 0.03, 3600, { loud: 0.6, attack: 0.002, sharp: 4 }); note(t, 0.58, 0.28, [330, 300], { wave: "square", muffle: 1300, loud: 0.26 }); },

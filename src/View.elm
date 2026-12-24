@@ -15,6 +15,8 @@ import Html.Keyed
 import Icon
 import Medal
 import QRCode
+import Race
+import Rides exposing (Ride)
 import RoomView exposing (GameView, LastTurnView, Moment(..), Person, RoomView, TurnView)
 import Standing
 import Style
@@ -24,6 +26,7 @@ import ThingsStyle
 import Titles
 import Types exposing (..)
 import Ui exposing (confirmation, findPerson, listNames, plural, possessive)
+import Vessel
 
 
 view : FrontendModel -> Browser.Document FrontendMsg
@@ -568,6 +571,13 @@ lobbyScreen model room =
                         done
                     )
 
+        commands =
+            if writing == Nothing then
+                List.filter (\boat -> List.any (\mine -> Just mine.id == boat.captain) room.mine) room.fleet
+
+            else
+                []
+
         ready =
             List.isEmpty stillWriting && not (List.isEmpty room.people)
     in
@@ -581,25 +591,32 @@ lobbyScreen model room =
                 Nothing ->
                     if guestDone then
                         div [ class "phone-away" ]
-                            [ div [ class "away-bowl" ]
-                                [ Bowl.view
-                                    { level = 0.85
-                                    , bubbles = room.wordsPerPlayer * List.length done
-                                    , mostBubbles = room.wordsPerPlayer * List.length done
-                                    , creatures = List.map Ui.look done
-                                    }
+                            ((if List.isEmpty commands then
+                                [ div [ class "away-bowl" ]
+                                    [ Bowl.view
+                                        { level = 0.85
+                                        , bubbles = room.wordsPerPlayer * List.length done
+                                        , mostBubbles = room.wordsPerPlayer * List.length done
+                                        , creatures = List.map Ui.look done
+                                        }
+                                    ]
+                                , h1 [] [ text "Your words are in" ]
                                 ]
-                            , h1 [] [ text "Your words are in" ]
-                            , p [ class "lead" ]
-                                [ text
-                                    (if canSteal then
-                                        "Put your phone away, or steal a hat first. Tap somebody whose hat you like. What you have on when the game starts, you wear all game."
 
-                                     else
-                                        "Put your phone away. Somebody else's is keeping time."
-                                    )
-                                ]
-                            ]
+                              else
+                                List.map (captainsPick room { bigPicture = True }) commands
+                             )
+                                ++ [ p [ class "lead" ]
+                                        [ text
+                                            (if canSteal then
+                                                "Put your phone away, or steal a hat first. Tap somebody whose hat you like. What you have on when the game starts, you wear all game."
+
+                                             else
+                                                "Put your phone away. Somebody else's is keeping time."
+                                            )
+                                        ]
+                                   ]
+                            )
 
                     else
                         invite model room
@@ -622,6 +639,11 @@ lobbyScreen model room =
 
               else
                 text ""
+            , if guestDone then
+                text ""
+
+              else
+                div [ class "commands" ] (List.map (captainsPick room { bigPicture = False }) commands)
             , div [ class "tanks", Attr.attribute "data-count" (String.fromInt (List.length room.teamNames)) ]
                 (List.indexedMap (tank model room) room.teamNames)
             , showOffHint canSteal room
@@ -904,6 +926,71 @@ showOffHint canSteal room =
             ]
 
 
+{-| The first one done gets to pick what the team rides in, and everybody sees
+them change their mind. `bigPicture` is for a phone in somebody's hand; the
+shared screen has the real thing right below.
+-}
+captainsPick : RoomView -> { bigPicture : Bool } -> RoomView.Boat -> Html FrontendMsg
+captainsPick room { bigPicture } boat =
+    let
+        key =
+            String.fromInt boat.team
+
+        choice ride =
+            let
+                takenBy =
+                    List.filter (\other -> other.team /= boat.team && other.ride == Just ride) room.fleet |> List.head
+            in
+            button
+                [ classList [ ( "choice", True ), ( "chosen", boat.ride == Just ride ) ]
+                , id ("pick-ride-" ++ key ++ "-" ++ String.replace " " "" (Rides.name ride))
+                , onClick (Did (PickRide boat.team ride))
+                , disabled (takenBy /= Nothing)
+                , Attr.attribute "aria-label"
+                    (case takenBy of
+                        Just other ->
+                            Rides.name ride ++ ", taken by " ++ teamName room other.team
+
+                        Nothing ->
+                            Rides.name ride
+                    )
+                , Ui.pressed (boat.ride == Just ride)
+                ]
+                [ Vessel.view ride [] ]
+
+        who =
+            case ( List.map .id room.mine, findPerson room boat.captain ) of
+                ( [ _ ], _ ) ->
+                    "You're the captain"
+
+                ( _, Just person ) ->
+                    person.name ++ " is the captain"
+
+                _ ->
+                    "You're the captain"
+    in
+    div [ class ("captain " ++ teamClass boat.team), id ("captain-" ++ key) ]
+        [ div [ class "captain-words" ]
+            [ h1 [] [ text who ]
+            , p [] [ text ("First on " ++ teamName room boat.team ++ " to finish, so you pick the ride.") ]
+            ]
+        , case ( bigPicture, boat.ride ) of
+            ( True, Just ride ) ->
+                div [ class "captain-ride" ]
+                    [ Vessel.view ride (List.filter (\person -> person.team == boat.team && person.finalized) room.people |> List.map (Ui.look >> Vessel.seat))
+                    , div [ class "sea" ]
+                        [ Vessel.wave
+                        , h2 [] [ text (Rides.name ride) ]
+                        , p [] [ text (Rides.line ride) ]
+                        ]
+                    ]
+
+            _ ->
+                text ""
+        , div [ class "rides" ] (List.map choice Rides.all)
+        ]
+
+
 {-| Which of this phone's people would take this person's hat, if anybody can.
 On a shared phone it is whoever has gone longest without stealing.
 -}
@@ -1044,15 +1131,152 @@ tank model room team name =
 
         people =
             List.filter (\person -> person.team == team) room.people
+
+        boat =
+            List.filter (\one -> one.team == team) room.fleet |> List.head
+
+        ( aboard, swimming ) =
+            List.partition .finalized people
     in
-    div [ class ("tank " ++ teamClass team) ]
-        [ heading
-        , if List.isEmpty people then
-            p [] [ text "Nobody yet" ]
+    div [ class ("tank " ++ teamClass team), id ("tank-" ++ key) ]
+        (heading
+            :: (case ( people, boat |> Maybe.andThen .ride ) of
+                    ( [], _ ) ->
+                        [ p [] [ text "Nobody yet" ] ]
+
+                    ( _, Just ride ) ->
+                        [ div [ class "tank-ride" ]
+                            -- A new key launches the new one.
+                            [ Html.Keyed.node "div" [ class "launching" ] [ ( Rides.name ride, Vessel.view ride (List.map (lobbySeat room) aboard) ) ] ]
+                        , div [ class "sea" ]
+                            [ Vessel.wave
+                            , p [ class "ride-name", id ("ride-" ++ key) ] [ Html.strong [] [ text (Rides.name ride) ], text (" " ++ Rides.line ride) ]
+                            , Html.Keyed.node "div"
+                                [ class "crew" ]
+                                (List.map (\person -> ( String.fromInt person.id, sailor room (boat |> Maybe.andThen .captain) person )) aboard)
+                            , if List.isEmpty swimming then
+                                text ""
+
+                              else
+                                shoal { waitsForWords = True } room swimming
+                            ]
+                        ]
+
+                    ( _, Nothing ) ->
+                        [ shoal { waitsForWords = True } room people
+                        , p [ class "dare" ] [ text "First one done picks the ride" ]
+                        ]
+               )
+        )
+
+
+{-| Tapping a creature aboard does the same as tapping its name.
+-}
+lobbySeat : RoomView -> Person -> Vessel.Seat FrontendMsg
+lobbySeat room person =
+    { look = Ui.look person
+    , shows = person.shows
+    , moves =
+        if person.hatIsNews then
+            hatLands person
+
+        else
+            ""
+    , tap =
+        if isMine room person then
+            Just (Did (ShowOff person.id))
+
+        else
+            stealing room person |> Maybe.map (\{ thief } -> Did (StealHat thief.id person.id))
+    }
+
+
+hatLands : Person -> String
+hatLands person =
+    "hat-lands-" ++ String.fromInt (modBy 2 person.hatMoves)
+
+
+{-| Somebody aboard, by name, in the order they are sitting.
+-}
+sailor : RoomView -> Maybe PlayerId -> Person -> Html FrontendMsg
+sailor room captain person =
+    tappable room
+        person
+        [ class "sailor" ]
+        [ span [ class "sailor-name" ]
+            [ text person.name
+            , span [ class "aboard", Attr.attribute "role" "img", Attr.attribute "aria-label" "words are in" ] [ Icon.check ]
+            ]
+        , if captain == Just person.id then
+            span [ class "sailor-rank" ] [ text "Captain" ]
 
           else
-            shoal { waitsForWords = True } room people
+            text ""
+        , honours person
+        , stealPill (stealing room person)
         ]
+
+
+{-| Your own creature shows off, and somebody else's hands over its hat.
+-}
+tappable : RoomView -> Person -> List (Html.Attribute FrontendMsg) -> List (Html FrontendMsg) -> Html FrontendMsg
+tappable room person looks =
+    if isMine room person then
+        button (looks ++ [ id ("show-off-" ++ String.fromInt person.id), onClick (Did (ShowOff person.id)) ])
+
+    else
+        case stealing room person of
+            Just { thief, hat } ->
+                button
+                    (looks
+                        ++ [ id ("steal-" ++ String.fromInt person.id)
+                           , onClick (Did (StealHat thief.id person.id))
+                           , Attr.attribute "aria-label" ("Steal " ++ possessive person.name ++ " " ++ Hats.name hat)
+                           ]
+                    )
+
+            Nothing ->
+                div looks
+
+
+{-| What they have won in this room so far.
+-}
+honours : Person -> Html msg
+honours person =
+    case ( person.title, person.wins ) of
+        ( Nothing, 0 ) ->
+            text ""
+
+        ( title, wins ) ->
+            span [ class "honours" ]
+                [ case title of
+                    Just one ->
+                        span [ class "swimmer-title" ] [ text (Titles.name one) ]
+
+                    Nothing ->
+                        text ""
+                , if wins > 0 then
+                    span [ class "swimmer-wins" ] [ text (plural wins "win" "wins") ]
+
+                  else
+                    text ""
+                ]
+
+
+stealPill : Maybe { thief : RoomView.Mine, hat : Hats.Hat } -> Html msg
+stealPill target =
+    case target of
+        Just { thief } ->
+            -- A new key fills it up again from empty.
+            Html.Keyed.node "span"
+                [ class "swimmer-steal" ]
+                [ ( String.fromInt thief.stoleAt
+                  , span [ classList [ ( "steal", True ), ( "resting", thief.stoleAt > 0 ) ] ] [ text "Steal" ]
+                  )
+                ]
+
+        Nothing ->
+            text ""
 
 
 isMine : RoomView -> Person -> Bool
@@ -1074,34 +1298,12 @@ swimmer { waitsForWords } room person =
             classList
                 [ ( "swimmer", True )
                 , ( "writing", waitsForWords && not person.finalized )
-                , ( "hat-lands-" ++ String.fromInt (modBy 2 person.hatMoves), person.hatIsNews )
+                , ( hatLands person, person.hatIsNews )
                 ]
-
-        target =
-            if waitsForWords then
-                stealing room person
-
-            else
-                Nothing
-
-        shell =
-            if isMine room person then
-                button [ looks, id ("show-off-" ++ String.fromInt person.id), onClick (Did (ShowOff person.id)) ]
-
-            else
-                case target of
-                    Just { thief, hat } ->
-                        button
-                            [ looks
-                            , id ("steal-" ++ String.fromInt person.id)
-                            , onClick (Did (StealHat thief.id person.id))
-                            , Attr.attribute "aria-label" ("Steal " ++ possessive person.name ++ " " ++ Hats.name hat)
-                            ]
-
-                    Nothing ->
-                        div [ looks ]
     in
-    shell
+    tappable room
+        person
+        [ looks ]
         [ div [ class "swimmer-bubble" ]
             [ -- A new key starts the movement from the top.
               Html.Keyed.node "div"
@@ -1120,29 +1322,8 @@ swimmer { waitsForWords } room person =
                     text ""
             ]
         , span [ class "swimmer-name" ] [ text person.name ]
-        , case person.title of
-            Just title ->
-                span [ class "swimmer-title" ] [ text (Titles.name title) ]
-
-            Nothing ->
-                text ""
-        , if person.wins > 0 then
-            span [ class "swimmer-wins" ] [ text (plural person.wins "win" "wins") ]
-
-          else
-            text ""
-        , case target of
-            Just { thief } ->
-                -- A new key fills it up again from empty.
-                Html.Keyed.node "span"
-                    [ class "swimmer-steal" ]
-                    [ ( String.fromInt thief.stoleAt
-                      , span [ classList [ ( "steal", True ), ( "resting", thief.stoleAt > 0 ) ] ] [ text "Steal" ]
-                      )
-                    ]
-
-            Nothing ->
-                text ""
+        , honours person
+        , stealPill (stealing room person)
         ]
 
 
@@ -1324,7 +1505,7 @@ betweenScreen room game claimed =
             else
                 ( h2, h1 )
     in
-    div [ classList [ ( "between", True ), ( "new-round", newRound ) ] ]
+    div [ classList [ ( "between", True ), ( "regatta", True ), ( "new-round", newRound ) ] ]
         [ div [ class ("up-next " ++ teamClass game.upTeam), id "up-next" ]
             [ div [ class "up-round" ]
                 [ roundHeading [] [ text ("Round " ++ String.fromInt game.round ++ ": " ++ roundTitle game.round) ]
@@ -1389,7 +1570,7 @@ betweenScreen room game claimed =
                     ]
             ]
         , div [ class "between-side" ]
-            [ scoreboard Nothing room game
+            [ race Nothing room game
             , case game.last of
                 Just last ->
                     lastTurn room game last
@@ -1400,59 +1581,102 @@ betweenScreen room game claimed =
         ]
 
 
-{-| While the scores are being counted up, `counted` is how far they have got.
+{-| The score, as a race. While it is being counted up, `counted` is how far
+that has got.
 -}
-scoreboard : Maybe Int -> RoomView -> GameView -> Html msg
-scoreboard counted room game =
+race : Maybe Int -> RoomView -> GameView -> Html msg
+race counted room game =
     let
         standing =
             List.map (\score -> { name = teamName room score.team, total = score.total, gained = score.gained }) game.scores
                 |> Standing.headline
 
-        landed score =
-            score.gained > 0 && game.moment /= GameOver
+        isOver =
+            game.moment == GameOver
 
-        row score =
-            div [ class ("score " ++ teamClass score.team) ]
-                [ div [ class "score-name" ]
+        along =
+            Race.along { points = 3 * game.wordsTotal, teams = List.length game.scores }
+
+        lane score =
+            let
+                total =
+                    Finale.shown counted score.total
+
+                landed =
+                    score.gained > 0 && not isOver
+
+                before =
+                    if isOver then
+                        total
+
+                    else
+                        score.total - score.gained
+
+                place name value =
+                    name ++ ": " ++ String.fromFloat value ++ ";"
+            in
+            div
+                [ class ("lane " ++ teamClass score.team)
+                , id ("lane-" ++ String.fromInt score.team)
+                , Attr.attribute "data-along" (String.fromFloat (along total))
+                , Attr.attribute "style" (place "--at" (along total) ++ place "--from-at" (along before) ++ place "--finish" Race.finish)
+                ]
+                [ div [ class "lane-finish" ] []
+                , case List.filter (\boat -> boat.team == score.team) room.fleet |> List.head |> Maybe.andThen .ride of
+                    Just ride ->
+                        div [ class "lane-boat" ]
+                            [ Vessel.view ride (List.filter (\person -> person.team == score.team) room.people |> List.map (Ui.look >> Vessel.seat)) ]
+
+                    Nothing ->
+                        text ""
+                , div [ class "sea" ] [ Vessel.wave ]
+                , div [ class "lane-name" ]
                     [ div [ class "score-title" ]
                         [ h2 [] [ text (teamName room score.team) ]
-                        , if landed score then
+                        , if landed then
                             span [ class "gained" ] [ text ("+" ++ String.fromInt score.gained) ]
 
                           else
                             text ""
                         ]
-                    , p [ classList [ ( "unread", counted /= Nothing ) ] ]
-                        (List.map (\part -> span [ class "round-points" ] [ text part ])
-                            (List.indexedMap (\i points -> "Round " ++ String.fromInt (i + 1) ++ ": " ++ String.fromInt points) (List.take game.round score.rounds)
-                                ++ (if score.corrections == 0 then
-                                        []
-
-                                    else if score.corrections > 0 then
-                                        [ "Fixes: +" ++ String.fromInt score.corrections ]
-
-                                    else
-                                        [ "Fixes: " ++ String.fromInt score.corrections ]
-                                   )
-                            )
-                        )
                     ]
-                , div [ classList [ ( "total", True ), ( "landed", landed score ) ], id ("total-" ++ String.fromInt score.team) ]
-                    [ text (String.fromInt (Finale.shown counted score.total)) ]
+                , if isOver then
+                    p [ classList [ ( "lane-rounds", True ), ( "unread", counted /= Nothing ) ] ]
+                        (List.map (\part -> span [ class "round-points" ] [ text part ]) (breakdown score))
+
+                  else
+                    text ""
+                , div [ classList [ ( "total", True ), ( "landed", landed ) ], id ("total-" ++ String.fromInt score.team) ]
+                    [ text (String.fromInt total) ]
                 ]
+
+        breakdown score =
+            List.indexedMap (\i points -> "Round " ++ String.fromInt (i + 1) ++ ": " ++ String.fromInt points) (List.take game.round score.rounds)
+                ++ (if score.corrections == 0 then
+                        []
+
+                    else if score.corrections > 0 then
+                        [ "Fixes: +" ++ String.fromInt score.corrections ]
+
+                    else
+                        [ "Fixes: " ++ String.fromInt score.corrections ]
+                   )
     in
     div [ class "standing" ]
-        [ case ( standing, game.moment ) of
-            ( _, GameOver ) ->
+        [ case ( standing, isOver ) of
+            ( _, True ) ->
                 text ""
 
-            ( Just line, _ ) ->
+            ( Just line, False ) ->
                 h2 [ class "headline", id "standing" ] [ text line ]
 
-            _ ->
-                text ""
-        , div [ classList [ ( "scores", True ), ( "many", List.length game.scores > 2 ) ], id "scores" ] (List.map row game.scores)
+            ( Nothing, False ) ->
+                h2 [ class "headline" ] [ text "Nobody's moved yet" ]
+        , div
+            [ classList [ ( "race", True ), ( "many", List.length game.scores > 2 ), ( "told", isOver ), ( "counting-up", counted /= Nothing ) ]
+            , id "scores"
+            ]
+            (List.map lane game.scores)
         ]
 
 
@@ -1541,7 +1765,7 @@ overScreen model room game =
 
             else
                 []
-        , scores = \counted -> scoreboard counted room game
+        , scores = \counted -> race counted room game
         }
 
 

@@ -53,5 +53,6 @@ preview app instead. Deploying reloads everybody's phone, so do it between games
 - `src/Backend.elm`: the rooms, and the clock that everyone follows.
 - `src/View.elm`, `src/Style.elm`: the screens.
 - `src/Bowl.elm`, `src/Creature.elm`: the drawings. `src/Hats.elm` lists the hats and who starts with one.
+- `src/Rides.elm`: the vessels a captain can pick. `src/Vessel.elm` draws them with their crew. `src/Race.elm` says how far along each boat is.
 - `src/Sounds.elm`: which sound goes with which change in the room. `elm-pkg-js-includes.js` makes the sounds.
 - `src/Finale.elm`, `src/Awards.elm`: the ending and its awards. `src/Standing.elm` is the line above the scores.
