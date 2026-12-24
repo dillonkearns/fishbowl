@@ -1,65 +1,100 @@
 module Types exposing (..)
 
 import Browser exposing (UrlRequest)
-import Browser.Navigation exposing (Key)
 import Dict exposing (Dict)
-import Lamdera exposing (ClientId, SessionId)
+import Effect.Browser.Navigation
+import Effect.Lamdera exposing (ClientId, SessionId)
+import Effect.Time
+import Game exposing (Action, PlayerId, Room)
+import RoomView exposing (RoomView)
 import Url exposing (Url)
 
 
-type Mode
-    = EnterPhrases
-    | Play
+type alias BackendModel =
+    { rooms : Dict String Room
+    , phones : Dict String Phone
+    , roomsMade : Int
+    }
+
+
+{-| A connected browser tab, keyed by client id.
+-}
+type alias Phone =
+    { session : String, room : Maybe String }
 
 
 type alias FrontendModel =
-    { key : Key
-    , phrases : ( String, String, String )
-    , everyonesPhrases : List String
-    , mode : Mode
-    , currentPhrase : String
-    , remaining : List String
+    { key : Effect.Browser.Navigation.Key
+    , origin : String
+    , room : RoomStatus
+    , now : Int
+    , serverAhead : Int
+    , nameDraft : String
+    , creature : Int
+    , codeDraft : String
+    , adding : Bool
+    , watching : Bool
+    , drafts : Dict PlayerId (List String)
+    , hostOpen : Bool
+    , hostTab : HostTab
+    , editing : Maybe PlayerId
+    , confirming : Maybe Action
+    , shared : Bool
     }
 
 
-type alias BackendModel =
-    { phrases : Dict ClientId (List String)
-    , mainClient : Maybe ClientId
-    , guessedPhrases : List String
-    }
+type RoomStatus
+    = NoRoom
+    | Opening String
+    | Missing String
+    | InRoom RoomView
 
 
-type InputField
-    = One
-    | Two
-    | Three
+type HostTab
+    = NowTab
+    | PeopleTab
+    | GameTab
 
 
 type FrontendMsg
     = UrlClicked UrlRequest
     | UrlChanged Url
-    | NoOpFrontendMsg
-    | PhraseInput InputField String
-    | SubmitPhrases
-    | GetRandomPhrase
-    | GotRandomPhrase String
-    | GuessedCorrectly
-    | StartNewRoundClicked
+    | Started Effect.Time.Posix
+    | Ticked Effect.Time.Posix
+    | Received RoomView Effect.Time.Posix
+    | PressedCreateRoom
+    | TypedCode String
+    | PressedOpenCode
+    | TypedName String
+    | PickedCreature Int
+    | PressedJoin
+    | PressedWatch
+    | PressedAddPerson
+    | PressedCancelAdd
+    | TypedWord PlayerId Int String
+    | PressedShare String
+    | PressedHost
+    | PickedHostTab HostTab
+    | PressedPerson PlayerId
+    | Asked Action
+    | Did Action
+    | ChangedMind
 
 
 type ToBackend
-    = NoOpToBackend
-    | SavePhrases ( String, String, String )
-    | ClientConnected
-    | CorrectGuessInRound String
-    | StartNewRound
+    = CreateRoom
+    | OpenRoom String
+    | Do String Action
 
 
 type BackendMsg
-    = NoOpBackendMsg
+    = Connected SessionId ClientId
+    | Disconnected SessionId ClientId
+    | GotRequest SessionId ClientId ToBackend Effect.Time.Posix
+    | CheckedClocks Effect.Time.Posix
 
 
 type ToFrontend
-    = NoOpToFrontend
-    | GotUpdatedPhrases (List String)
-    | LatestRemainingPhrases (List String)
+    = Hello
+    | RoomIs RoomView
+    | NoSuchRoom String

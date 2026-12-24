@@ -1,0 +1,1270 @@
+module Game exposing
+    ( Action(..)
+    , Clock(..)
+    , Game
+    , LastTurn
+    , Phase(..)
+    , Player
+    , PlayerId
+    , Room
+    , Solved
+    , Stage(..)
+    , TeamId
+    , Turn
+    , Word
+    , WordId
+    , apply
+    , emblemCount
+    , freeEmblem
+    , isHost
+    , isRunning
+    , newRoom
+    , remainingMs
+    , roundScore
+    , suggestedPlayer
+    , takenEmblems
+    , teamScore
+    , tick
+    , turnLengthMs
+    , turnOf
+    )
+
+{-| The rules of Fishbowl, with no effects. Everything a phone can ask for is an
+`Action`, and `apply` decides whether that phone may do it.
+
+There are no dead ends: every stage has an action that leaves it, and a host can
+undo, reopen, or skip past anything.
+
+-}
+
+import Dict exposing (Dict)
+import Random
+import Random.List
+import Set exposing (Set)
+
+
+type alias PlayerId =
+    Int
+
+
+type alias TeamId =
+    Int
+
+
+type alias WordId =
+    Int
+
+
+{-| Sessions are plain strings here so that the rules stay free of Lamdera types.
+-}
+type alias Session =
+    String
+
+
+type alias Player =
+    { name : String
+    , emblem : Int
+    , team : TeamId
+    , session : Session
+    , words : List String
+    , finalized : Bool
+    , cluesGiven : Int
+    }
+
+
+type alias Word =
+    { text : String, by : PlayerId }
+
+
+type alias Room =
+    { code : String
+    , createdAt : Int
+    , hosts : Set Session
+    , wordsPerPlayer : Int
+    , teamNames : List String
+    , players : Dict PlayerId Player
+    , nextPlayerId : PlayerId
+    , phase : Phase
+    , history : List Game
+    , seed : Random.Seed
+    }
+
+
+type Phase
+    = Lobby
+    | Playing Game
+
+
+type alias Game =
+    { round : Int
+    , words : Dict WordId Word
+    , bowl : List WordId
+    , solved : List Solved
+    , adjustments : Dict TeamId Int
+    , upTeam : TeamId
+    , nextTurnMs : Int
+    , turnCount : Int
+    , lastTurn : Maybe LastTurn
+    , stage : Stage
+    }
+
+
+type alias Solved =
+    { word : WordId, team : TeamId, round : Int, turn : Int }
+
+
+{-| The turn that just ended, kept so that a disputed call can be fixed.
+-}
+type alias LastTurn =
+    { turn : Turn, inPlay : Maybe WordId, round : Int }
+
+
+type Stage
+    = Between
+    | Ready Turn
+    | Guessing Turn
+    | RoundBreak Turn
+    | Over
+
+
+type alias Turn =
+    { id : Int
+    , session : Session
+    , player : Maybe PlayerId
+    , team : TeamId
+    , clock : Clock
+    }
+
+
+type Clock
+    = Running Int
+    | Paused Int
+
+
+type Action
+    = Join String Int
+    | Rename PlayerId String
+    | SetEmblem PlayerId Int
+    | SetWord PlayerId Int String
+    | Finalize PlayerId
+    | Unfinalize PlayerId
+    | RemovePlayer PlayerId
+    | MovePlayer PlayerId TeamId
+    | ShuffleTeams
+    | SetTeamCount Int
+    | RenameTeam TeamId String
+    | SetWordsPerPlayer Int
+    | StartGame
+    | ClaimClues
+    | PickClueGiver PlayerId
+    | ReleaseClues
+    | StartClock
+    | Guessed WordId
+    | Skip WordId
+    | UndoGuess
+    | Pause
+    | Resume
+    | AdjustTime Int
+    | EndTurn
+    | ReopenTurn
+    | CountInPlay
+    | TakeBack WordId
+    | SetUpTeam TeamId
+    | AdjustScore TeamId Int
+    | NextRound
+    | RestartRound
+    | Undo
+    | BackToLobby
+    | PlayAgain
+    | MakeHost PlayerId
+    | BecomeHost
+
+
+turnLengthMs : Int
+turnLengthMs =
+    60000
+
+
+emblemCount : Int
+emblemCount =
+    16
+
+
+{-| Tanks, in the order the team colours come in.
+-}
+defaultTeamNames : List String
+defaultTeamNames =
+    [ "Coral", "Lagoon", "Kelp", "Moonlight" ]
+
+
+newRoom : { code : String, now : Int, session : Session } -> Room
+newRoom { code, now, session } =
+    { code = code
+    , createdAt = now
+    , hosts = Set.singleton session
+    , wordsPerPlayer = 3
+    , teamNames = List.take 2 defaultTeamNames
+    , players = Dict.empty
+    , nextPlayerId = 1
+    , phase = Lobby
+    , history = []
+    , seed = Random.initialSeed now
+    }
+
+
+type alias Context =
+    { now : Int, session : Session, hostHere : Bool }
+
+
+{-| Do what a phone asked, if it is allowed to. Anything not allowed, or that no
+longer makes sense by the time it arrives, leaves the room as it was.
+-}
+apply : Context -> Action -> Room -> Room
+apply ctx action room =
+    let
+        asHost : (Room -> Room) -> Room
+        asHost change =
+            if isHost ctx.session room then
+                change room
+
+            else
+                room
+
+        asOwner : PlayerId -> (Player -> Player) -> Room
+        asOwner id change =
+            case Dict.get id room.players of
+                Just player ->
+                    if player.session == ctx.session || isHost ctx.session room then
+                        { room | players = Dict.insert id (change player) room.players }
+
+                    else
+                        room
+
+                Nothing ->
+                    room
+
+        -- Words stay secret, even from the host.
+        asWriter : PlayerId -> (Player -> Player) -> Room
+        asWriter id change =
+            case ( room.phase, Dict.get id room.players ) of
+                ( Lobby, Just player ) ->
+                    if player.session == ctx.session then
+                        { room | players = Dict.insert id (change player) room.players }
+
+                    else
+                        room
+
+                _ ->
+                    room
+
+        inGame : (Game -> Room) -> Room
+        inGame change =
+            case room.phase of
+                Playing game ->
+                    change game
+
+                Lobby ->
+                    room
+
+        hostInGame : (Game -> Room) -> Room
+        hostInGame change =
+            if isHost ctx.session room then
+                inGame change
+
+            else
+                room
+
+        withTurn : (Game -> Turn -> Room) -> Room
+        withTurn change =
+            inGame
+                (\game ->
+                    case turnOf game.stage of
+                        Just turn ->
+                            if turn.session == ctx.session || isHost ctx.session room then
+                                change game turn
+
+                            else
+                                room
+
+                        Nothing ->
+                            room
+                )
+
+        withClueGiver : (Game -> Turn -> Room) -> Room
+        withClueGiver change =
+            inGame
+                (\game ->
+                    case turnOf game.stage of
+                        Just turn ->
+                            if turn.session == ctx.session then
+                                change game turn
+
+                            else
+                                room
+
+                        Nothing ->
+                            room
+                )
+
+        withLastTurn : (Game -> LastTurn -> Room) -> Room
+        withLastTurn change =
+            inGame
+                (\game ->
+                    case game.lastTurn of
+                        Just last ->
+                            if (last.turn.session == ctx.session || isHost ctx.session room) && game.stage == Between then
+                                change game last
+
+                            else
+                                room
+
+                        Nothing ->
+                            room
+                )
+    in
+    case action of
+        Join rawName emblem ->
+            join ctx.session (cleanName rawName) emblem room
+
+        Rename id rawName ->
+            if cleanName rawName == "" then
+                room
+
+            else
+                asOwner id (\player -> { player | name = cleanName rawName })
+
+        SetEmblem id emblem ->
+            if List.member emblem (takenEmblems room) then
+                room
+
+            else
+                asOwner id (\player -> { player | emblem = emblem })
+
+        SetWord id index text ->
+            if index < 0 || index >= room.wordsPerPlayer then
+                room
+
+            else
+                asWriter id
+                    (\player ->
+                        if player.finalized then
+                            player
+
+                        else
+                            { player | words = setAt index (String.left 60 text) (padWords room.wordsPerPlayer player.words) }
+                    )
+
+        Finalize id ->
+            asWriter id (\player -> { player | finalized = isComplete room.wordsPerPlayer player })
+
+        Unfinalize id ->
+            asWriter id (\player -> { player | finalized = False })
+
+        RemovePlayer id ->
+            asHost (\r -> { r | players = Dict.remove id r.players })
+
+        MovePlayer id team ->
+            asHost
+                (\r ->
+                    if team >= 0 && team < List.length r.teamNames then
+                        { r | players = Dict.update id (Maybe.map (\p -> { p | team = team })) r.players }
+
+                    else
+                        r
+                )
+
+        ShuffleTeams ->
+            asHost shuffleTeams
+
+        SetTeamCount count ->
+            asHost (setTeamCount (clamp 2 4 count))
+
+        RenameTeam team name ->
+            asHost
+                (\r ->
+                    if cleanName name == "" then
+                        r
+
+                    else
+                        { r | teamNames = setAt team (cleanName name) r.teamNames }
+                )
+
+        SetWordsPerPlayer count ->
+            asHost
+                (\r ->
+                    let
+                        wanted =
+                            clamp 1 10 count
+                    in
+                    { r
+                        | wordsPerPlayer = wanted
+                        , players = Dict.map (\_ p -> { p | finalized = p.finalized && isComplete wanted p }) r.players
+                    }
+                )
+
+        StartGame ->
+            asHost startGame
+
+        ClaimClues ->
+            inGame (claim ctx room)
+
+        PickClueGiver id ->
+            withClueGiver
+                (\game turn ->
+                    case ( game.stage, Dict.get id room.players ) of
+                        ( Ready _, Just player ) ->
+                            { room
+                                | phase =
+                                    Playing
+                                        { game
+                                            | upTeam = player.team
+                                            , stage = Ready { turn | player = Just id, team = player.team }
+                                        }
+                            }
+
+                        _ ->
+                            room
+                )
+
+        ReleaseClues ->
+            withTurn
+                (\game _ ->
+                    case game.stage of
+                        Ready _ ->
+                            { room | phase = Playing { game | stage = Between } }
+
+                        _ ->
+                            room
+                )
+
+        StartClock ->
+            withClueGiver
+                (\game turn ->
+                    let
+                        begin =
+                            remember game
+                                { room
+                                    | phase =
+                                        Playing
+                                            { game
+                                                | stage = Guessing { turn | clock = Running (ctx.now + remainingMs ctx.now turn.clock) }
+                                                , lastTurn = Nothing
+                                                , nextTurnMs = turnLengthMs
+                                            }
+                                }
+                    in
+                    case game.stage of
+                        Ready _ ->
+                            begin
+
+                        RoundBreak _ ->
+                            begin
+
+                        _ ->
+                            room
+                )
+
+        Guessed word ->
+            withClueGiver (guessed ctx.now word room)
+
+        Skip word ->
+            withClueGiver
+                (\game _ ->
+                    case ( game.stage, game.bowl ) of
+                        ( Guessing _, first :: rest ) ->
+                            if first == word then
+                                { room | phase = Playing { game | bowl = rest ++ [ first ] } }
+
+                            else
+                                room
+
+                        _ ->
+                            room
+                )
+
+        UndoGuess ->
+            withClueGiver
+                (\game turn ->
+                    case room.history of
+                        previous :: _ ->
+                            if Maybe.map .id (guessingTurn previous.stage) == Just turn.id then
+                                undo ctx.now game room
+
+                            else
+                                room
+
+                        [] ->
+                            room
+                )
+
+        Pause ->
+            withTurn
+                (\game turn ->
+                    { room | phase = Playing { game | stage = mapTurn (\t -> { t | clock = Paused (remainingMs ctx.now turn.clock) }) game.stage } }
+                )
+
+        Resume ->
+            withTurn
+                (\game turn ->
+                    case ( game.stage, turn.clock ) of
+                        ( Guessing _, Paused left ) ->
+                            if left > 0 then
+                                { room | phase = Playing { game | stage = Guessing { turn | clock = Running (ctx.now + left) } } }
+
+                            else
+                                room
+
+                        _ ->
+                            room
+                )
+
+        AdjustTime delta ->
+            hostInGame
+                (\game ->
+                    let
+                        shift clock =
+                            case clock of
+                                Running end ->
+                                    Running (end + delta)
+
+                                Paused left ->
+                                    Paused (max 0 (left + delta))
+                    in
+                    { room
+                        | phase =
+                            Playing
+                                (case turnOf game.stage of
+                                    Just _ ->
+                                        { game | stage = mapTurn (\t -> { t | clock = shift t.clock }) game.stage }
+
+                                    Nothing ->
+                                        { game | nextTurnMs = max 5000 (game.nextTurnMs + delta) }
+                                )
+                    }
+                )
+
+        EndTurn ->
+            withTurn
+                (\game turn ->
+                    case game.stage of
+                        Ready _ ->
+                            { room | phase = Playing { game | stage = Between } }
+
+                        _ ->
+                            endTurn game turn (remember game room)
+                )
+
+        ReopenTurn ->
+            if isHost ctx.session room then
+                withLastTurn
+                    (\game last ->
+                        if last.round == game.round then
+                            remember game
+                                { room
+                                    | phase =
+                                        Playing
+                                            { game
+                                                | stage = Guessing (setClock (Paused 15000) last.turn)
+                                                , upTeam = last.turn.team
+                                                , lastTurn = Nothing
+                                                , bowl =
+                                                    case last.inPlay of
+                                                        Just word ->
+                                                            word :: List.filter ((/=) word) game.bowl
+
+                                                        Nothing ->
+                                                            game.bowl
+                                            }
+                                    , players = countClue -1 last.turn.player room.players
+                                }
+
+                        else
+                            room
+                    )
+
+            else
+                room
+
+        CountInPlay ->
+            withLastTurn
+                (\game last ->
+                    case last.inPlay of
+                        Just word ->
+                            if List.member word game.bowl && last.round == game.round then
+                                remember game
+                                    { room
+                                        | phase =
+                                            Playing
+                                                (refillIfEmpty
+                                                    { game
+                                                        | bowl = List.filter ((/=) word) game.bowl
+                                                        , solved = { word = word, team = last.turn.team, round = game.round, turn = last.turn.id } :: game.solved
+                                                        , lastTurn = Just { last | inPlay = Nothing }
+                                                    }
+                                                )
+                                    }
+                                    |> shuffleBowl
+
+                            else
+                                room
+
+                        Nothing ->
+                            room
+                )
+
+        TakeBack word ->
+            withLastTurn
+                (\game last ->
+                    if last.round == game.round && List.any (\s -> s.word == word && s.round == game.round && s.turn == last.turn.id) game.solved then
+                        remember game
+                            { room
+                                | phase =
+                                    Playing
+                                        { game
+                                            | bowl = word :: game.bowl
+                                            , solved = List.filter (\s -> not (s.word == word && s.round == game.round)) game.solved
+                                        }
+                            }
+                            |> shuffleBowl
+
+                    else
+                        room
+                )
+
+        SetUpTeam team ->
+            hostInGame
+                (\game ->
+                    if game.stage == Between && team >= 0 && team < List.length room.teamNames then
+                        { room | phase = Playing { game | upTeam = team } }
+
+                    else
+                        room
+                )
+
+        AdjustScore team delta ->
+            hostInGame
+                (\game ->
+                    remember game
+                        { room | phase = Playing { game | adjustments = Dict.update team (Maybe.withDefault 0 >> (+) delta >> Just) game.adjustments } }
+                )
+
+        NextRound ->
+            hostInGame
+                (\game ->
+                    remember game
+                        { room
+                            | phase =
+                                Playing
+                                    (if game.round >= 3 then
+                                        { game | stage = Over, lastTurn = Nothing }
+
+                                     else
+                                        { game | round = game.round + 1, bowl = Dict.keys game.words, stage = Between, lastTurn = Nothing }
+                                    )
+                        }
+                        |> shuffleBowl
+                )
+
+        RestartRound ->
+            hostInGame
+                (\game ->
+                    remember game
+                        { room
+                            | phase =
+                                Playing
+                                    { game
+                                        | bowl = Dict.keys game.words
+                                        , solved = List.filter (\s -> s.round /= game.round) game.solved
+                                        , stage = Between
+                                        , lastTurn = Nothing
+                                    }
+                        }
+                        |> shuffleBowl
+                )
+
+        Undo ->
+            hostInGame (\game -> undo ctx.now game room)
+
+        BackToLobby ->
+            asHost
+                (\r ->
+                    { r
+                        | phase = Lobby
+                        , history = []
+                        , players = Dict.map (\_ p -> { p | cluesGiven = 0 }) r.players
+                    }
+                )
+
+        PlayAgain ->
+            asHost
+                (\r ->
+                    { r
+                        | phase = Lobby
+                        , history = []
+                        , players = Dict.map (\_ p -> { p | cluesGiven = 0, words = [], finalized = False }) r.players
+                    }
+                )
+
+        MakeHost id ->
+            asHost
+                (\r ->
+                    case Dict.get id r.players of
+                        Just player ->
+                            { r | hosts = Set.insert player.session r.hosts }
+
+                        Nothing ->
+                            r
+                )
+
+        BecomeHost ->
+            if ctx.hostHere then
+                room
+
+            else
+                { room | hosts = Set.insert ctx.session room.hosts }
+
+
+
+-- LOBBY
+
+
+join : Session -> String -> Int -> Room -> Room
+join session name wantedEmblem room =
+    let
+        alreadyHere =
+            Dict.values room.players |> List.any (\p -> p.session == session && p.name == name)
+
+        smallestTeam =
+            List.range 0 (List.length room.teamNames - 1)
+                |> List.map (\team -> ( teamSize team room, team ))
+                |> List.minimum
+                |> Maybe.map Tuple.second
+                |> Maybe.withDefault 0
+    in
+    if name == "" || alreadyHere then
+        room
+
+    else
+        { room
+            | nextPlayerId = room.nextPlayerId + 1
+            , players =
+                Dict.insert room.nextPlayerId
+                    { name = name
+                    , emblem = freeEmblem (takenEmblems room) wantedEmblem
+                    , team = smallestTeam
+                    , session = session
+                    , words = []
+                    , finalized = False
+                    , cluesGiven = 0
+                    }
+                    room.players
+        }
+
+
+{-| The creature asked for, or the next one nobody has. With more people than
+creatures they start to repeat.
+-}
+freeEmblem : List Int -> Int -> Int
+freeEmblem taken wanted =
+    let
+        start =
+            modBy emblemCount wanted
+    in
+    List.range 0 (emblemCount - 1)
+        |> List.map (\step -> modBy emblemCount (start + step))
+        |> List.filter (\emblem -> not (List.member emblem taken))
+        |> List.head
+        |> Maybe.withDefault start
+
+
+takenEmblems : Room -> List Int
+takenEmblems room =
+    Dict.values room.players |> List.map .emblem
+
+
+teamSize : TeamId -> Room -> Int
+teamSize team room =
+    Dict.values room.players |> List.filter (\p -> p.team == team) |> List.length
+
+
+shuffleTeams : Room -> Room
+shuffleTeams room =
+    let
+        ( order, seed ) =
+            Random.step (Random.List.shuffle (Dict.keys room.players)) room.seed
+
+        teamCount =
+            List.length room.teamNames
+
+        teams =
+            List.indexedMap (\i id -> ( id, modBy teamCount i )) order |> Dict.fromList
+    in
+    { room
+        | seed = seed
+        , players = Dict.map (\id p -> { p | team = Dict.get id teams |> Maybe.withDefault p.team }) room.players
+    }
+
+
+setTeamCount : Int -> Room -> Room
+setTeamCount count room =
+    { room
+        | teamNames = List.take count (room.teamNames ++ List.drop (List.length room.teamNames) defaultTeamNames)
+        , players =
+            Dict.map
+                (\_ p ->
+                    if p.team >= count then
+                        { p | team = modBy count p.team }
+
+                    else
+                        p
+                )
+                room.players
+        , phase =
+            case room.phase of
+                Playing game ->
+                    Playing { game | upTeam = modBy count game.upTeam }
+
+                Lobby ->
+                    Lobby
+    }
+
+
+isComplete : Int -> Player -> Bool
+isComplete wanted player =
+    List.length (writtenWords wanted player) == wanted
+
+
+writtenWords : Int -> Player -> List String
+writtenWords wanted player =
+    List.take wanted player.words |> List.map String.trim |> List.filter ((/=) "")
+
+
+padWords : Int -> List String -> List String
+padWords wanted words =
+    words ++ List.repeat (wanted - List.length words) ""
+
+
+setAt : Int -> a -> List a -> List a
+setAt index value =
+    List.indexedMap
+        (\i old ->
+            if i == index then
+                value
+
+            else
+                old
+        )
+
+
+cleanName : String -> String
+cleanName =
+    String.words >> String.join " " >> String.left 20
+
+
+
+-- PLAY
+
+
+startGame : Room -> Room
+startGame room =
+    let
+        words =
+            Dict.toList room.players
+                |> List.concatMap (\( id, p ) -> List.map (\text -> { text = text, by = id }) (writtenWords room.wordsPerPlayer p))
+                |> List.indexedMap (\i word -> ( i + 1, word ))
+                |> Dict.fromList
+    in
+    if room.phase /= Lobby || Dict.isEmpty words then
+        room
+
+    else
+        shuffleBowl
+            { room
+                | history = []
+                , phase =
+                    Playing
+                        { round = 1
+                        , words = words
+                        , bowl = Dict.keys words
+                        , solved = []
+                        , adjustments = Dict.empty
+                        , upTeam = nextTeam -1 room
+                        , nextTurnMs = turnLengthMs
+                        , turnCount = 0
+                        , lastTurn = Nothing
+                        , stage = Between
+                        }
+            }
+
+
+{-| Anyone may pick up the clues between turns, or replace a phone that has not
+started yet. Once the clock has started only a host may move the turn.
+-}
+claim : Context -> Room -> Game -> Room
+claim ctx room game =
+    let
+        mine =
+            Dict.toList room.players
+                |> List.filter (\( _, p ) -> p.session == ctx.session && p.team == game.upTeam)
+                |> List.head
+                |> Maybe.map Tuple.first
+
+        fresh =
+            { room
+                | phase =
+                    Playing
+                        { game
+                            | turnCount = game.turnCount + 1
+                            , stage =
+                                Ready
+                                    { id = game.turnCount + 1
+                                    , session = ctx.session
+                                    , player =
+                                        if mine == Nothing then
+                                            suggestedPlayer game.upTeam room
+
+                                        else
+                                            mine
+                                    , team = game.upTeam
+                                    , clock = Paused game.nextTurnMs
+                                    }
+                        }
+            }
+    in
+    case game.stage of
+        Between ->
+            fresh
+
+        Ready _ ->
+            fresh
+
+        Over ->
+            room
+
+        _ ->
+            if isHost ctx.session room then
+                { room | phase = Playing { game | stage = mapTurn (\t -> { t | session = ctx.session }) game.stage } }
+
+            else
+                room
+
+
+guessed : Int -> WordId -> Room -> Game -> Turn -> Room
+guessed now word room game turn =
+    case ( game.stage, game.bowl ) of
+        ( Guessing _, first :: rest ) ->
+            if first /= word then
+                room
+
+            else
+                let
+                    scored =
+                        { game
+                            | bowl = rest
+                            , solved = { word = word, team = turn.team, round = game.round, turn = turn.id } :: game.solved
+                        }
+
+                    left =
+                        remainingMs now turn.clock
+
+                    remembered =
+                        remember game room
+                in
+                if not (List.isEmpty rest) then
+                    { remembered | phase = Playing scored }
+
+                else if game.round >= 3 then
+                    { remembered
+                        | phase = Playing { scored | stage = Over, lastTurn = Nothing }
+                        , players = countClue 1 turn.player room.players
+                    }
+
+                else if left < 1000 then
+                    endTurn scored turn remembered
+
+                else
+                    shuffleBowl
+                        { remembered
+                            | phase = Playing (refillIfEmpty { scored | stage = RoundBreak { turn | clock = Paused left } })
+                        }
+
+        _ ->
+            room
+
+
+endTurn : Game -> Turn -> Room -> Room
+endTurn game turn room =
+    shuffleBowl
+        { room
+            | players = countClue 1 turn.player room.players
+            , phase =
+                Playing
+                    (refillIfEmpty
+                        { game
+                            | stage = Between
+                            , upTeam = nextTeam turn.team room
+                            , nextTurnMs = turnLengthMs
+                            , lastTurn =
+                                Just
+                                    { turn = turn
+                                    , round = game.round
+                                    , inPlay =
+                                        case game.stage of
+                                            Guessing _ ->
+                                                List.head game.bowl
+
+                                            _ ->
+                                                Nothing
+                                    }
+                        }
+                    )
+        }
+
+
+{-| An empty bowl means the round is done: move on with every word back in.
+-}
+refillIfEmpty : Game -> Game
+refillIfEmpty game =
+    if not (List.isEmpty game.bowl) then
+        game
+
+    else if game.round >= 3 then
+        { game | stage = Over, lastTurn = Nothing }
+
+    else
+        { game | round = game.round + 1, bowl = Dict.keys game.words }
+
+
+shuffleBowl : Room -> Room
+shuffleBowl room =
+    case room.phase of
+        Playing game ->
+            let
+                ( bowl, seed ) =
+                    Random.step (Random.List.shuffle game.bowl) room.seed
+            in
+            { room | seed = seed, phase = Playing { game | bowl = bowl } }
+
+        Lobby ->
+            room
+
+
+{-| The next team after this one that has anybody on it.
+-}
+nextTeam : TeamId -> Room -> TeamId
+nextTeam team room =
+    let
+        count =
+            List.length room.teamNames
+    in
+    List.range 1 count
+        |> List.map (\step -> modBy count (team + step))
+        |> List.filter (\candidate -> teamSize candidate room > 0)
+        |> List.head
+        |> Maybe.withDefault (modBy count (team + 1))
+
+
+countClue : Int -> Maybe PlayerId -> Dict PlayerId Player -> Dict PlayerId Player
+countClue delta player players =
+    case player of
+        Just id ->
+            Dict.update id (Maybe.map (\p -> { p | cluesGiven = max 0 (p.cluesGiven + delta) })) players
+
+        Nothing ->
+            players
+
+
+{-| End any turn whose time is up. There is a short grace period, because phones
+hide the word at zero but a tap made just before may still be on its way.
+-}
+tick : Int -> Room -> Room
+tick now room =
+    case room.phase of
+        Playing game ->
+            case game.stage of
+                Guessing turn ->
+                    case turn.clock of
+                        Running end ->
+                            if now >= end + graceMs then
+                                endTurn game turn (remember game room)
+
+                            else
+                                room
+
+                        Paused _ ->
+                            room
+
+                _ ->
+                    room
+
+        Lobby ->
+            room
+
+
+graceMs : Int
+graceMs =
+    600
+
+
+
+-- UNDO
+
+
+remember : Game -> Room -> Room
+remember game room =
+    { room | history = List.take 60 (game :: room.history) }
+
+
+{-| Step back once. Within the same turn the clock is left alone, since taking
+back a tap should not hand back time. Stepping back into a turn that has ended
+brings it back paused, with enough time to be useful.
+-}
+undo : Int -> Game -> Room -> Room
+undo now game room =
+    case room.history of
+        [] ->
+            room
+
+        previous :: older ->
+            let
+                restored =
+                    case ( guessingTurn previous.stage, turnOf game.stage ) of
+                        ( Just before, Just turn ) ->
+                            if before.id == turn.id then
+                                { previous | stage = Guessing { before | clock = turn.clock, session = turn.session } }
+
+                            else
+                                pausedAgain before previous
+
+                        ( Just before, Nothing ) ->
+                            pausedAgain before previous
+
+                        _ ->
+                            { previous | turnCount = game.turnCount }
+
+                pausedAgain turn old =
+                    { old
+                        | stage = Guessing { turn | clock = Paused (max 10000 (remainingMs now turn.clock)) }
+                        , turnCount = game.turnCount
+                    }
+
+                turnWasCounted =
+                    turnOf game.stage == Nothing && turnOf previous.stage /= Nothing
+            in
+            { room
+                | history = older
+                , phase = Playing restored
+                , players =
+                    if turnWasCounted then
+                        countClue -1 (turnOf previous.stage |> Maybe.andThen .player) room.players
+
+                    else
+                        room.players
+            }
+
+
+
+-- READING
+
+
+isHost : Session -> Room -> Bool
+isHost session room =
+    Set.member session room.hosts
+
+
+isRunning : Room -> Bool
+isRunning room =
+    case room.phase of
+        Playing game ->
+            case Maybe.map .clock (guessingTurn game.stage) of
+                Just (Running _) ->
+                    True
+
+                _ ->
+                    False
+
+        Lobby ->
+            False
+
+
+remainingMs : Int -> Clock -> Int
+remainingMs now clock =
+    case clock of
+        Running end ->
+            max 0 (end - now)
+
+        Paused left ->
+            left
+
+
+suggestedPlayer : TeamId -> Room -> Maybe PlayerId
+suggestedPlayer team room =
+    Dict.toList room.players
+        |> List.filter (\( _, p ) -> p.team == team)
+        |> List.sortBy (\( id, p ) -> ( p.cluesGiven, id ))
+        |> List.head
+        |> Maybe.map Tuple.first
+
+
+roundScore : TeamId -> Int -> Game -> Int
+roundScore team round game =
+    List.filter (\s -> s.team == team && s.round == round) game.solved |> List.length
+
+
+teamScore : TeamId -> Game -> Int
+teamScore team game =
+    (List.filter (\s -> s.team == team) game.solved |> List.length)
+        + (Dict.get team game.adjustments |> Maybe.withDefault 0)
+
+
+turnOf : Stage -> Maybe Turn
+turnOf stage =
+    case stage of
+        Between ->
+            Nothing
+
+        Ready turn ->
+            Just turn
+
+        Guessing turn ->
+            Just turn
+
+        RoundBreak turn ->
+            Just turn
+
+        Over ->
+            Nothing
+
+
+guessingTurn : Stage -> Maybe Turn
+guessingTurn stage =
+    case stage of
+        Guessing turn ->
+            Just turn
+
+        _ ->
+            Nothing
+
+
+mapTurn : (Turn -> Turn) -> Stage -> Stage
+mapTurn change stage =
+    case stage of
+        Between ->
+            Between
+
+        Ready turn ->
+            Ready (change turn)
+
+        Guessing turn ->
+            Guessing (change turn)
+
+        RoundBreak turn ->
+            RoundBreak (change turn)
+
+        Over ->
+            Over
+
+
+setClock : Clock -> Turn -> Turn
+setClock clock turn =
+    { turn | clock = clock }

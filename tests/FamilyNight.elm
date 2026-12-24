@@ -1,0 +1,455 @@
+module FamilyNight exposing (main, tests)
+
+{-| Whole evenings of Fishbowl, played by several simulated phones at once.
+
+Run `lamdera live` and open /tests/FamilyNight.elm to step through them visually.
+
+-}
+
+import Backend
+import Dict
+import Duration
+import Effect.Browser.Dom as Dom
+import Effect.Lamdera
+import Effect.Test as T
+import Effect.Time
+import Frontend
+import Html
+import Html.Attributes
+import Json.Encode as Encode
+import Test.Html.Query as Query
+import Test.Html.Selector as Selector
+import Types exposing (BackendModel, BackendMsg, FrontendModel, FrontendMsg, ToBackend, ToFrontend)
+import Url
+
+
+type alias Phone =
+    T.FrontendActions ToBackend FrontendMsg FrontendModel ToFrontend BackendMsg BackendModel
+
+
+type alias Step =
+    T.Action ToBackend FrontendMsg FrontendModel ToFrontend BackendMsg BackendModel
+
+
+type alias EndToEnd =
+    T.EndToEndTest ToBackend FrontendMsg FrontendModel ToFrontend BackendMsg BackendModel
+
+
+main : Program () (T.Model ToBackend FrontendMsg FrontendModel ToFrontend BackendMsg BackendModel) (T.Msg ToBackend FrontendMsg FrontendModel ToFrontend BackendMsg BackendModel)
+main =
+    T.viewer tests
+
+
+config : T.Config ToBackend FrontendMsg FrontendModel ToFrontend BackendMsg BackendModel
+config =
+    { frontendApp = Frontend.app_
+    , backendApp = Backend.app_
+    , handleHttpRequest = always T.NetworkErrorResponse
+    , handlePortToJs = always Nothing
+    , handleFileUpload = always T.UnhandledFileUpload
+    , handleMultipleFilesUpload = always T.UnhandledMultiFileUpload
+    , domain = { protocol = Url.Https, host = "fishbowl.lamdera.app", port_ = Nothing, path = "", query = Nothing, fragment = Nothing }
+    }
+
+
+evening : String -> List Step -> EndToEnd
+evening name =
+    T.start name (Effect.Time.millisToPosix 1700000000000) config
+
+
+{-| iPhone Duo, open, in landscape.
+-}
+duo : { width : Int, height : Int }
+duo =
+    { width = 951, height = 669 }
+
+
+handheld : { width : Int, height : Int }
+handheld =
+    { width = 402, height = 874 }
+
+
+opensPhone : String -> String -> { width : Int, height : Int } -> (Phone -> List Step) -> Step
+opensPhone session path size =
+    T.connectFrontend 100 (Effect.Lamdera.sessionIdFromString session) path size
+
+
+tap : Phone -> String -> Step
+tap phone id =
+    phone.click 200 (Dom.id id)
+
+
+{-| Pressing a form's button, or Go on the keyboard.
+-}
+submits : Phone -> String -> Step
+submits phone form =
+    phone.custom 200 (Dom.id form) "submit" (Encode.object [])
+
+
+types : Phone -> String -> String -> Step
+types phone id text =
+    phone.input 100 (Dom.id id) text
+
+
+sees : Phone -> String -> Step
+sees phone text =
+    phone.checkView 200 (Query.has [ Selector.text text ])
+
+
+doesNotSee : Phone -> String -> Step
+doesNotSee phone text =
+    phone.checkView 200 (Query.hasNot [ Selector.text text ])
+
+
+has : Phone -> String -> Step
+has phone id =
+    phone.checkView 200 (Query.has [ Selector.id id ])
+
+
+hasNo : Phone -> String -> Step
+hasNo phone id =
+    phone.checkView 200 (Query.hasNot [ Selector.id id ])
+
+
+reads : Phone -> String -> String -> Step
+reads phone id text =
+    phone.checkView 200 (Query.find [ Selector.id id ] >> Query.has [ Selector.text text ])
+
+
+{-| Only one room exists in these tests, so its code is the shared link.
+-}
+withLink : (String -> List Step) -> Step
+withLink steps =
+    T.andThen 200
+        (\data ->
+            case Dict.keys data.backend.rooms of
+                code :: _ ->
+                    steps ("/" ++ code)
+
+                [] ->
+                    [ T.checkState 0 (\_ -> Err "No room was created") ]
+        )
+
+
+joins : Phone -> String -> List Step
+joins phone name =
+    [ types phone "name-input" name, submits phone "join-form" ]
+
+
+writes : Phone -> Int -> List String -> List Step
+writes phone player words =
+    List.indexedMap (\i word -> types phone ("word-" ++ String.fromInt player ++ "-" ++ String.fromInt i) word) words
+        ++ [ submits phone ("words-form-" ++ String.fromInt player) ]
+
+
+{-| Dillon hosts on the Duo; Maya joins from the link. One word each, game
+started, Dillon on Coral (up first) and Maya on Lagoon.
+-}
+gameNight : String -> (Phone -> Phone -> String -> List Step) -> EndToEnd
+gameNight name steps =
+    evening name
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , T.group (joins dillon "Dillon")
+                , tap dillon "words-minus"
+                , tap dillon "words-minus"
+                , T.group (writes dillon 1 [ "Lighthouse" ])
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ T.group (joins maya "Maya")
+                                , T.group (writes maya 2 [ "Karaoke" ])
+                                , tap dillon "start-game"
+                                , T.group (steps dillon maya link)
+                                ]
+                        ]
+                    )
+                ]
+        ]
+
+
+seesNoWords : Phone -> Step
+seesNoWords phone =
+    T.group [ doesNotSee phone "Lighthouse", doesNotSee phone "Karaoke" ]
+
+
+seesOneWord : Phone -> Step
+seesOneWord phone =
+    phone.checkView 200
+        (Query.find [ Selector.id "word" ]
+            >> Query.has [ Selector.containing [] ]
+        )
+
+
+{-| Let time pass with every timer firing. (`fastForward` skips timers, so it is
+only right while no clock is running.)
+-}
+waits : Float -> Step
+waits seconds =
+    T.checkState (seconds * 1000) (\_ -> Ok ())
+
+
+tests : List EndToEnd
+tests =
+    [ evening "The lobby: joining, writing words, and the nudge for stragglers"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , has dillon "name-input"
+                , T.group (joins dillon "Dillon")
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ T.group (joins maya "Maya")
+                                , sees dillon "Maya"
+                                , T.group (writes dillon 1 [ "Lighthouse", "Moonwalk", "Grandpa's truck" ])
+                                , sees dillon "Waiting for Maya"
+                                , sees maya "You're the last one"
+                                , doesNotSee maya "Lighthouse"
+                                , T.group (writes maya 2 [ "Karaoke", "Snorkel", "Tax return" ])
+                                , sees dillon "Everyone's words are in"
+                                , sees maya "Everyone's words are in"
+                                , sees maya "Put your phone away"
+                                , doesNotSee dillon "Put your phone away"
+                                , tap maya "unfinalize-2"
+                                , sees dillon "Waiting for Maya"
+                                , types maya "word-2-0" "Karaoke night"
+                                , submits maya "words-form-2"
+                                , sees dillon "Everyone's words are in"
+                                , hasNo maya "start-game"
+                                , tap dillon "start-game"
+                                , sees maya "Round 1"
+                                ]
+                        ]
+                    )
+                ]
+        ]
+    , evening "Words can't be finalized until they're all written, and survive a refresh"
+        [ opensPhone "maya" "/" handheld <|
+            \maya ->
+                [ tap maya "create-room"
+                , T.group (joins maya "Maya")
+                , types maya "word-1-0" "Karaoke"
+                , maya.checkView 100 (Query.find [ Selector.id "finalize-1" ] >> Query.has [ Selector.disabled True ])
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \refreshed ->
+                                [ refreshed.checkView 200 (Query.find [ Selector.id "word-1-0" ] >> Query.has [ Selector.attribute (valueIs "Karaoke") ]) ]
+                        ]
+                    )
+                ]
+        ]
+    , evening "Everyone picks a different sea creature"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , tap dillon "creature-8"
+                , T.group (joins dillon "Dillon")
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ maya.checkView 100 (Query.find [ Selector.id "creature-8" ] >> Query.has [ Selector.disabled True ])
+                                , tap maya "creature-2"
+                                , T.group (joins maya "Maya")
+                                , T.checkBackend 100
+                                    (\backend ->
+                                        case Dict.values backend.rooms |> List.concatMap (.players >> Dict.values) |> List.map .emblem of
+                                            [ 8, 2 ] ->
+                                                Ok ()
+
+                                            other ->
+                                                Err ("Creatures were " ++ Debug.toString other)
+                                    )
+                                ]
+                        ]
+                    )
+                ]
+        ]
+    , evening "Two people can share one phone to write their words"
+        [ opensPhone "maya" "/" handheld <|
+            \maya ->
+                [ tap maya "create-room"
+                , T.group (joins maya "Maya")
+                , T.group (writes maya 1 [ "Karaoke", "Snorkel", "Tax return" ])
+                , tap maya "add-person"
+                , T.group (joins maya "Nana")
+                , doesNotSee maya "Karaoke"
+                , T.group (writes maya 2 [ "Bingo", "Knitting", "Elvis" ])
+                , sees maya "Everyone's words are in"
+                ]
+        ]
+    , evening "A mistyped code explains itself"
+        [ opensPhone "lost" "/ZZZZ" handheld <|
+            \lost ->
+                [ sees lost "ZZZZ"
+                , has lost "create-room"
+                ]
+        ]
+    , gameNight "A whole game: three rounds with the same words, then play again"
+        (\dillon maya _ ->
+            [ sees dillon "Coral"
+            , has dillon "scores"
+            , tap maya "claim-clues"
+            , seesNoWords maya
+            , tap maya "start-clock"
+            , seesOneWord maya
+            , seesNoWords dillon
+            , hasNo dillon "scores"
+            , hasNo maya "scores"
+            , reads dillon "words-left" "2"
+            , tap maya "got-it"
+            , reads dillon "words-left" "1"
+            , tap maya "got-it"
+            , sees maya "Round 2"
+            , seesNoWords maya
+            , tap maya "start-clock"
+            , seesOneWord maya
+            , tap maya "got-it"
+            , tap maya "got-it"
+            , sees maya "Round 3"
+            , tap maya "start-clock"
+            , tap maya "got-it"
+            , tap maya "got-it"
+            , has dillon "scores"
+            , sees dillon "Coral wins"
+            , sees maya "Coral wins"
+            , hasNo maya "play-again"
+            , tap dillon "play-again"
+            , has dillon "word-1-0"
+            , has maya "word-2-0"
+            ]
+        )
+    , gameNight "When time runs out the word disappears and the other team is up"
+        (\dillon maya _ ->
+            [ tap maya "claim-clues"
+            , tap maya "start-clock"
+            , seesOneWord maya
+            , waits 58
+            , seesOneWord maya
+            , maya.checkView 2500 (Query.hasNot [ Selector.id "word" ])
+            , has dillon "scores"
+            , reads dillon "up-next" "Lagoon"
+            , has maya "claim-clues"
+            ]
+        )
+    , gameNight "A crying baby: pause, come back later, add time"
+        (\dillon maya _ ->
+            [ tap maya "claim-clues"
+            , tap maya "start-clock"
+            , waits 20
+            , tap dillon "host-button"
+            , tap dillon "host-pause"
+            , seesNoWords maya
+            , sees maya "Paused"
+            , sees dillon "Paused"
+            , sees dillon "words left"
+            , T.fastForward (Duration.minutes 10)
+            , sees maya "Paused"
+            , tap dillon "time-plus"
+            , tap dillon "host-resume"
+            , seesOneWord maya
+            , waits 45
+            , seesOneWord maya
+            ]
+        )
+    , gameNight "The clue phone dies: the host carries on from their own"
+        (\dillon maya _ ->
+            [ tap maya "claim-clues"
+            , tap maya "start-clock"
+            , seesOneWord maya
+            , tap dillon "host-button"
+            , tap dillon "take-clues"
+            , seesOneWord dillon
+            , seesNoWords maya
+            , tap dillon "got-it"
+            , reads maya "words-left" "1"
+            ]
+        )
+    , gameNight "The clue phone reloads mid-turn and picks up where it was"
+        (\_ maya link ->
+            [ tap maya "claim-clues"
+            , tap maya "start-clock"
+            , opensPhone "maya" link handheld (\reloaded -> [ seesOneWord reloaded, tap reloaded "got-it", reads maya "words-left" "1" ])
+            ]
+        )
+    , gameNight "Skipping, and taking back a mistaken tap"
+        (\dillon maya _ ->
+            [ tap maya "claim-clues"
+            , tap maya "start-clock"
+            , tap maya "skip"
+            , reads dillon "words-left" "2"
+            , tap maya "got-it"
+            , reads dillon "words-left" "1"
+            , tap maya "undo-guess"
+            , reads dillon "words-left" "2"
+            , seesOneWord maya
+            ]
+        )
+    , gameNight "Fixing the score, undoing, and reopening a turn"
+        (\dillon maya _ ->
+            [ tap maya "claim-clues"
+            , tap maya "start-clock"
+            , waits 60
+            , waits 2
+            , reads dillon "total-0" "0"
+            , tap dillon "host-button"
+            , tap dillon "points-plus-0"
+            , reads dillon "total-0" "1"
+            , tap dillon "points-minus-0"
+            , reads dillon "total-0" "0"
+            , tap dillon "reopen-turn"
+            , sees maya "Paused"
+            , tap dillon "host-resume"
+            , seesOneWord maya
+            , tap maya "got-it"
+            , tap dillon "end-turn"
+            , reads dillon "total-0" "1"
+            , tap dillon "undo"
+            , sees maya "Paused"
+            ]
+        )
+    , evening "The host's phone dies in the lobby and someone else takes over"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , T.group (joins dillon "Dillon")
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ T.group (joins maya "Maya")
+                                , hasNo maya "become-host"
+                                , T.backendUpdate 100 (Types.Disconnected (Effect.Lamdera.sessionIdFromString "dillon") dillon.clientId)
+                                , tap maya "become-host"
+                                , has maya "host-button"
+                                ]
+                        ]
+                    )
+                ]
+        ]
+    , gameNight "A phone that never joined can still be the big display"
+        (\_ maya link ->
+            [ opensPhone "tablet" link duo <|
+                \tablet ->
+                    [ tap tablet "watch"
+                    , has tablet "scores"
+                    , tap maya "claim-clues"
+                    , tap maya "start-clock"
+                    , waits 2
+                    , reads tablet "seconds" "5"
+                    , reads tablet "words-left" "2"
+                    , seesNoWords tablet
+                    ]
+            ]
+        )
+    ]
+
+
+valueIs : String -> Html.Attribute msg
+valueIs =
+    Html.Attributes.value

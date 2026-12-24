@@ -1,14 +1,21 @@
-module Frontend exposing (..)
+module Frontend exposing (app, app_)
 
 import Browser exposing (UrlRequest(..))
-import Browser.Navigation as Nav
-import Html
-import Html.Attributes as Attr
-import Html.Events
+import Dict
+import Duration
+import Effect.Browser.Navigation as Navigation
+import Effect.Command as Command exposing (Command, FrontendOnly)
+import Effect.Lamdera
+import Effect.Subscription as Subscription exposing (Subscription)
+import Effect.Task
+import Effect.Time
+import Game exposing (Action(..), Clock(..))
 import Lamdera
-import Random
+import Ports
+import RoomView exposing (Moment(..), RoomView)
 import Types exposing (..)
-import Url
+import Url exposing (Url)
+import View
 
 
 type alias Model =
@@ -16,159 +23,300 @@ type alias Model =
 
 
 app =
-    Lamdera.frontend
-        { init = init
-        , onUrlRequest = UrlClicked
-        , onUrlChange = UrlChanged
-        , update = update
-        , updateFromBackend = updateFromBackend
-        , subscriptions = \m -> Sub.none
-        , view = view
-        }
+    Effect.Lamdera.frontend Lamdera.sendToBackend app_
 
 
-init : Url.Url -> Nav.Key -> ( Model, Cmd FrontendMsg )
-init url key =
-    ( { key = key
-      , phrases = ( "", "", "" )
-      , everyonesPhrases = []
-      , remaining = []
-      , currentPhrase = ""
-      , mode =
-            if url.path == "/play" then
-                Types.Play
-
-            else
-                Types.EnterPhrases
-      }
-    , Lamdera.sendToBackend ClientConnected
-    )
-
-
-getRandomPhrase : List String -> Random.Generator String
-getRandomPhrase phrases =
-    Random.int 0 (List.length phrases - 1)
-        |> Random.map
-            (\index ->
-                phrases
-                    |> List.drop index
-                    |> List.head
-                    |> Maybe.withDefault ""
-            )
-
-
-update : FrontendMsg -> Model -> ( Model, Cmd FrontendMsg )
-update msg model =
-    case msg of
-        UrlClicked urlRequest ->
-            case urlRequest of
-                Internal url ->
-                    ( model
-                    , Cmd.batch [ Nav.pushUrl model.key (Url.toString url) ]
-                    )
-
-                External url ->
-                    ( model
-                    , Nav.load url
-                    )
-
-        UrlChanged url ->
-            ( model, Cmd.none )
-
-        NoOpFrontendMsg ->
-            ( model, Cmd.none )
-
-        SubmitPhrases ->
-            ( model, Lamdera.sendToBackend (SavePhrases model.phrases) )
-
-        GotRandomPhrase phrase ->
-            ( { model | currentPhrase = phrase }, Cmd.none )
-
-        GetRandomPhrase ->
-            ( model, Random.generate GotRandomPhrase (getRandomPhrase model.remaining) )
-
-        StartNewRoundClicked ->
-            ( model, Lamdera.sendToBackend StartNewRound )
-
-        GuessedCorrectly ->
-            let
-                updatedRemaining =
-                    model.remaining
-                        |> List.filter (\phrase -> phrase /= model.currentPhrase)
-            in
-            ( { model | remaining = updatedRemaining }
-            , Lamdera.sendToBackend (CorrectGuessInRound model.currentPhrase)
-            )
-
-        PhraseInput inputNumber newValue ->
-            let
-                ( one, two, three ) =
-                    model.phrases
-
-                updatedInput =
-                    case inputNumber of
-                        Types.One ->
-                            ( newValue, two, three )
-
-                        Types.Two ->
-                            ( one, newValue, three )
-
-                        Types.Three ->
-                            ( one, two, newValue )
-            in
-            ( { model | phrases = updatedInput }, Cmd.none )
-
-
-updateFromBackend : ToFrontend -> Model -> ( Model, Cmd FrontendMsg )
-updateFromBackend msg model =
-    case msg of
-        NoOpToFrontend ->
-            ( model, Cmd.none )
-
-        GotUpdatedPhrases phrases ->
-            ( { model | remaining = phrases }, Cmd.none )
-
-        LatestRemainingPhrases phrases ->
-            ( { model | remaining = phrases }, Random.generate GotRandomPhrase (getRandomPhrase phrases) )
-
-
-view model =
-    let
-        ( one, two, three ) =
-            model.phrases
-    in
-    { title = ""
-    , body =
-        case model.mode of
-            Types.Play ->
-                playView model
-
-            Types.EnterPhrases ->
-                enterPhrasesView model
+app_ =
+    { init = init
+    , update = update
+    , updateFromBackend = updateFromBackend
+    , view = View.view
+    , subscriptions = subscriptions
+    , onUrlChange = UrlChanged
+    , onUrlRequest = UrlClicked
     }
 
 
-playView model =
-    [ Html.h2 []
-        [ Html.text model.currentPhrase
-        ]
-    , Html.button [ Html.Events.onClick GuessedCorrectly ] [ Html.text "✅" ]
-    , Html.button [ Html.Events.onClick GetRandomPhrase ] [ Html.text "Start/Skip" ]
-    , Html.button [ Html.Events.onClick StartNewRoundClicked ] [ Html.text "Round Complete" ]
-    , Html.pre [] [ Html.text (String.join "\n" model.remaining) ]
-    ]
-
-
-enterPhrasesView model =
+init : Url -> Navigation.Key -> ( Model, Command FrontendOnly ToBackend FrontendMsg )
+init url key =
     let
-        ( one, two, three ) =
-            model.phrases
+        ( room, open ) =
+            openFromUrl url
     in
-    [ Html.div [ Attr.style "text-align" "center", Attr.style "padding-top" "40px" ]
-        [ Html.input [ Attr.value one, Html.Events.onInput (PhraseInput Types.One) ] []
-        , Html.input [ Attr.value two, Html.Events.onInput (PhraseInput Types.Two) ] []
-        , Html.input [ Attr.value three, Html.Events.onInput (PhraseInput Types.Three) ] []
-        ]
-    , Html.button [ Html.Events.onClick SubmitPhrases ] [ Html.text "Submit" ]
-    , Html.pre [] [ Html.text (String.join "\n" model.remaining) ]
-    ]
+    ( { key = key
+      , origin = Url.toString { url | path = "", query = Nothing, fragment = Nothing }
+      , room = room
+      , now = 0
+      , serverAhead = 0
+      , nameDraft = ""
+      , creature = 0
+      , codeDraft = ""
+      , adding = False
+      , watching = False
+      , drafts = Dict.empty
+      , hostOpen = False
+      , hostTab = NowTab
+      , editing = Nothing
+      , confirming = Nothing
+      , shared = False
+      }
+    , Command.batch [ open, Effect.Task.perform Started Effect.Time.now ]
+    )
+
+
+codeIn : Url -> Maybe String
+codeIn url =
+    case String.split "/" url.path |> List.filter ((/=) "") of
+        [ code ] ->
+            Just (String.toUpper code)
+
+        _ ->
+            Nothing
+
+
+openFromUrl : Url -> ( RoomStatus, Command FrontendOnly ToBackend FrontendMsg )
+openFromUrl url =
+    case codeIn url of
+        Just code ->
+            ( Opening code, Effect.Lamdera.sendToBackend (OpenRoom code) )
+
+        Nothing ->
+            ( NoRoom, Command.none )
+
+
+subscriptions : Model -> Subscription FrontendOnly FrontendMsg
+subscriptions model =
+    case View.runningUntil model of
+        Just _ ->
+            Effect.Time.every (Duration.milliseconds 100) Ticked
+
+        Nothing ->
+            Subscription.none
+
+
+update : FrontendMsg -> Model -> ( Model, Command FrontendOnly ToBackend FrontendMsg )
+update msg model =
+    case msg of
+        UrlClicked (Internal url) ->
+            ( model, Navigation.pushUrl model.key (Url.toString url) )
+
+        UrlClicked (External url) ->
+            ( model, Navigation.load url )
+
+        UrlChanged url ->
+            if codeIn url == currentCode model then
+                ( model, Command.none )
+
+            else
+                let
+                    ( room, open ) =
+                        openFromUrl url
+                in
+                ( { model | room = room, hostOpen = False, adding = False, watching = False, drafts = Dict.empty }, open )
+
+        Started time ->
+            let
+                now =
+                    Effect.Time.posixToMillis time
+            in
+            ( { model | now = now, creature = modBy Game.emblemCount (now // 7) }, Command.none )
+
+        Ticked time ->
+            let
+                now =
+                    Effect.Time.posixToMillis time
+
+                rangOut =
+                    case View.runningUntil model of
+                        Just end ->
+                            model.now + model.serverAhead < end && now + model.serverAhead >= end
+
+                        Nothing ->
+                            False
+            in
+            ( { model | now = now }
+            , if rangOut then
+                Ports.buzz
+
+              else
+                Command.none
+            )
+
+        Received room time ->
+            let
+                now =
+                    Effect.Time.posixToMillis time
+
+                finished =
+                    List.filter .finalized room.mine |> List.map .id
+            in
+            ( { model
+                | room = InRoom room
+                , now = now
+                , serverAhead = room.serverNow - now
+                , drafts =
+                    if room.game == Nothing then
+                        Dict.filter (\id _ -> not (List.member id finished)) model.drafts
+
+                    else
+                        Dict.empty
+              }
+            , Command.batch
+                [ Ports.keepAwake (shouldStayAwake model.watching room)
+                , if currentCode model == Just room.code && model.room /= NoRoom then
+                    Command.none
+
+                  else
+                    Navigation.pushUrl model.key ("/" ++ room.code)
+                ]
+            )
+
+        PressedCreateRoom ->
+            ( model, Effect.Lamdera.sendToBackend CreateRoom )
+
+        TypedCode code ->
+            ( { model | codeDraft = String.filter Char.isAlpha code |> String.toUpper |> String.left 4 }, Command.none )
+
+        PressedOpenCode ->
+            if String.length model.codeDraft == 4 then
+                ( model, Navigation.pushUrl model.key ("/" ++ model.codeDraft) )
+
+            else
+                ( model, Command.none )
+
+        TypedName name ->
+            ( { model | nameDraft = String.left 20 name }, Command.none )
+
+        PickedCreature creature ->
+            ( { model | creature = creature }, Command.none )
+
+        PressedJoin ->
+            if String.trim model.nameDraft == "" then
+                ( model, Command.none )
+
+            else
+                ( { model | nameDraft = "", adding = False, creature = modBy Game.emblemCount (model.creature + 5) }
+                , ask (Join model.nameDraft (View.chosenCreature model)) model
+                )
+
+        PressedWatch ->
+            ( { model | watching = True }, Ports.keepAwake True )
+
+        PressedAddPerson ->
+            ( { model | adding = True, watching = False }, Command.none )
+
+        PressedCancelAdd ->
+            ( { model | adding = False }, Command.none )
+
+        TypedWord player index text ->
+            ( { model | drafts = Dict.insert player (View.wordsFor player model |> List.indexedMap (replaceAt index text)) model.drafts }
+            , ask (SetWord player index text) model
+            )
+
+        PressedShare url ->
+            ( { model | shared = True }, Ports.share url )
+
+        PressedHost ->
+            ( { model | hostOpen = not model.hostOpen, confirming = Nothing, editing = Nothing }, Command.none )
+
+        PickedHostTab tab ->
+            ( { model | hostTab = tab, confirming = Nothing, editing = Nothing }, Command.none )
+
+        PressedPerson player ->
+            ( { model
+                | confirming = Nothing
+                , editing =
+                    if model.editing == Just player then
+                        Nothing
+
+                    else
+                        Just player
+              }
+            , Command.none
+            )
+
+        Asked action ->
+            ( { model | confirming = Just action }, Command.none )
+
+        Did action ->
+            ( { model | confirming = Nothing }, ask action model )
+
+        ChangedMind ->
+            ( { model | confirming = Nothing }, Command.none )
+
+
+replaceAt : Int -> a -> Int -> a -> a
+replaceAt index new i old =
+    if i == index then
+        new
+
+    else
+        old
+
+
+currentCode : Model -> Maybe String
+currentCode model =
+    case model.room of
+        NoRoom ->
+            Nothing
+
+        Opening code ->
+            Just code
+
+        Missing code ->
+            Just code
+
+        InRoom room ->
+            Just room.code
+
+
+ask : Action -> Model -> Command FrontendOnly ToBackend FrontendMsg
+ask action model =
+    case model.room of
+        InRoom room ->
+            Effect.Lamdera.sendToBackend (Do room.code action)
+
+        _ ->
+            Command.none
+
+
+{-| Screens that people look at stay on. Everyone else's phone can sleep.
+-}
+shouldStayAwake : Bool -> RoomView -> Bool
+shouldStayAwake watching room =
+    let
+        givingClues =
+            case Maybe.map .moment room.game of
+                Just (GettingReady turn) ->
+                    turn.mine
+
+                Just (Guessing turn) ->
+                    turn.mine
+
+                Just (BetweenRounds turn) ->
+                    turn.mine
+
+                _ ->
+                    False
+    in
+    room.isHost || watching || givingClues
+
+
+updateFromBackend : ToFrontend -> Model -> ( Model, Command FrontendOnly ToBackend FrontendMsg )
+updateFromBackend msg model =
+    case msg of
+        Hello ->
+            ( model
+            , case currentCode model of
+                Just code ->
+                    Effect.Lamdera.sendToBackend (OpenRoom code)
+
+                Nothing ->
+                    Command.none
+            )
+
+        RoomIs room ->
+            ( model, Effect.Task.perform (Received room) Effect.Time.now )
+
+        NoSuchRoom code ->
+            ( { model | room = Missing code }, Command.none )

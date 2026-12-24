@@ -1,0 +1,222 @@
+module RoomView exposing
+    ( GameView
+    , LastTurnView
+    , Mine
+    , Moment(..)
+    , Person
+    , RoomView
+    , Score
+    , TurnView
+    , forPhone
+    )
+
+{-| What one phone gets to know about the room. The word in play goes only to
+the phone giving clues, and only while its clock is running, so nothing secret
+can leak to another screen.
+-}
+
+import Dict
+import Game exposing (Clock(..), Phase(..), PlayerId, Room, Stage(..), TeamId, Turn, WordId)
+import Set exposing (Set)
+
+
+type alias RoomView =
+    { code : String
+    , serverNow : Int
+    , isHost : Bool
+    , hostHere : Bool
+    , wordsPerPlayer : Int
+    , teamNames : List String
+    , mine : List Mine
+    , people : List Person
+    , canUndo : Bool
+    , game : Maybe GameView
+    }
+
+
+type alias Mine =
+    { id : PlayerId, name : String, emblem : Int, words : List String, finalized : Bool }
+
+
+type alias Person =
+    { id : PlayerId
+    , name : String
+    , emblem : Int
+    , team : TeamId
+    , finalized : Bool
+    , here : Bool
+    , isHost : Bool
+    }
+
+
+type alias GameView =
+    { round : Int
+    , wordsLeft : Int
+    , wordsTotal : Int
+    , scores : List Score
+    , upTeam : TeamId
+    , suggested : Maybe PlayerId
+    , nextTurnMs : Int
+    , last : Maybe LastTurnView
+    , moment : Moment
+    }
+
+
+type alias Score =
+    { team : TeamId, rounds : List Int, corrections : Int, total : Int }
+
+
+type alias LastTurnView =
+    { team : TeamId
+    , player : Maybe PlayerId
+    , guessed : List { id : WordId, text : String }
+    , canFix : Bool
+    , wordInPlay : Bool
+    , sameRound : Bool
+    }
+
+
+type Moment
+    = BetweenTurns
+    | GettingReady TurnView
+    | Guessing TurnView
+    | BetweenRounds TurnView
+    | GameOver
+
+
+type alias TurnView =
+    { mine : Bool
+    , player : Maybe PlayerId
+    , team : TeamId
+    , clock : Clock
+    , word : Maybe { id : WordId, text : String }
+    , canUndoGuess : Bool
+    }
+
+
+forPhone : { now : Int, session : String, here : Set String } -> Room -> RoomView
+forPhone { now, session, here } room =
+    { code = room.code
+    , serverNow = now
+    , isHost = Game.isHost session room
+    , hostHere = not (Set.isEmpty (Set.intersect here room.hosts))
+    , wordsPerPlayer = room.wordsPerPlayer
+    , teamNames = room.teamNames
+    , mine =
+        Dict.toList room.players
+            |> List.filter (\( _, p ) -> p.session == session)
+            |> List.map
+                (\( id, p ) ->
+                    { id = id
+                    , name = p.name
+                    , emblem = p.emblem
+                    , words = List.take room.wordsPerPlayer (p.words ++ List.repeat room.wordsPerPlayer "")
+                    , finalized = p.finalized
+                    }
+                )
+    , people =
+        Dict.toList room.players
+            |> List.map
+                (\( id, p ) ->
+                    { id = id
+                    , name = p.name
+                    , emblem = p.emblem
+                    , team = p.team
+                    , finalized = p.finalized
+                    , here = Set.member p.session here
+                    , isHost = Game.isHost p.session room
+                    }
+                )
+    , canUndo = not (List.isEmpty room.history)
+    , game =
+        case room.phase of
+            Lobby ->
+                Nothing
+
+            Playing game ->
+                Just (gameView session room game)
+    }
+
+
+gameView : String -> Room -> Game.Game -> GameView
+gameView session room game =
+    { round = game.round
+    , wordsLeft = List.length game.bowl
+    , wordsTotal = Dict.size game.words
+    , scores =
+        List.indexedMap
+            (\team _ ->
+                { team = team
+                , rounds = List.map (\round -> Game.roundScore team round game) [ 1, 2, 3 ]
+                , corrections = Dict.get team game.adjustments |> Maybe.withDefault 0
+                , total = Game.teamScore team game
+                }
+            )
+            room.teamNames
+    , upTeam = game.upTeam
+    , suggested = Game.suggestedPlayer game.upTeam room
+    , nextTurnMs = game.nextTurnMs
+    , last =
+        Maybe.map
+            (\last ->
+                { team = last.turn.team
+                , player = last.turn.player
+                , guessed =
+                    List.filter (\s -> s.turn == last.turn.id && s.round == last.round) game.solved
+                        |> List.reverse
+                        |> List.filterMap (\s -> wordView game s.word)
+                , canFix = last.turn.session == session || Game.isHost session room
+                , wordInPlay = last.inPlay /= Nothing
+                , sameRound = last.round == game.round
+                }
+            )
+            game.lastTurn
+    , moment =
+        case game.stage of
+            Between ->
+                BetweenTurns
+
+            Ready turn ->
+                GettingReady (turnView session room game turn)
+
+            Game.Guessing turn ->
+                Guessing (turnView session room game turn)
+
+            RoundBreak turn ->
+                BetweenRounds (turnView session room game turn)
+
+            Over ->
+                GameOver
+    }
+
+
+turnView : String -> Room -> Game.Game -> Turn -> TurnView
+turnView session room game turn =
+    let
+        mine =
+            turn.session == session
+    in
+    { mine = mine
+    , player = turn.player
+    , team = turn.team
+    , clock = turn.clock
+    , word =
+        case ( mine, game.stage, turn.clock ) of
+            ( True, Game.Guessing _, Running _ ) ->
+                List.head game.bowl |> Maybe.andThen (wordView game)
+
+            _ ->
+                Nothing
+    , canUndoGuess =
+        case List.head room.history |> Maybe.map .stage of
+            Just (Game.Guessing before) ->
+                mine && before.id == turn.id
+
+            _ ->
+                False
+    }
+
+
+wordView : Game.Game -> WordId -> Maybe { id : WordId, text : String }
+wordView game id =
+    Dict.get id game.words |> Maybe.map (\word -> { id = id, text = word.text })

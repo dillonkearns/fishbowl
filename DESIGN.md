@@ -1,0 +1,311 @@
+---
+name: Fishbowl
+description: An aquarium guide map for a family word game, where the draining bowl is the clock.
+colors:
+  sun: "#ffd23f"
+  sun-hover: "#ffdf70"
+  sun-disabled: "#f6e9b0"
+  sun-disabled-ink: "#4a5a63"
+  coral: "#ff7d69"
+  lagoon: "#4db1f7"
+  kelp: "#6fce7d"
+  moon: "#c3abff"
+  glass: "#d3f0f2"
+  ink: "#0b2545"
+  soft: "#35526f"
+  placeholder: "#5b7389"
+  white: "#ffffff"
+  foam: "#eafafb"
+  bubble: "#effcfd"
+  water: "#1f8fcb"
+  water-back: "#7fd0ee"
+  sand: "#ffdf8a"
+  weed: "#46b36b"
+typography:
+  numeral:
+    fontFamily: "Gabarito, 'Avenir Next', sans-serif"
+    fontSize: "min(52cqi, 34dvh)"
+    fontWeight: 900
+    lineHeight: 0.8
+    letterSpacing: "-0.04em"
+  display:
+    fontFamily: "Gabarito, 'Avenir Next', sans-serif"
+    fontSize: "min(21vw, 96px)"
+    fontWeight: 800
+    lineHeight: 0.9
+    letterSpacing: "-0.04em"
+  headline-large:
+    fontFamily: "Gabarito, 'Avenir Next', sans-serif"
+    fontSize: "46px"
+    fontWeight: 800
+    lineHeight: 1.04
+    letterSpacing: "-0.03em"
+  headline:
+    fontFamily: "Gabarito, 'Avenir Next', sans-serif"
+    fontSize: "34px"
+    fontWeight: 800
+    lineHeight: 1.04
+    letterSpacing: "-0.02em"
+  title:
+    fontFamily: "Gabarito, 'Avenir Next', sans-serif"
+    fontSize: "21px"
+    fontWeight: 700
+    lineHeight: 1.15
+  lead:
+    fontFamily: "Gabarito, 'Avenir Next', sans-serif"
+    fontSize: "21px"
+    fontWeight: 400
+    lineHeight: 1.3
+  body:
+    fontFamily: "Gabarito, 'Avenir Next', sans-serif"
+    fontSize: "18px"
+    fontWeight: 400
+    lineHeight: 1.35
+  action:
+    fontFamily: "Gabarito, 'Avenir Next', sans-serif"
+    fontSize: "20px"
+    fontWeight: 700
+    lineHeight: 1.1
+  label:
+    fontFamily: "Gabarito, 'Avenir Next', sans-serif"
+    fontSize: "16px"
+    fontWeight: 600
+    lineHeight: 1.35
+rounded:
+  pill: "999px"
+  sheet: "40px"
+  giant: "64px"
+  giant-wide: "110px"
+spacing:
+  tight: "8px"
+  close: "10px"
+  row: "12px"
+  group: "18px"
+  edge: "20px"
+  column: "44px"
+components:
+  button-primary:
+    backgroundColor: "{colors.sun}"
+    textColor: "{colors.ink}"
+    typography: "{typography.action}"
+    rounded: "{rounded.pill}"
+    padding: "10px 28px"
+    height: "58px"
+  button-primary-hover:
+    backgroundColor: "{colors.sun-hover}"
+  button-primary-disabled:
+    backgroundColor: "{colors.sun-disabled}"
+    textColor: "{colors.sun-disabled-ink}"
+  button-secondary:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.ink}"
+    typography: "{typography.action}"
+    rounded: "{rounded.pill}"
+    padding: "10px 28px"
+    height: "58px"
+  button-round:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    size: "48px"
+  button-giant:
+    backgroundColor: "{colors.sun}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.giant}"
+    height: "128px"
+  host-capsule:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.white}"
+    rounded: "{rounded.pill}"
+    padding: "6px 18px 6px 14px"
+    height: "44px"
+  input:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "8px 24px"
+    height: "58px"
+  stepper:
+    backgroundColor: "{colors.foam}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "5px"
+    height: "58px"
+  tab-chosen:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.white}"
+    rounded: "{rounded.pill}"
+    height: "44px"
+---
+
+# Design System: Fishbowl
+
+## Overview
+
+**Creative North Star: "Aquarium Map"**
+
+The app looks like the fold-out map you get at an aquarium. Big flat pools of colour are tanks. They sit on pale sea glass, with navy ink for everything you read. Players are drawn sea creatures, and they live in the tanks.
+
+The bowl is the clock. Its water falls as the turn runs out, each word left is a bubble, and the clue giver's creature sinks with the water. On the clue giver's phone the whole screen is the tank, and the team colour drains down it.
+
+The screens are loud but sparse. A turn shows very large numbers, one word and two buttons, so people can read it across a room and look away again.
+
+**Key Characteristics:**
+- Flat colour, with no gradients or textures
+- One colour per team, filling whole areas
+- Yellow buttons for the next step
+- One rounded typeface at very different sizes
+- Uneven, swelling tanks beside even, pill-shaped controls
+- Drawn creatures and a drawn bowl, never emoji
+
+## Colors
+
+Bright, flat sea-life colours on a pale blue-green ground, all carrying the same navy ink.
+
+### Primary
+- **Sun Yellow** (#ffd23f): the main action on a screen. It pales when disabled and lightens on hover.
+
+### Secondary
+Each of these belongs to one team. The colour fills the tank, score row, turn screen and anything else about that team.
+- **Coral** (#ff7d69): team one. Also the text cursor in inputs.
+- **Lagoon** (#4db1f7): team two. Also the tank on the home and join screens, before a player has a team.
+- **Kelp** (#6fce7d): team three.
+- **Moonlight** (#c3abff): team four.
+
+### Tertiary
+These appear only inside the bowl drawing.
+- **Deep Water** (#1f8fcb) and **Back Wave** (#7fd0ee): the two moving layers of water.
+- **Sand** (#ffdf8a) and **Weed** (#46b36b): the floor of the bowl.
+
+### Neutral
+- **Sea Glass** (#d3f0f2): the page ground, and the colour left behind when a tank drains.
+- **Navy Ink** (#0b2545): text, icons, focus rings, selected borders, and small solid capsules such as Host.
+- **Soft Ink** (#35526f): hints, links and side notes.
+- **White** (#ffffff): inputs, second-choice buttons, and the card holding the word.
+- **Foam** (#eafafb): the host panel, steppers and caught-word chips.
+- **Bubble White** (#effcfd): the air in the bowl and the circles behind creatures in a tank.
+
+### Named Rules
+**The Yellow Means Go Rule.** Use Sun Yellow for the next action. Do not use it for decoration or for a team.
+
+**The Whole Tank Rule.** Team colour fills an area. Do not reduce it to a stripe, a dot or coloured text.
+
+**The Navy on Colour Rule.** Text on a team colour or on yellow is always full Navy Ink. Soft Ink is only for Sea Glass, Foam and White, because it is too faint on Coral and Lagoon.
+
+## Typography
+
+**Display Font:** Gabarito (with Avenir Next, sans-serif)
+**Body Font:** Gabarito (with Avenir Next, sans-serif)
+
+**Character:** One round, friendly sans-serif does every job. Weight and size separate the roles. The font files are served by the app.
+
+### Hierarchy
+- **Numeral** (900, 0.8 line height): seconds and other game counts. Seconds fill about half of the shared display and are 124px on the clue phone. Words left and team totals use the same weight at smaller sizes.
+- **Display** (800, up to 96px): the name on the home screen.
+- **Headline Large** (800, 46px, up to 72px on wide screens): who is up, the round, who won.
+- **Headline** (800, 34px): headings on the join and word-writing screens. Lobby status is a smaller version at 28px.
+- **Title** (700, 21px): team names, field labels and section headings.
+- **Lead** (400, 21px): one opening sentence.
+- **Body** (400, 18px): everything else.
+- **Action** (700, 20px): button text. The largest buttons go up to 38px at weight 800.
+- **Label** (600, 16px): names, round scores and side notes. This is the usual smallest size.
+
+### Named Rules
+**The Across the Room Rule.** During a turn, seconds and words left are the largest things on the shared display. Size them from the screen, not with fixed pixels.
+
+**The Steady Digits Rule.** Every changing number uses tabular figures so it does not jiggle.
+
+**The Word Fits Rule.** The word to guess steps down in size as it gets longer (62, 46 or 33px on a phone, then smaller for very long phrases) so all of it stays inside the card.
+
+## Layout
+
+Everything is built for a phone held in one hand or a phone propped up on a table. Phones get one column. When the stage reaches 600px wide, screens split into two: numbers beside the bowl, whose turn beside the scores, the word beside the buttons.
+
+The split follows the width of the stage, not the window, so it still works when the host panel is open. The home screen and host panel change at 720px of window width. Below that, the host panel is a sheet along the bottom, at most 66% of the screen height. Above it, it is a 330px column at the side.
+
+Screen edges keep at least 20px at the sides and 16px at the top and bottom, or the device's safe area when that is larger. Related items sit 8 to 12px apart, groups 18 to 30px, and columns 40 to 44px on the join, lobby and ready screens. Turn screens fill the height of the screen exactly. A short, narrow screen (under 720px wide and 660px high) gets smaller drawings and tighter gaps.
+
+Large shapes may run off the edge. The home tank and bowl do, and so does the bowl on the shared display.
+
+## Elevation & Depth
+
+The system is flat. Depth comes from colour laid on colour: a white card on a tank, a tank on sea glass. The one shadow belongs to the host sheet, which slides over the game on a phone. The side column has no shadow.
+
+### Shadow Vocabulary
+- **Host sheet** (`box-shadow: 0 -10px 34px #0b254530`): only for a sheet that covers the live game.
+
+### Named Rules
+**The Flat Water Rule.** Tanks, buttons and cards have no shadow. If two things need separating, change the colour or add space.
+
+## Shapes
+
+There are two families of shape, and the difference tells you what you can press.
+
+**Tanks swell.** Tanks, score rows and the word card have a different radius at each corner, across and down. The lobby tank is `64px 44px 72px 48px / 48px 60px 44px 64px`. The word card is `120px 96px 128px 104px / 100px 124px 96px 116px`. Neighbouring lobby tanks alternate between two outlines. On wide screens the tank for whose turn it is bulges out along its right side.
+
+**Controls are even.** Buttons, inputs, tabs, chips and steppers are full pills. Icon buttons and creature pickers are circles. The largest buttons are rounded blocks with corners of 60 to 110px.
+
+Borders are rare. A 3 to 4px navy border means selected or focused. A pale ring around a creature means that player is still writing.
+
+Icons are simple line drawings with round ends (2.75 stroke in a 24-unit box). Creatures are flat shapes in a 120-unit box, facing right or straight ahead, with navy eyes and a white glint.
+
+## Components
+
+### Buttons
+Big, soft and easy to hit without looking.
+- **Shape:** full pill (999px), at least 58px high. Small ones are 44px.
+- **Primary:** Sun Yellow with Navy Ink.
+- **Secondary:** White with Navy Ink, for the other choice.
+- **Quiet:** plain text with a 2px underline, for ways out such as "Not this phone".
+- **Round:** a 48px white circle holding one icon, with a spoken label.
+- **Giant:** at least 128px high, with a large line and a smaller line of detail. It starts a turn. During a turn, Got it and Skip are similar blocks, and Got it is larger.
+- **States:** hover changes the fill. Pressing shrinks the button to 96%. Focus is a 4px navy outline set 3px away. A disabled primary goes pale yellow and can say what is missing, such as "3 more to write".
+
+### Chips
+- **Player choice:** a creature and a name on translucent white. The chosen one is solid white with a 3px navy border. In the host panel, team chips use the team colour and keep it when chosen.
+- **Caught word:** Foam pill, 40px high. It has a small cross when it can be taken back.
+
+### Cards / Containers
+- **Tank:** team colour, swelling corners, 20 to 24px of padding, team name at the top left, creatures below.
+- **Score row:** a shorter tank with the team name and round scores on the left and a very large total on the right.
+- **Word card:** white, swelling corners, one word in the centre. Each new word surfaces from below in 0.42s.
+
+### Inputs / Fields
+- **Style:** white pill, 58px high, with 21px text and a 3px clear border.
+- **Focus:** the border turns navy and the cursor is coral.
+- **Labels:** sit above the field in Title or slightly smaller. Word fields use spoken labels and a placeholder.
+
+### Navigation
+- **Host capsule:** a navy pill at the top right of the host's screens. It opens the host panel at any moment.
+- **Tabs:** three equal pills in a Sea Glass track. The chosen tab is navy with white text.
+
+### Stepper
+A pill with a round minus button, a value in heavy digits with its label, and a round plus button. Team points use the same parts on a team-coloured pill.
+
+### Creature in a tank
+A creature in a pale circle with a small white glint, the player's name below, and a navy tick once their words are in. Until then the circle is only a ring and the creature is faded. New arrivals swim up into place in 0.7s.
+
+### The bowl
+White rim, pale glass, two waves drifting at different speeds, sand and weed. The water level shows time left in a turn, or words written while joining. There is one bubble per word, and a bubble pops when its word is guessed. Creatures bob gently. The water moves in a straight line so it reads as a clock.
+
+For the last ten seconds the digits pulse once a second. Movements that respond to people ease out quickly (`cubic-bezier(.16, 1, .3, 1)`). With reduced motion on, waves, bobbing, pulses and entrances stop, but the water still falls because it carries the time.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** use the bowl, or draining team colour, to show time.
+- **Do** fill the whole turn screen with the guessing team's colour.
+- **Do** keep one yellow action per screen, and make everything else white, quiet or navy.
+- **Do** put the team's name next to its colour, on scores and in the lobby.
+- **Do** keep controls at least 44px high, and much larger during a turn.
+- **Do** draw new creatures and icons in the existing flat style.
+- **Do** check new screens on a narrow phone, a short folded phone and a wide one, with the host panel open.
+
+### Don't:
+- **Don't** use a ring timer, or put the game on a purple gradient.
+- **Don't** use emoji or stock icons in place of drawn creatures.
+- **Don't** add shadows to tanks, cards or buttons.
+- **Don't** give a button swelling tank corners, or a tank even pill corners.
+- **Don't** set Soft Ink on a team colour.
+- **Don't** add a second typeface.
+- **Don't** speed up, ease or bounce the falling water.
