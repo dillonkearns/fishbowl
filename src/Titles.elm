@@ -1,4 +1,4 @@
-module Titles exposing (deed, name)
+module Titles exposing (deed, name, remark)
 
 {-| What each title is called, and the sentence that explains it. A sentence
 follows somebody's name, and never gives away a word or an answer.
@@ -221,3 +221,38 @@ deed { count, other } title =
 
         NoDrama ->
             "turned up, joined in and caused no trouble"
+
+
+{-| What to say about a turn that has just ended, under how many words it got.
+Only the titles from `Awards.ofTurn` have one.
+-}
+remark : { count : Int } -> Title -> String
+remark { count } title =
+    let
+        seconds =
+            String.fromInt count
+                ++ (if count == 1 then
+                        " second"
+
+                    else
+                        " seconds"
+                   )
+    in
+    case title of
+        SlowBurn ->
+            "Nothing for " ++ seconds ++ ", then couldn't miss"
+
+        BuzzerBeater ->
+            "One with " ++ seconds ++ " left"
+
+        OnARoll ->
+            "3 of them in " ++ seconds
+
+        TheCloser ->
+            "Cracked one that had taken " ++ seconds
+
+        FastestFins ->
+            "The most in one turn so far"
+
+        _ ->
+            ""

@@ -100,6 +100,16 @@ finished =
         |> guesses [ 40000, 41000, 42000, 43000 ] "maya"
 
 
+shows : Room -> List Int
+shows =
+    see host >> .people >> List.map .shows
+
+
+gainedBy : Room -> List Int
+gainedBy =
+    see host >> .game >> Maybe.map (.scores >> List.map .gained) >> Maybe.withDefault []
+
+
 titles : Room -> List (Maybe Awards.Title)
 titles =
     see host >> .people >> List.map .title
@@ -252,7 +262,7 @@ suite =
                         |> wins
                         |> Expect.equal [ 0, 0, 0, 0 ]
             ]
-        , describe "Showing off in the lobby"
+        , describe "Showing off"
             [ test "tapping your creature counts once, then rests for three seconds" <|
                 \_ ->
                     lobby
@@ -265,8 +275,40 @@ suite =
                         |> Expect.equal [ 0, 2, 0, 0 ]
             , test "only from your own phone" <|
                 \_ -> lobby |> at 10000 "maya" (ShowOff 3) |> see host |> .people |> List.map .shows |> Expect.equal [ 0, 0, 0, 0 ]
-            , test "not once the game has started" <|
-                \_ -> started |> at 10000 "maya" (ShowOff 2) |> see host |> .people |> List.map .shows |> Expect.equal [ 0, 0, 0, 0 ]
+            , test "anyone can between turns" <|
+                \_ -> started |> at 10000 host (ShowOff 1) |> at 10000 "maya" (ShowOff 2) |> shows |> Expect.equal [ 1, 1, 0, 0 ]
+            , test "during a turn, the team that's waiting can and the team that's guessing can't" <|
+                \_ ->
+                    started
+                        |> begin 0 host
+                        |> at 10000 host (ShowOff 1)
+                        |> at 10000 "sam" (ShowOff 3)
+                        |> at 10000 "maya" (ShowOff 2)
+                        |> at 10000 "jo" (ShowOff 4)
+                        |> shows
+                        |> Expect.equal [ 0, 1, 0, 1 ]
+            , test "and everyone can once the game is over" <|
+                \_ -> finished |> at 50000 "maya" (ShowOff 2) |> shows |> Expect.equal [ 0, 1, 0, 0 ]
+            , test "a screen that was away doesn't play everybody's voice at once" <|
+                \_ ->
+                    heard host lobby (lobby |> at 9000 host (ShowOff 1) |> at 9000 "maya" (ShowOff 2) |> at 9000 "sam" (ShowOff 3) |> at 9000 "jo" (ShowOff 4))
+                        |> List.length
+                        |> Expect.equal 3
+            ]
+        , describe "Words got in a turn"
+            [ test "count up while the turn is going" <|
+                \_ -> started |> begin 0 host |> guesses [ 1000, 2000 ] host |> gainedBy |> Expect.equal [ 2, 0 ]
+            , test "keep counting when the bowl fills up again" <|
+                \_ ->
+                    started
+                        |> begin 0 host
+                        |> guesses [ 1000, 2000, 3000, 4000 ] host
+                        |> at 5000 host StartClock
+                        |> guess 6000 host
+                        |> gainedBy
+                        |> Expect.equal [ 5, 0 ]
+            , test "start again with the next turn" <|
+                \_ -> started |> begin 0 host |> guess 1000 host |> at 2000 host EndTurn |> begin 3000 "maya" |> gainedBy |> Expect.equal [ 0, 0 ]
             ]
         , describe "Team names"
             [ test "anyone on the team can name it in the lobby" <|

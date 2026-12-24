@@ -47,7 +47,7 @@ type alias RoomView =
 
 
 type alias Mine =
-    { id : PlayerId, name : String, emblem : Int, words : List String, finalized : Bool }
+    { id : PlayerId, name : String, emblem : Int, words : List String, finalized : Bool, mayShowOff : Bool }
 
 
 type alias Person =
@@ -77,6 +77,8 @@ type alias GameView =
     }
 
 
+{-| `gained` came from the turn being played, or else the one that just ended.
+-}
 type alias Score =
     { team : TeamId, rounds : List Int, corrections : Int, total : Int, gained : Int }
 
@@ -88,6 +90,7 @@ type alias LastTurnView =
     , canFix : Bool
     , wordInPlay : Bool
     , sameRound : Bool
+    , remark : Maybe Award
     }
 
 
@@ -135,6 +138,7 @@ forPhone { now, session, here } room =
                     , emblem = p.emblem
                     , words = List.take room.wordsPerPlayer (p.words ++ List.repeat room.wordsPerPlayer "")
                     , finalized = p.finalized
+                    , mayShowOff = Game.mayShowOff p room
                     }
                 )
     , people =
@@ -179,6 +183,15 @@ forPhone { now, session, here } room =
 
 gameView : String -> Room -> Game.Game -> GameView
 gameView session room game =
+    let
+        latestTurn =
+            case game.lastTurn of
+                Just last ->
+                    Just last.turn.id
+
+                Nothing ->
+                    Game.turnOf game.stage |> Maybe.map .id
+    in
     { round = game.round
     , wordsLeft = List.length game.bowl
     , wordsTotal = Dict.size game.words
@@ -189,18 +202,12 @@ gameView session room game =
                 , rounds = List.map (\round -> Game.roundScore team round game) [ 1, 2, 3 ]
                 , corrections = Dict.get team game.adjustments |> Maybe.withDefault 0
                 , total = Game.teamScore team game
-                , gained =
-                    case game.lastTurn of
-                        Just last ->
-                            List.filter (\s -> s.turn == last.turn.id && s.team == team) game.solved |> List.length
-
-                        Nothing ->
-                            0
+                , gained = List.filter (\s -> Just s.turn == latestTurn && s.team == team) game.solved |> List.length
                 }
             )
             room.teamNames
     , upTeam = game.upTeam
-    , suggested = Game.suggestedPlayer game.upTeam room
+    , suggested = Game.whoIsUp room game
     , nextTurnMs = game.nextTurnMs
     , last =
         Maybe.map
@@ -228,6 +235,7 @@ gameView session room game =
                 , canFix = canFix
                 , wordInPlay = last.inPlay /= Nothing
                 , sameRound = last.round == game.round
+                , remark = Awards.ofTurn last.turn.id room.players game
                 }
             )
             game.lastTurn

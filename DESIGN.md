@@ -211,7 +211,7 @@ These appear only inside the bowl drawing.
 - **Label** (600, 16px): names, round scores and side notes. This is the usual smallest size.
 
 ### Named Rules
-**The Across the Room Rule.** During a turn, seconds and words left are the largest things on the shared display. Size them from the screen, not with fixed pixels.
+**The Across the Room Rule.** During a turn, seconds, words guessed and words left are the largest things on the shared display. Between turns, they are who is up and the totals. Size them from the screen, not with fixed pixels.
 
 **The Steady Digits Rule.** Every changing number uses tabular figures so it does not jiggle.
 
@@ -262,12 +262,12 @@ Big, soft and easy to hit without looking.
 - **States:** hover changes the fill. Pressing shrinks the button to 96%. Focus is a 4px navy outline set 3px away. A disabled primary goes pale yellow and can say what is missing, such as "3 more to write".
 
 ### Chips
-- **Player choice:** a creature and a name on translucent white. The chosen one is solid white with a 3px navy border. In the host panel, team chips use the team colour and keep it when chosen.
+- **Team choice:** in the host panel, team chips use the team colour. The chosen one has a 3px navy border.
 - **Caught word:** Foam pill, 44px high, with a small cross that puts it back in the bowl. Only behind "Fix a mistake", because Fishbowl is a memory game.
 
 ### Cards / Containers
 - **Tank:** team colour, swelling corners, 20 to 24px of padding, team name at the top left, creatures below.
-- **Score row:** a shorter tank with the team name and round scores on the left and a very large total on the right.
+- **Score row:** a tank with the team name on the left and a very large total on the right. Between turns the rows share the full height of the screen. The points for each round only appear at the end of the game.
 - **Word card:** white, swelling corners, one word in the centre. Each new word surfaces from below in 0.42s.
 
 ### Inputs / Fields
@@ -294,7 +294,15 @@ A creature in a pale circle with a small white glint, the player's name below, a
 ### Entrance
 When somebody joins, the shared screen shows them for 2.6 seconds on a tank that rises from the bottom edge: the creature, the name in large type, and who it is ("The gentleman"). It never blocks taps, and only appears in the lobby.
 
+### Who's up
+The team that's up, all on one tank. Whoever goes next is large, with no circle, and named in the heading below. Teammates sit beside them in small pale circles, and tapping one swaps them in. The yellow "Start my turn" button is on that person's own phone. Other phones say to start there, with a quiet way to start here instead.
+
+### Showing off during a game
+Your own creature sits in a white circle in the top corner of your phone. Tapping it makes the creature pop up along the bottom of every screen for 2.4 seconds, with its name. During a turn it stays on the bowl's side, never over the numbers, and never appears on the clue giver's phone.
+
 ### Scoreboard
+Below the scores, one line says what the last turn got. A remarkable turn adds the medal for it and a short fact, but not the title's name, so the ending keeps its surprise.
+
 One line above the scores says what changed ("Lagoon takes the lead", "Lagoon is 1 behind"). A white "+n" pill hops up beside the name of the team that just scored, and its total swells once.
 
 ### The ending

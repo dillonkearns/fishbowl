@@ -103,6 +103,11 @@ stage room =
             "over"
 
 
+player : Room -> Maybe Int
+player room =
+    game room |> Maybe.andThen (.stage >> Game.turnOf) |> Maybe.andThen .player
+
+
 total : Room -> Int
 total room =
     game room
@@ -303,6 +308,32 @@ suite =
                                 |> Game.suggestedPlayer 0
                     in
                     ( first, second ) |> Expect.equal ( Just 1, Just 3 )
+            , test "anyone can choose who is up before the turn is started, from any phone" <|
+                \_ -> started |> at 0 "maya" (PickClueGiver 3) |> at 0 "tablet" ClaimClues |> player |> Expect.equal (Just 3)
+            , test "whoever is shown as up is who gives the clues, even from a teammate's phone" <|
+                \_ -> started |> at 0 "sam" ClaimClues |> player |> Expect.equal (Just 1)
+            , test "between turns, only somebody on the team that's up can be chosen" <|
+                \_ -> started |> at 0 host (PickClueGiver 2) |> at 0 "tablet" ClaimClues |> player |> Expect.equal (Just 1)
+            , test "backing out of a turn remembers who was chosen" <|
+                \_ ->
+                    started
+                        |> at 0 "tablet" ClaimClues
+                        |> at 0 "tablet" (PickClueGiver 3)
+                        |> at 0 "tablet" ReleaseClues
+                        |> at 0 "sam" ClaimClues
+                        |> player
+                        |> Expect.equal (Just 3)
+            , test "a choice only lasts for one turn" <|
+                \_ ->
+                    started
+                        |> at 0 host (PickClueGiver 3)
+                        |> at 0 host ClaimClues
+                        |> at 0 host StartClock
+                        |> at 1000 host EndTurn
+                        |> at 1000 host (SetUpTeam 0)
+                        |> at 1000 host ClaimClues
+                        |> player
+                        |> Expect.equal (Just 1)
             , test "picking a person from the other team gives that team the turn" <|
                 \_ ->
                     started

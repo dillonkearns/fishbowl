@@ -5,7 +5,7 @@ Things.
 
 One phone starts a room and shows it to everybody. The others scan the code, pick a name and a
 sea creature, and write their words. Then phones go away: one phone keeps the time, and whoever is
-giving clues taps "Give clues on this phone" on any phone.
+up taps "Start my turn" on their own phone, or starts it from any other.
 
 The host picks the game at the top of the lobby, and can switch after any game without anybody
 rejoining. In Things, a judge picks a prompt, everyone writes an answer, and the judge reads them out

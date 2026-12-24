@@ -21,6 +21,7 @@ module Game exposing
     , freeEmblem
     , isHost
     , isRunning
+    , mayShowOff
     , newRoom
     , remainingMs
     , roundScore
@@ -30,6 +31,7 @@ module Game exposing
     , tick
     , turnLengthMs
     , turnOf
+    , whoIsUp
     , winners
     )
 
@@ -134,6 +136,9 @@ type alias Game =
     , solved : List Solved
     , adjustments : Dict TeamId Int
     , upTeam : TeamId
+
+    -- Somebody chosen to go next, instead of whoever the app would suggest.
+    , upNext : Maybe PlayerId
     , nextTurnMs : Int
     , turnCount : Int
     , lastTurn : Maybe LastTurn
@@ -487,15 +492,15 @@ apply ctx action room =
             asHost (\r -> { r | teamBehindStarts = on })
 
         ShowOff id ->
-            case ( room.phase, Dict.get id room.players ) of
-                ( Lobby, Just player ) ->
-                    if player.session == ctx.session && ctx.now - player.showedAt >= showOffRestMs then
+            case Dict.get id room.players of
+                Just player ->
+                    if player.session == ctx.session && ctx.now - player.showedAt >= showOffRestMs && mayShowOff player room then
                         { room | players = Dict.insert id { player | shows = player.shows + 1, showedAt = ctx.now } room.players }
 
                     else
                         room
 
-                _ ->
+                Nothing ->
                     room
 
         SetWordsPerPlayer count ->
@@ -530,18 +535,30 @@ apply ctx action room =
             inGame (claim ctx room)
 
         PickClueGiver id ->
-            withClueGiver
-                (\game turn ->
+            inGame
+                (\game ->
                     case ( game.stage, Dict.get id room.players ) of
-                        ( Ready _, Just player ) ->
-                            { room
-                                | phase =
-                                    Playing
-                                        { game
-                                            | upTeam = player.team
-                                            , stage = Ready { turn | player = Just id, team = player.team }
-                                        }
-                            }
+                        ( Between, Just player ) ->
+                            if player.team == game.upTeam then
+                                { room | phase = Playing { game | upNext = Just id } }
+
+                            else
+                                room
+
+                        ( Ready turn, Just player ) ->
+                            if turn.session == ctx.session then
+                                { room
+                                    | phase =
+                                        Playing
+                                            { game
+                                                | upTeam = player.team
+                                                , upNext = Just id
+                                                , stage = Ready { turn | player = Just id, team = player.team }
+                                            }
+                                }
+
+                            else
+                                room
 
                         _ ->
                             room
@@ -570,6 +587,7 @@ apply ctx action room =
                                             { game
                                                 | stage = Guessing { turn | clock = Running (ctx.now + remainingMs ctx.now turn.clock) }
                                                 , lastTurn = Nothing
+                                                , upNext = Nothing
                                                 , nextTurnMs = turnLengthMs
                                                 , wordSince = remainingMs ctx.now turn.clock
                                                 , turnFrom =
@@ -791,7 +809,7 @@ apply ctx action room =
             hostInGame
                 (\game ->
                     if game.stage == Between && team >= 0 && team < List.length room.teamNames then
-                        { room | phase = Playing { game | upTeam = team } }
+                        { room | phase = Playing { game | upTeam = team, upNext = Nothing } }
 
                     else
                         room
@@ -1200,6 +1218,7 @@ startGame room =
                         , solved = []
                         , adjustments = Dict.empty
                         , upTeam = nextTeam -1 room
+                        , upNext = Nothing
                         , nextTurnMs = turnLengthMs
                         , turnCount = 0
                         , lastTurn = Nothing
@@ -1218,12 +1237,6 @@ started yet. Once the clock has started only a host may move the turn.
 claim : Context -> Room -> Game -> Room
 claim ctx room game =
     let
-        mine =
-            Dict.toList room.players
-                |> List.filter (\( _, p ) -> p.session == ctx.session && p.team == game.upTeam)
-                |> List.head
-                |> Maybe.map Tuple.first
-
         fresh =
             { room
                 | phase =
@@ -1234,12 +1247,9 @@ claim ctx room game =
                                 Ready
                                     { id = game.turnCount + 1
                                     , session = ctx.session
-                                    , player =
-                                        if mine == Nothing then
-                                            suggestedPlayer game.upTeam room
 
-                                        else
-                                            mine
+                                    -- The person every screen says is up.
+                                    , player = whoIsUp room game
                                     , team = game.upTeam
                                     , clock = Paused game.nextTurnMs
                                     }
@@ -1601,6 +1611,34 @@ suggestedPlayer team room =
         |> List.sortBy (\( id, p ) -> ( p.cluesGiven, id ))
         |> List.head
         |> Maybe.map Tuple.first
+
+
+{-| Whoever was chosen, as long as they are still on the team that's up.
+-}
+whoIsUp : Room -> Game -> Maybe PlayerId
+whoIsUp room game =
+    case Maybe.andThen (\id -> Dict.get id room.players |> Maybe.map (Tuple.pair id)) game.upNext of
+        Just ( id, player ) ->
+            if player.team == game.upTeam then
+                Just id
+
+            else
+                suggestedPlayer game.upTeam room
+
+        Nothing ->
+            suggestedPlayer game.upTeam room
+
+
+{-| At any time, unless their own team is busy guessing.
+-}
+mayShowOff : Player -> Room -> Bool
+mayShowOff player room =
+    case room.phase of
+        Playing game ->
+            Maybe.map .team (guessingTurn game.stage) /= Just player.team
+
+        _ ->
+            True
 
 
 roundScore : TeamId -> Int -> Game -> Int
