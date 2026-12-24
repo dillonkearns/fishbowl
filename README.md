@@ -28,7 +28,7 @@ To see all nineteen creatures and their movements, open `/creatures`.
 elm-test --compiler $(which lamdera)
 ```
 
-- `tests/GameTests.elm`, `tests/ThingsTests.elm` and `tests/LivelierTests.elm` cover the rules.
+- `tests/GameTests.elm`, `tests/ThingsTests.elm`, `tests/LivelierTests.elm` and `tests/HatTests.elm` cover the rules.
 - `tests/FamilyNight.elm` plays whole games with several phones connected to one server. To step
   through those games and see every phone's screen, run `lamdera live` and open `/tests/FamilyNight.elm`.
 
@@ -52,6 +52,6 @@ preview app instead. Deploying reloads everybody's phone, so do it between games
 - `src/RoomView.elm`: what each phone may know. Words only go to the phone giving clues.
 - `src/Backend.elm`: the rooms, and the clock that everyone follows.
 - `src/View.elm`, `src/Style.elm`: the screens.
-- `src/Bowl.elm`, `src/Creature.elm`: the drawings.
+- `src/Bowl.elm`, `src/Creature.elm`: the drawings. `src/Hats.elm` lists the hats and who starts with one.
 - `src/Sounds.elm`: which sound goes with which change in the room. `elm-pkg-js-includes.js` makes the sounds.
 - `src/Finale.elm`, `src/Awards.elm`: the ending and its awards. `src/Standing.elm` is the line above the scores.

@@ -37,6 +37,7 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 - In Things, one point goes to whoever guessed, none to the writer, and the judge can guess too. There is no fixed length; the host ends it.
 - Things shows an answer, its writer and who got it to the whole room once it has been guessed.
 - Team members and hosts can name a team in the lobby.
+- In the Fishbowl lobby, anyone whose words are in can swap hats with somebody else, every four seconds. People still writing can lose a hat but not take one. Whoever finishes bareheaded gets a hat. Hats stay as they are from the start of the game until the next lobby.
 - The host can let the team that is behind start each round. It is off by default.
 - Both games end with a title for everybody, given out one at a time, worth no points. Titles come from what happened in the game and stay with people into the next lobby. There is no ranking of individuals in Fishbowl.
 - Wins are kept for each person while the room lasts, across both games.

@@ -291,6 +291,11 @@ A white rounded block with one answer. Tapping it opens a row of creatures insid
 ### Creature in a tank
 A creature in a pale circle with a small white glint, the player's name below, and a navy tick once their words are in. Until then the circle is only a ring and the creature is faded. New arrivals swim up into place in 0.7s. In the lobby, tapping your own creature plays its habit and its voice, at most once every three seconds. Wins from earlier games sit under the name.
 
+### Stealing hats
+A white "Steal" pill under anybody whose hat this phone can take, for people whose words are in. After a steal the pill fills from left to right over four seconds, and it can be used again when it is full. Both hats drop onto their new heads in 0.6s. A navy pill under the lobby's heading says who took what, and somebody who was robbed while writing reads it above their words. It never gets in the way of putting the phone down.
+
+Every hat has its own drawing and every creature has a place to wear one (`headOf` in `Creature.elm`), set by hand. Some are not heads: the narwhal spears its hat and the anglerfish hangs it on the lure.
+
 ### Entrance
 When somebody joins, the shared screen shows them for 2.6 seconds on a tank that rises from the bottom edge: the creature, the name in large type, and who it is ("The gentleman"). It never blocks taps, and only appears in the lobby.
 
@@ -317,7 +322,7 @@ For the last ten seconds the digits pulse once a second. Movements that respond 
 
 Sounds belong to the room, so they come from the shared screen and not from everybody's phone. The one exception is the sound at the end of a turn, which also plays on the phone giving clues.
 
-- **Creature voices:** one for each regular, about a second long and in character (the librarian shushes, the captain sounds a ship's horn). They play on joining, on being up next, on showing off, on getting a title, and in Things when an answer turns out to be theirs.
+- **Creature voices:** one for each regular, about a second long and in character (the librarian shushes, the captain sounds a ship's horn). They play on joining, on being up next, on showing off, on getting a title, on stealing a hat, and in Things when an answer turns out to be theirs.
 - **Game sounds:** a pop for a guessed word, a tick for each of the last five seconds, four falling plops for time up (the last water going down the plughole), a splash when the bowl is emptied, and at the end rising bubbles, then one loose, warm chord on soft mallets.
 - **Made on the spot:** everything is synthesised in `elm-pkg-js-includes.js`. Struck sounds ring away; sung or blown ones hold, then fade.
 - **Soft and round.** The plop for a guessed word sets the level. Nothing is harsher or much louder than it, so no buzzers, alarms, fanfares or video game jingles. It should suit a living room with everybody's mom in it.
@@ -333,6 +338,7 @@ Sounds belong to the room, so they come from the shared screen and not from ever
 - **Do** keep controls at least 44px high, and much larger during a turn.
 - **Do** draw new creatures with `Ink.elm`: animal first, one prop, an expression nobody else has. Check them at 34px and on blue water at `/creatures`.
 - **Do** draw an object for each new title in `Medal.elm`, the same way. Check it at 34px, at the bottom of `/creatures`.
+- **Do** look at every hat on a new creature, and every creature in a new hat, at the bottom of `/creatures`.
 - **Do** try the longest names (20 wide letters) wherever a team or person is named.
 - **Do** check new screens on a narrow phone, a short folded phone and a wide one, with the host panel open.
 
