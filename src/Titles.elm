@@ -1,7 +1,8 @@
 module Titles exposing (deed, name, remark)
 
 {-| What each title is called, and the sentence that explains it. A sentence
-follows somebody's name, and never gives away a word or an answer.
+follows somebody's name. It can name a word, since by then the game is over, but
+never gives away an answer from Things.
 -}
 
 import Awards exposing (Title(..))
@@ -94,9 +95,18 @@ name title =
 
 {-| `other` is the name of anybody else it mentions.
 -}
-deed : { count : Int, other : String } -> Title -> String
-deed { count, other } title =
+deed : { count : Int, other : String, word : Maybe String } -> Title -> String
+deed { count, other, word } title =
     let
+        -- What to say about the word itself, or about some word.
+        naming known unknown =
+            case word of
+                Just text ->
+                    known ("“" ++ text ++ "”")
+
+                Nothing ->
+                    unknown
+
         plural one many =
             String.fromInt count
                 ++ " "
@@ -134,13 +144,13 @@ deed { count, other } title =
     in
     case title of
         EvilGenius ->
-            "wrote the word that took longest: " ++ seconds ++ " in all"
+            naming (\it -> "wrote " ++ it ++ ", which took longest: ") "wrote the word that took longest: " ++ seconds ++ " in all"
 
         SlowBurn ->
             "got nothing for " ++ seconds ++ ", then couldn't miss"
 
         BuzzerBeater ->
-            "got a word with " ++ seconds ++ " left"
+            "got " ++ naming identity "a word" ++ " with " ++ seconds ++ " left"
 
         PickyEater ->
             "skipped " ++ words
@@ -149,10 +159,10 @@ deed { count, other } title =
             "got 3 words in " ++ seconds
 
         TheCloser ->
-            "cracked a word that had taken " ++ seconds
+            naming (\it -> "cracked " ++ it ++ ", which") "cracked a word that" ++ " had taken " ++ seconds
 
         QuickCatch ->
-            "got a brand new word in " ++ seconds
+            naming (\it -> "got " ++ it ++ ", brand new,") "got a brand new word" ++ " in " ++ seconds
 
         FastestFins ->
             "got " ++ words ++ " in one turn"
@@ -161,7 +171,7 @@ deed { count, other } title =
             "got " ++ words ++ " across"
 
         SoftTouch ->
-            "wrote the easiest word: " ++ seconds ++ " in all"
+            naming (\it -> "wrote " ++ it ++ ", the easiest word: ") "wrote the easiest word: " ++ seconds ++ " in all"
 
         LikeClockwork ->
             "got exactly " ++ words ++ " every single turn"

@@ -713,6 +713,8 @@ tests =
             , waits 3
             , sees dillon "Coral wins"
             , sees maya "Coral wins"
+            , has dillon "graph"
+            , has maya "graph"
             , hasNo maya "play-again"
             , tap dillon "play-again"
             , has dillon "word-1-0"
@@ -1139,7 +1141,7 @@ tests =
             , tap dillon "got-it"
             , tap dillon "host-button"
             , tap dillon "end-turn"
-            , reads maya "standing" "Lagoon is 1 behind"
+            , reads maya "standing" "Lagoon needs 1 to catch up"
             ]
         )
     , gameNight "Guessed words stay secret between turns, but a mistake can still be fixed"

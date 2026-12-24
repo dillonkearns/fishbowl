@@ -7,6 +7,7 @@ import Creature
 import Dict
 import Finale
 import Game exposing (Action(..), Clock(..), Mode(..), PlayerId, TeamId)
+import Graph
 import Hats
 import Html exposing (Html, button, div, h1, h2, p, span, text)
 import Html.Attributes as Attr exposing (class, classList, disabled, id)
@@ -17,6 +18,7 @@ import Medal
 import QRCode
 import RoomView exposing (GameView, LastTurnView, Moment(..), Person, RoomView, TurnView)
 import Standing
+import Story
 import Style
 import Things
 import ThingsScreens
@@ -1597,8 +1599,8 @@ scoreboard : Maybe Int -> RoomView -> GameView -> Html msg
 scoreboard counted room game =
     let
         standing =
-            List.map (\score -> { name = teamName room score.team, total = score.total, gained = score.gained }) game.scores
-                |> Standing.headline
+            List.map (\score -> { name = teamName room score.team, total = score.total, gained = score.gained, up = score.team == game.upTeam, ledBefore = score.ledBefore }) game.scores
+                |> Standing.headline { wordsLeft = game.wordsLeft, later = (3 - game.round) * game.wordsTotal }
 
         landed score =
             score.gained > 0 && game.moment /= GameOver
@@ -1649,6 +1651,20 @@ scoreboard counted room game =
                 text ""
         , div [ classList [ ( "scores", True ), ( "many", List.length game.scores > 2 ) ], id "scores", Attr.attribute "data-count" (String.fromInt (List.length game.scores)) ] (List.map row game.scores)
         ]
+
+
+{-| How the points went, and what was worth saying about it.
+-}
+teamStory : RoomView -> GameView -> Html msg
+teamStory room game =
+    if List.any (\score -> score.total /= 0) game.scores then
+        div [ class "story", id "story" ]
+            [ Graph.view game.history
+            , Html.ul [] (Story.notes room.teamNames game.history |> List.map (\note -> Html.li [] [ text note ]))
+            ]
+
+    else
+        text ""
 
 
 lastTurn : RoomView -> GameView -> LastTurnView -> Html FrontendMsg
@@ -1753,6 +1769,7 @@ overScreen model room game =
             else
                 []
         , scores = \counted -> scoreboard counted room game
+        , story = teamStory room game
         }
 
 

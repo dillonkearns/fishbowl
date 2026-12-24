@@ -620,6 +620,7 @@ overScreen model room things =
 
             else
                 []
+        , story = text ""
         , scores = \counted -> scores counted Nothing room things
         }
 

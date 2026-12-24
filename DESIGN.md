@@ -308,15 +308,17 @@ Your own creature sits in a white circle in the top corner of your phone. Tappin
 ### Scoreboard
 Below the scores, one line says what the last turn got. A remarkable turn adds the medal for it and a short fact, but not the title's name, so the ending keeps its surprise.
 
-One line above the scores says what changed ("Lagoon takes the lead", "Lagoon is 1 behind"). A white "+n" pill hops up beside the name of the team that just scored, and its total swells once.
+One line above the scores says what changed ("Lagoon takes the lead back") or what the team that's up needs ("Lagoon needs 4 to catch up", and near the end "Coral needs 3 of the last 5 to win"). It goes quiet about a gap that can't be closed any more. A white "+n" pill hops up beside the name of the team that just scored, and its total swells once.
 
 ### The ending
 "And the winner is" stays up for 2.6 seconds while the scores count up together and the bowl is empty. Then the winner's colour fills the tank and the winning creatures bounce in the bowl. After about three seconds everybody gets a title, one at a time (see Titles). Then the winner comes back with every title listed, the best first. "Wins so far" appears from the second game.
 
+In Fishbowl the points for each team sit beside all of this as a graph: one line per team, in team colour with a navy outline, ending in a circle with its score. It draws itself once, in 2.4 seconds. Under it are up to three facts about the teams, such as a comeback or how often the lead changed hands. They follow the same rules as titles. In the last list they go below the titles.
+
 ### Titles
 Everybody gets one at the end of both games. The drawing and the title come up on Foam with "goes to", and 1.4 seconds later the tank fills with colour, the creature surfaces and says its line, and one plain sentence says why. The best are saved for last. Each takes 2.8 to 4 seconds, and "Show them all" skips to the end. In the next lobby the drawing is pinned to the creature's circle and the title sits under the name.
 
-Titles are deadpan. They may tease, but each is a true fact about the game, none says who was worst, and none gives away a word or an answer. They are never worth points.
+Titles are deadpan. They may tease, but each is a true fact about the game, none says who was worst, and none gives away an answer. A title may name its word, because by then Fishbowl is over. What gets said between turns never does. They are never worth points.
 
 ### Mute
 A 48px navy circle beside the Host capsule, only on screens that play sound.

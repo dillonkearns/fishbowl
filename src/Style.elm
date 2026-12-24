@@ -286,6 +286,18 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .gained { flex: none; background: var(--white); font-weight: 800; font-size: 20px; line-height: 1; padding: 5px 11px; border-radius: 999px; font-variant-numeric: tabular-nums; animation: gained .5s .15s var(--out) backwards; }
 .landed { display: inline-block; animation: landed .6s .4s var(--out); }
 .unread { visibility: hidden; }
+.story { display: grid; gap: 10px; }
+.story ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 21px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.graph { display: block; width: 100%; height: auto; overflow: visible; }
+.graph-edge, .graph-line { fill: none; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; }
+.graph-edge { stroke: var(--ink); stroke-width: 12; }
+.graph-line { stroke: var(--team); stroke-width: 6; }
+.graph path { animation: draw 2.4s var(--out); }
+.graph-end circle { fill: var(--team); stroke: var(--ink); stroke-width: 3; }
+.graph-end text { fill: var(--ink); font-size: 20px; font-weight: 800; }
+.graph-round { stroke: #0b254533; stroke-width: 2; }
+.graph-label { fill: var(--soft); font-size: 18px; font-weight: 600; }
+@keyframes draw { from { stroke-dashoffset: 1; } }
 .score { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--team); padding: 12px 30px 12px 26px; border-radius: 44px 34px 48px 32px / 38px 46px 34px 48px; }
 .score h2 { font-size: 24px; }
 .score p { font-weight: 600; font-size: 16px; display: flex; flex-wrap: wrap; column-gap: 12px; }

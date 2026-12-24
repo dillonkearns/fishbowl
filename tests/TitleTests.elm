@@ -46,7 +46,7 @@ turn id by times =
 
 
 type alias Facts =
-    { solved : List Solve, words : Dict Int { by : Int }, wordTimes : Dict Int Int, skips : Dict Int Int }
+    { solved : List Solve, words : Dict Int { by : Int, text : String }, wordTimes : Dict Int Int, skips : Dict Int Int }
 
 
 facts : List Solve -> Facts
@@ -180,7 +180,7 @@ fishbowlRules =
                 options =
                     Awards.fishbowlOptions two
                         { game
-                            | words = Dict.fromList [ ( 1, { by = 1 } ), ( 2, { by = 2 } ), ( 3, { by = 1 } ) ]
+                            | words = Dict.fromList [ ( 1, { by = 1, text = "Karaoke" } ), ( 2, { by = 2, text = "Karaoke" } ), ( 3, { by = 1, text = "Karaoke" } ) ]
                             , wordTimes = Dict.fromList [ ( 1, 3000 ), ( 2, 48000 ), ( 3, 9000 ) ]
                         }
             in
@@ -238,9 +238,9 @@ suite =
                 \_ ->
                     -- Both of them only got one word, but only 2 has nothing else.
                     Awards.assign (people 2)
-                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing }
-                        , { player = 2, title = EvilGenius, count = 1, other = Nothing }
-                        , { player = 1, title = MindReader, count = 1, other = Nothing }
+                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing, word = Nothing }
+                        , { player = 2, title = EvilGenius, count = 1, other = Nothing, word = Nothing }
+                        , { player = 1, title = MindReader, count = 1, other = Nothing, word = Nothing }
                         ]
                         |> List.map (\award -> ( award.player, award.title ))
                         |> List.sortBy Tuple.first
@@ -248,28 +248,28 @@ suite =
             , test "nobody gets the same title twice running if there's another" <|
                 \_ ->
                     Awards.assign (Dict.fromList [ ( 1, { cluesGiven = 1, shows = 0, title = Just EvilGenius } ) ])
-                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing }
-                        , { player = 1, title = MindReader, count = 1, other = Nothing }
+                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing, word = Nothing }
+                        , { player = 1, title = MindReader, count = 1, other = Nothing, word = Nothing }
                         ]
                         |> List.map .title
                         |> Expect.equal [ MindReader ]
             , test "but they keep it if it's the only one" <|
                 \_ ->
                     Awards.assign (Dict.fromList [ ( 1, { cluesGiven = 1, shows = 0, title = Just EvilGenius } ) ])
-                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing } ]
+                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing, word = Nothing } ]
                         |> List.map .title
                         |> Expect.equal [ EvilGenius ]
             , test "the best are saved for last" <|
                 \_ ->
                     Awards.assign (people 3)
-                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing }
-                        , { player = 2, title = MostlyHarmless, count = 1, other = Nothing }
+                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing, word = Nothing }
+                        , { player = 2, title = MostlyHarmless, count = 1, other = Nothing, word = Nothing }
                         ]
                         |> List.map .title
                         |> Expect.equal [ NoDrama, MostlyHarmless, EvilGenius ]
             , test "once goes without saying" <|
                 \_ ->
-                    List.map (\( title, count ) -> Titles.deed { count = count, other = "Sam" } title) [ ( PokerFace, 1 ), ( PokerFace, 3 ), ( Ghost, 1 ), ( Ghost, 2 ), ( KnowsTooMuch, 2 ) ]
+                    List.map (\( title, count ) -> Titles.deed { count = count, other = "Sam", word = Nothing } title) [ ( PokerFace, 1 ), ( PokerFace, 3 ), ( Ghost, 1 ), ( Ghost, 2 ), ( KnowsTooMuch, 2 ) ]
                         |> Expect.equal
                             [ "was the last one caught"
                             , "was the last one caught, 3 times"
@@ -277,6 +277,31 @@ suite =
                             , "wrote 2 answers nobody could place"
                             , "caught Sam twice"
                             ]
+            , test "the word itself, now that the game is over" <|
+                \_ ->
+                    let
+                        game =
+                            facts [ got { by = 1, turn = 1, round = 1, word = 7, into = 58, took = 20 } ]
+                    in
+                    { game | words = Dict.fromList [ ( 7, { by = 2, text = "Karaoke" } ) ], wordTimes = Dict.fromList [ ( 7, 20000 ) ] }
+                        |> Awards.fishbowlOptions (people 2)
+                        |> List.filter (\award -> List.member award.title [ EvilGenius, BuzzerBeater, TheCloser ])
+                        |> List.map (\award -> Titles.deed { count = award.count, other = "", word = award.word } award.title)
+                        |> Expect.equal
+                            [ "wrote “Karaoke”, which took longest: 20 seconds in all"
+                            , "got “Karaoke” with 2 seconds left"
+                            , "cracked “Karaoke”, which had taken 20 seconds"
+                            ]
+            , test "but not while people could still have to guess it" <|
+                \_ ->
+                    let
+                        game =
+                            facts (turn 1 1 [ 20, 58 ])
+                    in
+                    { game | words = Dict.fromList [ ( 10, { by = 2, text = "Karaoke" } ), ( 11, { by = 2, text = "Moonwalk" } ) ] }
+                        |> Awards.ofTurn 1 (people 2)
+                        |> Maybe.map (\award -> ( award.title, award.word ))
+                        |> Expect.equal (Just ( BuzzerBeater, Nothing ))
             , test "every title has its own name" <|
                 \_ -> List.map Titles.name Awards.all |> Set.fromList |> Set.size |> Expect.equal 27
             ]

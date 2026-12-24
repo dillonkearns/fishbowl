@@ -144,6 +144,7 @@ screen :
         , creatures : List Look
         , next : List (Html FrontendMsg)
         , scores : Maybe Int -> Html FrontendMsg
+        , story : Html FrontendMsg
         }
     -> Html FrontendMsg
 screen model room ending =
@@ -178,21 +179,22 @@ screen model room ending =
                 ]
 
         Cheering ->
-            winner []
+            winner [ ending.story ]
 
         Revealing { place, named } ->
             case List.drop place room.awards of
                 award :: _ ->
                     div [ class "between over" ]
                         [ reveal room named award
-                        , div [ class "between-side" ] [ ending.scores Nothing ]
+                        , div [ class "between-side" ] [ ending.scores Nothing, ending.story ]
                         ]
 
                 [] ->
                     winner []
 
         Done ->
-            winner [ awards room, winsSoFar room ]
+            -- Everybody has been looking at the story all through the titles.
+            winner [ awards room, winsSoFar room, ending.story ]
 
 
 reveal : RoomView -> Bool -> Award -> Html FrontendMsg
@@ -253,6 +255,7 @@ deed room award =
     Titles.deed
         { count = award.count
         , other = Ui.findPerson room award.other |> Maybe.map .name |> Maybe.withDefault "somebody"
+        , word = award.word
         }
         award.title
 

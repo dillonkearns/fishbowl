@@ -20,6 +20,7 @@ import Dict
 import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), TeamId, Theft, Turn, WordId)
 import Hats exposing (Hat)
 import Set exposing (Set)
+import Story
 import ThingsView exposing (ThingsView)
 
 
@@ -94,14 +95,18 @@ type alias GameView =
     , suggested : Maybe PlayerId
     , nextTurnMs : Int
     , last : Maybe LastTurnView
+
+    -- Everybody's points after each turn, once the game is over.
+    , history : List Story.Point
     , moment : Moment
     }
 
 
 {-| `gained` came from the turn being played, or else the one that just ended.
+`ledBefore` is about the time before that turn.
 -}
 type alias Score =
-    { team : TeamId, rounds : List Int, corrections : Int, total : Int, gained : Int }
+    { team : TeamId, rounds : List Int, corrections : Int, total : Int, gained : Int, ledBefore : Bool }
 
 
 type alias LastTurnView =
@@ -220,6 +225,14 @@ gameView session room game =
 
                 Nothing ->
                     Game.turnOf game.stage |> Maybe.map .id
+
+        history =
+            Story.history
+                { teams = List.length room.teamNames
+                , turns = game.turnCount
+                , corrections = Dict.toList game.adjustments
+                , solved = game.solved
+                }
     in
     { round = game.round
     , wordsLeft = List.length game.bowl
@@ -232,6 +245,7 @@ gameView session room game =
                 , corrections = Dict.get team game.adjustments |> Maybe.withDefault 0
                 , total = Game.teamScore team game
                 , gained = List.filter (\s -> Just s.turn == latestTurn && s.team == team) game.solved |> List.length
+                , ledBefore = Story.isLedBefore (Maybe.withDefault 0 latestTurn) team history
                 }
             )
             room.teamNames
@@ -268,6 +282,12 @@ gameView session room game =
                 }
             )
             game.lastTurn
+    , history =
+        if game.stage == Over then
+            history
+
+        else
+            []
     , moment =
         case game.stage of
             Between ->

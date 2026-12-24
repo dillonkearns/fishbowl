@@ -367,19 +367,19 @@ suite =
             ]
         , describe "The line above the scores"
             [ test "nothing before anybody scores" <|
-                \_ -> Standing.headline [ row "Coral" 0 0, row "Lagoon" 0 0 ] |> Expect.equal Nothing
+                \_ -> Standing.headline { wordsLeft = 10, later = 40 } [ row "Coral" 0 0, row "Lagoon" 0 0 ] |> Expect.equal Nothing
             , test "how far behind" <|
-                \_ -> Standing.headline [ row "Coral" 3 1, row "Lagoon" 5 0 ] |> Expect.equal (Just "Coral is 2 behind")
+                \_ -> Standing.headline { wordsLeft = 10, later = 40 } [ row "Coral" 3 1, row "Lagoon" 5 0 ] |> Expect.equal (Just "Coral is 2 behind")
             , test "a new leader" <|
-                \_ -> Standing.headline [ row "Coral" 3 0, row "Lagoon" 5 4 ] |> Expect.equal (Just "Lagoon takes the lead")
+                \_ -> Standing.headline { wordsLeft = 10, later = 40 } [ row "Coral" 3 0, row "Lagoon" 5 4 ] |> Expect.equal (Just "Lagoon takes the lead")
             , test "the first points aren't a comeback" <|
-                \_ -> Standing.headline [ row "Coral" 4 4, row "Lagoon" 0 0 ] |> Expect.equal (Just "Lagoon is 4 behind")
+                \_ -> Standing.headline { wordsLeft = 10, later = 40 } [ row "Coral" 4 4, row "Lagoon" 0 0 ] |> Expect.equal (Just "Lagoon is 4 behind")
             , test "level" <|
-                \_ -> Standing.headline [ row "Coral" 4 0, row "Lagoon" 4 3 ] |> Expect.equal (Just "All level at 4")
+                \_ -> Standing.headline { wordsLeft = 10, later = 40 } [ row "Coral" 4 0, row "Lagoon" 4 3 ] |> Expect.equal (Just "All level at 4")
             , test "level at the top with more teams" <|
-                \_ -> Standing.headline [ row "Coral" 4 0, row "Lagoon" 4 3, row "Kelp" 1 0 ] |> Expect.equal (Just "Coral and Lagoon are level")
+                \_ -> Standing.headline { wordsLeft = 10, later = 40 } [ row "Coral" 4 0, row "Lagoon" 4 3, row "Kelp" 1 0 ] |> Expect.equal (Just "Coral and Lagoon are level")
             , test "a leader with more teams" <|
-                \_ -> Standing.headline [ row "Coral" 6 0, row "Lagoon" 4 3, row "Kelp" 1 0 ] |> Expect.equal (Just "Coral leads by 2")
+                \_ -> Standing.headline { wordsLeft = 10, later = 40 } [ row "Coral" 6 0, row "Lagoon" 4 3, row "Kelp" 1 0 ] |> Expect.equal (Just "Coral leads by 2")
             ]
         , describe "What the shared screen hears"
             [ test "a new arrival's creature" <|
@@ -475,7 +475,7 @@ suite =
 
 row : String -> Int -> Int -> Standing.Row
 row name total gained =
-    { name = name, total = total, gained = gained }
+    { name = name, total = total, gained = gained, up = False, ledBefore = False }
 
 
 reading : Room
