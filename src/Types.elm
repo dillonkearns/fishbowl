@@ -35,6 +35,9 @@ type alias FrontendModel =
     , adding : Bool
     , watching : Bool
     , drafts : Dict PlayerId (List String)
+    , answerDrafts : Dict PlayerId String
+    , promptDraft : String
+    , openAnswer : Maybe Int
     , hostOpen : Bool
     , hostTab : HostTab
     , editing : Maybe PlayerId
@@ -72,6 +75,10 @@ type FrontendMsg
     | PressedAddPerson
     | PressedCancelAdd
     | TypedWord PlayerId Int String
+    | TypedPrompt String
+    | TypedAnswer PlayerId String
+    | PressedAnswer PlayerId
+    | PressedAnswerCard Int
     | PressedShare String
     | PressedHost
     | PickedHostTab HostTab
