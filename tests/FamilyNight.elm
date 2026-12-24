@@ -825,6 +825,8 @@ tests =
             , reads maya "awards" "Mind reader"
             , reads maya "awards" "Dillon's clues got 6 words"
             , reads maya "awards" "Bottom of the bowl"
+            , seesNoWords maya
+            , seesNoWords dillon
             , hasNo maya "wins"
             , tap dillon "play-again"
             , sees maya "1 win"
@@ -838,6 +840,24 @@ tests =
             , tap dillon "host-button"
             , tap dillon "end-turn"
             , reads maya "standing" "Lagoon is 1 behind"
+            ]
+        )
+    , gameNight "Guessed words stay secret between turns, but a mistake can still be fixed"
+        (\dillon maya _ ->
+            [ tap dillon "claim-clues"
+            , tap dillon "start-clock"
+            , tap dillon "got-it"
+            , tap dillon "host-button"
+            , tap dillon "end-turn"
+            , reads maya "last-turn" "Dillon got 1 word"
+            , seesNoWords maya
+            , hasNo maya "fix-words"
+            , reads maya "total-0" "1"
+
+            -- Folded away until somebody asks for it.
+            , dillon.checkView 200 (Query.find [ Selector.id "fix-words" ] >> Query.has [ Selector.tag "summary" ])
+            , tap dillon "take-back-0"
+            , reads maya "total-0" "0"
             ]
         )
     , gameNight "Switching from Fishbowl to Things keeps everybody in the room"

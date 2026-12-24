@@ -263,7 +263,7 @@ Big, soft and easy to hit without looking.
 
 ### Chips
 - **Player choice:** a creature and a name on translucent white. The chosen one is solid white with a 3px navy border. In the host panel, team chips use the team colour and keep it when chosen.
-- **Caught word:** Foam pill, 40px high. It has a small cross when it can be taken back.
+- **Caught word:** Foam pill, 44px high, with a small cross that puts it back in the bowl. Only behind "Fix a mistake", because Fishbowl is a memory game.
 
 ### Cards / Containers
 - **Tank:** team colour, swelling corners, 20 to 24px of padding, team name at the top left, creatures below.
@@ -298,7 +298,7 @@ When somebody joins, the shared screen shows them for 2.6 seconds on a tank that
 One line above the scores says what changed ("Lagoon takes the lead", "Lagoon is 1 behind"). A white "+n" pill hops up beside the name of the team that just scored, and its total swells once.
 
 ### The ending
-"And the winner is" stays up for 2.6 seconds while the scores count up together and the bowl is empty. Then the winner's colour fills the tank and the winning creatures bounce in the bowl. In Fishbowl, up to three awards follow, each a creature, a title and one plain sentence. Awards are never worth points. "Wins so far" appears from the second game.
+"And the winner is" stays up for 2.6 seconds while the scores count up together and the bowl is empty. Then the winner's colour fills the tank and the winning creatures bounce in the bowl. In Fishbowl, up to three awards follow, each a creature, a title and one plain sentence that never names a word. Awards are never worth points. "Wins so far" appears from the second game.
 
 ### Mute
 A 48px navy circle beside the Host capsule, only on screens that play sound.

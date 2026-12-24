@@ -76,6 +76,8 @@ screen ending =
             ]
 
 
+{-| No words are named, so they can still be a surprise another time.
+-}
 awards : RoomView -> List Award -> Html msg
 awards room given =
     let
@@ -116,11 +118,11 @@ awards room given =
                 FastestFins { players, words } ->
                     row "Fastest fins" players (\names -> names ++ ": " ++ Ui.plural words "word" "words" ++ " in one turn")
 
-                BottomOfTheBowl { word, by, ms } ->
-                    row "Bottom of the bowl" [ by ] (\name -> "“" ++ word ++ "” took " ++ howLong ms ++ ". " ++ name ++ " wrote it.")
+                BottomOfTheBowl { by, ms } ->
+                    row "Bottom of the bowl" [ by ] (\name -> Ui.possessive name ++ " word took " ++ howLong ms)
 
-                QuickCatch { word, by, ms } ->
-                    row "Quick catch" [ by ] (\name -> "“" ++ word ++ "” took " ++ howLong ms ++ ", from " ++ Ui.possessive name ++ " clue")
+                QuickCatch { by, ms } ->
+                    row "Quick catch" [ by ] (\name -> Ui.possessive name ++ " clue landed in " ++ howLong ms)
     in
     if List.isEmpty given then
         text ""

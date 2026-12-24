@@ -198,13 +198,27 @@ gameView session room game =
     , last =
         Maybe.map
             (\last ->
+                let
+                    canFix =
+                        last.turn.session == session || Game.isHost session room
+
+                    -- It's a memory game, so the words only go to phones that
+                    -- can still put one back.
+                    hidden word =
+                        if canFix && last.round == game.round then
+                            word
+
+                        else
+                            { word | text = "" }
+                in
                 { team = last.turn.team
                 , player = last.turn.player
                 , guessed =
                     List.filter (\s -> s.turn == last.turn.id && s.round == last.round) game.solved
                         |> List.reverse
                         |> List.filterMap (\s -> wordView game s.word)
-                , canFix = last.turn.session == session || Game.isHost session room
+                        |> List.map hidden
+                , canFix = canFix
                 , wordInPlay = last.inPlay /= Nothing
                 , sameRound = last.round == game.round
                 }

@@ -233,8 +233,11 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .round-points { white-space: nowrap; min-width: 5.1em; }
 .total { min-width: 1.15em; text-align: right; font-weight: 900; font-size: 76px; line-height: .95; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .last-turn { display: grid; gap: 12px; justify-items: start; }
+.fix-words summary { list-style: none; cursor: pointer; }
+.fix-words summary::-webkit-details-marker { display: none; }
+.fix-words p { margin: 12px 0 8px; font-size: 16px; }
 .caught-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.caught { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 16px; border-radius: 999px; background: #eafafb; font-weight: 600; }
+.caught { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 16px; border-radius: 999px; background: #eafafb; font-weight: 600; }
 .caught .icon { width: 16px; height: 16px; }
 .over-bowl { width: min(320px, 74vw); justify-self: center; }
 .winner { overflow-wrap: anywhere; animation: arrive .7s var(--out); }

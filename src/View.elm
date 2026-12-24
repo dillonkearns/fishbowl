@@ -1262,14 +1262,16 @@ lastTurn room game last =
         who =
             findPerson room last.player |> Maybe.map .name |> Maybe.withDefault (teamName room last.team)
 
-        word guess =
-            if last.canFix && last.sameRound then
-                button [ class "caught", onClick (Did (TakeBack guess.id)), Attr.attribute "aria-label" ("Take back " ++ guess.text) ] [ text guess.text, Icon.close ]
-
-            else
-                span [ class "caught" ] [ text guess.text ]
+        word index guess =
+            button
+                [ class "caught"
+                , id ("take-back-" ++ String.fromInt index)
+                , onClick (Did (TakeBack guess.id))
+                , Attr.attribute "aria-label" ("Put back " ++ guess.text)
+                ]
+                [ text guess.text, Icon.close ]
     in
-    div [ class "last-turn" ]
+    div [ class "last-turn", id "last-turn" ]
         [ h2 []
             [ text
                 (who
@@ -1284,13 +1286,19 @@ lastTurn room game last =
                        )
                 )
             ]
-        , if List.isEmpty last.guessed then
-            text ""
-
-          else
-            div [ class "caught-list" ] (List.map word last.guessed)
         , if last.canFix && last.wordInPlay && last.sameRound then
             button [ class "small", id "count-in-play", onClick (Did CountInPlay) ] [ text "Got one more at the buzzer" ]
+
+          else
+            text ""
+
+        -- It's a memory game, so nobody sees the words unless they ask.
+        , if last.canFix && last.sameRound && not (List.isEmpty last.guessed) then
+            Html.details [ class "fix-words", id "fix-words" ]
+                [ Html.summary [ class "small" ] [ text "Fix a mistake" ]
+                , p [] [ text "Tap a word to put it back in the bowl." ]
+                , div [ class "caught-list" ] (List.indexedMap word last.guessed)
+                ]
 
           else
             text ""

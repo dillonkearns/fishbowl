@@ -28,6 +28,7 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 - Lobby shows who is still writing. Each player picks a sea creature (a random free one is preselected; no two alike). Host sorts teams.
 - A skipped word comes back after all other words.
 - Words are hidden the moment time runs out, on every device.
+- Guessed words are never shown for review, between turns or in the awards. The host and the clue giver can open them to fix a mistake.
 - Scores show only between turns. During a turn, devices other than the clue giver's show time and words left.
 - The app alternates teams and suggests a player; this can be overridden.
 - Host controls work at any moment: pause, add or remove time, change points, undo, end a turn, move to any round, and hand host to another phone. No state may be terminal.
