@@ -49,6 +49,10 @@ type alias FrontendModel =
     , arrivals : List PlayerId
     , arrivalFrom : Int
 
+    -- Creatures showing off at the edge of the screen during a game, and when
+    -- each one popped up.
+    , audience : List { player : PlayerId, from : Int }
+
     -- When this phone saw the game end, until it has counted
     -- up the scores and given everybody a title.
     , finaleFrom : Maybe Int

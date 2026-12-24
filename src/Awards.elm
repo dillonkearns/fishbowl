@@ -1,4 +1,4 @@
-module Awards exposing (Award, Title(..), all, assign, fishbowl, fishbowlOptions, things, thingsOptions)
+module Awards exposing (Award, Title(..), all, assign, fishbowl, fishbowlOptions, ofTurn, things, thingsOptions)
 
 {-| A title for everybody at the end of a game. They are worth nothing, and each
 is a plain fact about the game, so nobody can argue with one. A few are teasing,
@@ -127,6 +127,35 @@ fishbowl people game =
 
     else
         assign people (fishbowlOptions people game)
+
+
+{-| The most remarkable thing about one turn, for the shared screen to mention
+before the next one. Most turns aren't, and then it says nothing.
+-}
+ofTurn : Int -> People p -> Fishbowl g s w -> Maybe Award
+ofTurn turn people game =
+    let
+        during =
+            List.filter (\s -> s.turn == turn) game.solved
+
+        turnSizes =
+            List.filterMap (\s -> Maybe.map (always s.turn) s.by) game.solved |> tally
+
+        -- Being best so far means nothing until somebody else has had a go.
+        record =
+            Dict.remove turn turnSizes
+                |> Dict.values
+                |> List.maximum
+                |> Maybe.map (\before -> List.length during > before)
+                |> Maybe.withDefault False
+
+        worthSaying award =
+            List.member award.title [ SlowBurn, BuzzerBeater, OnARoll, TheCloser ] || (award.title == FastestFins && record)
+    in
+    fishbowlOptions people { game | solved = during }
+        |> List.filter worthSaying
+        |> List.sortBy (.title >> rank)
+        |> List.head
 
 
 things : People p -> Things s r -> List Award

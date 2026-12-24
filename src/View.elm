@@ -375,6 +375,11 @@ roomScreen model room =
             , corner model room
             , entrance model room
             ]
+        , if clueTurn == Nothing then
+            audience model room
+
+          else
+            text ""
         , if model.hostOpen && room.isHost then
             hostPanel model room
 
@@ -406,31 +411,104 @@ entrance model room =
         )
 
 
-{-| The way into the host controls, in the same place on every screen, with the
-sound switch beside it on any screen that makes sounds.
+{-| Creatures that pop up along the bottom edge when their people tap them.
+Everybody has their own spot, so two at once don't cover each other.
+-}
+audience : FrontendModel -> RoomView -> Html FrontendMsg
+audience model room =
+    let
+        spot index =
+            String.fromFloat (100 * (toFloat index + 0.5) / toFloat (List.length room.people)) ++ "%"
+
+        guessing =
+            case Maybe.map .moment room.game of
+                Just (Guessing _) ->
+                    True
+
+                _ ->
+                    False
+
+        pop index person =
+            List.filter (\one -> one.player == person.id) model.audience
+                |> List.head
+                |> Maybe.map
+                    (\one ->
+                        -- A new key starts the movement from the top.
+                        ( String.fromInt person.id ++ "-" ++ String.fromInt one.from
+                        , div [ class "peek showing-off", Attr.style "left" (spot index) ]
+                            [ Creature.wearing person
+                            , span [ class "peek-name" ] [ text person.name ]
+                            ]
+                        )
+                    )
+    in
+    if List.isEmpty model.audience then
+        text ""
+
+    else
+        Html.Keyed.node "div" [ classList [ ( "audience", True ), ( "by-the-bowl", guessing ) ], id "audience" ] (List.indexedMap pop room.people |> List.filterMap identity)
+
+
+{-| Everybody's own creature stays on their phone all game, to tap whenever they
+aren't the ones guessing. In the lobby they tap it in its tank instead.
+-}
+myCreatures : FrontendModel -> RoomView -> List (Html FrontendMsg)
+myCreatures model room =
+    let
+        givingCluesHere =
+            case Maybe.map .moment room.game of
+                Just (Guessing turn) ->
+                    turn.mine
+
+                _ ->
+                    False
+
+        creature mine =
+            button
+                [ classList
+                    [ ( "my-creature", True )
+                    , ( "showing-off", List.any (\one -> one.player == mine.id) model.audience )
+                    ]
+                , id ("my-creature-" ++ String.fromInt mine.id)
+                , onClick (Did (ShowOff mine.id))
+                , Attr.attribute "aria-label" ("Make " ++ possessive mine.name ++ " creature show off")
+                ]
+                [ Creature.wearing mine ]
+    in
+    if (room.game == Nothing && room.things == Nothing) || givingCluesHere then
+        []
+
+    else
+        List.filter .mayShowOff room.mine |> List.take 3 |> List.map creature
+
+
+{-| Your creature, the sound switch on any screen that makes sounds, and the way
+into the host controls, in the same place on every screen.
 -}
 corner : FrontendModel -> RoomView -> Html FrontendMsg
 corner model room =
     div [ class "corners" ]
-        [ if room.isHost && not model.hostOpen || model.watching then
-            button
-                [ class "corner sound"
-                , id "mute"
-                , onClick PressedMute
-                , Ui.pressed model.muted
-                , Attr.attribute "aria-label" "Mute"
-                ]
-                [ if model.muted then
-                    Icon.soundOff
+        (myCreatures model room
+            ++ [ if room.isHost && not model.hostOpen || model.watching then
+                    button
+                        [ class "corner sound"
+                        , id "mute"
+                        , onClick PressedMute
+                        , Ui.pressed model.muted
+                        , Attr.attribute "aria-label" "Mute"
+                        ]
+                        [ if model.muted then
+                            Icon.soundOff
 
-                  else
-                    Icon.soundOn
-                ]
+                          else
+                            Icon.soundOn
+                        ]
 
-          else
-            text ""
-        , hostCorner model room
-        ]
+                 else
+                    text ""
+               , hostCorner model room
+               ]
+        )
 
 
 hostCorner : FrontendModel -> RoomView -> Html FrontendMsg
@@ -1190,6 +1268,7 @@ hostSetup model room stillWriting =
             [ span [] [ text "Team behind starts each round" ], span [ class "knob" ] [] ]
         ]
 
+
 stepper : String -> String -> Int -> ( Int, Int ) -> (Int -> Action) -> Html FrontendMsg
 stepper key label value ( least, most ) change =
     div [ class "stepper" ]
@@ -1222,7 +1301,8 @@ gameScreen model room game =
             overScreen model room game
 
 
-{-| Read from across the room: seconds, words left, and nothing else.
+{-| Read from across the room: seconds, words got this turn, words left, and
+nothing else.
 -}
 displayScreen : FrontendModel -> RoomView -> GameView -> TurnView -> Html FrontendMsg
 displayScreen model room game turn =
@@ -1232,22 +1312,30 @@ displayScreen model room game turn =
 
         paused =
             isPaused turn.clock
+
+        -- A new number is a new key, so it lands with a small bounce.
+        count key number label =
+            div [ class "display-tally" ]
+                [ Html.Keyed.node "span"
+                    [ class "display-count", id key ]
+                    [ ( String.fromInt number, span [ class "landed" ] [ text (String.fromInt number) ] ) ]
+                , span [] [ text label ]
+                ]
     in
     div [ classList [ ( "display", True ), ( teamClass turn.team, True ), ( "hurry", left <= 10000 && not paused ) ] ]
         [ water left
         , div [ class "display-numbers" ]
             [ bigSeconds left
             , div [ class "display-words" ]
-                [ span [ class "display-count", id "words-left" ] [ text (String.fromInt game.wordsLeft) ]
-                , span []
-                    [ text
-                        (if game.wordsLeft == 1 then
-                            "word left"
+                [ count "words-guessed" (guessedBy turn.team game) "guessed"
+                , count "words-left"
+                    game.wordsLeft
+                    (if game.wordsLeft == 1 then
+                        "word left"
 
-                         else
-                            "words left"
-                        )
-                    ]
+                     else
+                        "words left"
+                    )
                 ]
             ]
         , if paused then
@@ -1266,6 +1354,13 @@ displayScreen model room game turn =
                 }
             ]
         ]
+
+
+{-| How many words a team got in the turn being played, or the last one.
+-}
+guessedBy : TeamId -> GameView -> Int
+guessedBy team game =
+    List.filter (\score -> score.team == team) game.scores |> List.map .gained |> List.sum
 
 
 {-| The team's colour fills the whole screen and drains away with the clock.
@@ -1309,6 +1404,8 @@ isPaused clock =
             False
 
 
+{-| Made for a laptop across the room: who's up, the scores, and little else.
+-}
 betweenScreen : RoomView -> GameView -> Maybe TurnView -> Html FrontendMsg
 betweenScreen room game claimed =
     let
@@ -1318,8 +1415,6 @@ betweenScreen room game claimed =
                     findPerson room turn.player
 
                 Nothing ->
-                    -- A phone that belongs to someone on the team that's up
-                    -- suggests its owner.
                     findPerson room game.suggested
 
         name =
@@ -1333,37 +1428,36 @@ betweenScreen room game claimed =
                 _ ->
                     False
 
+        -- Nobody needs the rule again until it changes.
         newRound =
-            keepsGoing || Maybe.map .sameRound game.last == Just False
+            keepsGoing || Maybe.map .sameRound game.last /= Just True
 
-        -- When the round changes, the new rule is the news. Otherwise it's
-        -- whose turn it is.
-        ( roundHeading, nameHeading ) =
-            if newRound then
-                ( h1, h2 )
-
-            else
-                ( h2, h1 )
-    in
-    div [ classList [ ( "between", True ), ( "new-round", newRound ) ] ]
-        [ div [ class ("up-next " ++ teamClass game.upTeam), id "up-next" ]
-            [ div [ class "up-round" ]
-                [ roundHeading [] [ text ("Round " ++ String.fromInt game.round ++ ": " ++ roundTitle game.round) ]
-                , p [] [ text (roundRule game.round) ]
-                ]
-            , case player of
-                Just person ->
-                    div [ class "up-creature" ] [ div [ class "bob" ] [ Creature.wearing person ] ]
+        time =
+            case claimed of
+                Just turn ->
+                    Game.remainingMs 0 turn.clock
 
                 Nothing ->
+                    game.nextTurnMs
+    in
+    div [ classList [ ( "between turns", True ), ( "new-round", newRound ) ] ]
+        [ div [ class ("up-next " ++ teamClass game.upTeam), id "up-next" ]
+            [ div [ class "up-round" ]
+                [ h2 [] [ text ("Round " ++ String.fromInt game.round ++ ": " ++ roundTitle game.round) ]
+                , if newRound then
+                    p [] [ text (roundRule game.round) ]
+
+                  else
                     text ""
-            , nameHeading [ class "up-name" ]
+                ]
+            , roster room game.upTeam player (claimed == Nothing)
+            , h1 [ class ("up-name " ++ nameSize name), id "up-name" ]
                 [ text
                     (if keepsGoing then
                         name ++ " keeps going"
 
                      else if claimed /= Nothing then
-                        name ++ " is about to start"
+                        name ++ " is starting"
 
                      else
                         name ++ " is up"
@@ -1372,42 +1466,25 @@ betweenScreen room game claimed =
             , p [ class "up-team" ]
                 [ text
                     (teamName room game.upTeam
-                        ++ " guesses. "
-                        ++ (case claimed of
-                                Just turn ->
-                                    seconds (Game.remainingMs 0 turn.clock)
+                        ++ " guesses, "
+                        ++ (if time == Game.turnLengthMs then
+                                ""
 
-                                Nothing ->
-                                    seconds game.nextTurnMs
+                            else
+                                seconds time ++ " seconds, "
                            )
-                        ++ " seconds, "
                         ++ plural game.wordsLeft "word" "words"
-                        ++ "."
+                        ++ " left"
                     )
                 ]
             , if keepsGoing then
                 text ""
 
+              else if claimed /= Nothing then
+                button [ class "secondary", id "claim-clues", onClick (Did ClaimClues) ] [ text "Start here instead" ]
+
               else
-                button
-                    [ class
-                        (if claimed == Nothing then
-                            "primary"
-
-                         else
-                            "secondary"
-                        )
-                    , id "claim-clues"
-                    , onClick (Did ClaimClues)
-                    ]
-                    [ text
-                        (if claimed == Nothing then
-                            "Give clues on this phone"
-
-                         else
-                            "Use this phone instead"
-                        )
-                    ]
+                startTurn room player
             ]
         , div [ class "between-side" ]
             [ scoreboard Nothing room game
@@ -1419,6 +1496,99 @@ betweenScreen room game claimed =
                     text ""
             ]
         ]
+
+
+{-| The words show up on whichever phone starts the turn, so the big button is
+on the phone of the person who's up. Any other phone still can, in case theirs
+is out of reach.
+-}
+startTurn : RoomView -> Maybe Person -> Html FrontendMsg
+startTurn room player =
+    let
+        here =
+            Maybe.map (isMine room) player |> Maybe.withDefault False
+
+        big label =
+            button [ class "primary go", id "claim-clues", onClick (Did ClaimClues) ]
+                [ span [] [ text label ]
+                , span [ class "under" ] [ text "The words will show here" ]
+                ]
+    in
+    case player of
+        Just person ->
+            if here && List.length room.mine == 1 then
+                big "Start my turn"
+
+            else if here || not person.here then
+                big ("Start " ++ possessive person.name ++ " turn")
+
+            else
+                div [ class "start-where" ]
+                    [ p [ id "start-where" ] [ text (person.name ++ ", start on your phone") ]
+                    , button [ class "quiet", id "claim-clues", onClick (Did ClaimClues) ] [ text "Or start here" ]
+                    ]
+
+        Nothing ->
+            big "Start the turn"
+
+
+{-| Everybody on the team that's up, with whoever is giving clues out in front.
+Tapping somebody else swaps them in.
+-}
+roster : RoomView -> TeamId -> Maybe Person -> Bool -> Html FrontendMsg
+roster room team player open =
+    let
+        up person =
+            Maybe.map .id player == Just person.id
+
+        teammates =
+            List.filter (\person -> person.team == team) room.people
+
+        one person =
+            button
+                [ classList [ ( "mate", True ), ( "up", up person ) ]
+                , id ("pick-" ++ String.fromInt person.id)
+                , onClick (Did (PickClueGiver person.id))
+                , disabled (not open)
+                , Ui.pressed (up person)
+                ]
+                [ span [ class "mate-bubble" ] [ span [ class "bob" ] [ Creature.wearing person ] ]
+                , span [ class "mate-name" ] [ text person.name ]
+                ]
+    in
+    div [ class "roster-holder" ]
+        [ Html.Keyed.node "div"
+            [ class "roster", Attr.attribute "role" "group", Attr.attribute "aria-label" "Who's giving clues" ]
+            (case List.partition up teammates of
+                ( front, others ) ->
+                    List.map (\person -> ( String.fromInt person.id, one person )) front
+                        ++ (if List.isEmpty others then
+                                []
+
+                            else
+                                [ ( "mates", div [ class "mates" ] (List.map one others) ) ]
+                           )
+            )
+        , if open && List.length teammates > 1 then
+            p [ class "roster-hint" ] [ text "Tap a teammate to swap" ]
+
+          else
+            text ""
+        ]
+
+
+{-| So that "is up" stays on the same line for most names.
+-}
+nameSize : String -> String
+nameSize name =
+    if String.length name <= 7 then
+        "name-short"
+
+    else if String.length name <= 12 then
+        "name-medium"
+
+    else
+        "name-long"
 
 
 {-| While the scores are being counted up, `counted` is how far they have got.
@@ -1444,20 +1614,24 @@ scoreboard counted room game =
                           else
                             text ""
                         ]
-                    , p [ classList [ ( "unread", counted /= Nothing ) ] ]
-                        (List.map (\part -> span [ class "round-points" ] [ text part ])
-                            (List.indexedMap (\i points -> "Round " ++ String.fromInt (i + 1) ++ ": " ++ String.fromInt points) (List.take game.round score.rounds)
-                                ++ (if score.corrections == 0 then
-                                        []
+                    , if game.moment /= GameOver then
+                        text ""
 
-                                    else if score.corrections > 0 then
-                                        [ "Fixes: +" ++ String.fromInt score.corrections ]
+                      else
+                        p [ classList [ ( "unread", counted /= Nothing ) ] ]
+                            (List.map (\part -> span [ class "round-points" ] [ text part ])
+                                (List.indexedMap (\i points -> "Round " ++ String.fromInt (i + 1) ++ ": " ++ String.fromInt points) (List.take game.round score.rounds)
+                                    ++ (if score.corrections == 0 then
+                                            []
 
-                                    else
-                                        [ "Fixes: " ++ String.fromInt score.corrections ]
-                                   )
+                                        else if score.corrections > 0 then
+                                            [ "Fixes: +" ++ String.fromInt score.corrections ]
+
+                                        else
+                                            [ "Fixes: " ++ String.fromInt score.corrections ]
+                                       )
+                                )
                             )
-                        )
                     ]
                 , div [ classList [ ( "total", True ), ( "landed", landed score ) ], id ("total-" ++ String.fromInt score.team) ]
                     [ text (String.fromInt (Finale.shown counted score.total)) ]
@@ -1473,7 +1647,7 @@ scoreboard counted room game =
 
             _ ->
                 text ""
-        , div [ classList [ ( "scores", True ), ( "many", List.length game.scores > 2 ) ], id "scores" ] (List.map row game.scores)
+        , div [ classList [ ( "scores", True ), ( "many", List.length game.scores > 2 ) ], id "scores", Attr.attribute "data-count" (String.fromInt (List.length game.scores)) ] (List.map row game.scores)
         ]
 
 
@@ -1493,19 +1667,35 @@ lastTurn room game last =
                 [ text guess.text, Icon.close ]
     in
     div [ class "last-turn", id "last-turn" ]
-        [ h2 []
-            [ text
-                (who
-                    ++ " got "
-                    ++ plural (List.length last.guessed) "word" "words"
-                    ++ (if List.any (\score -> score.team == last.team && score.gained > List.length last.guessed) game.scores then
-                            -- The rest were before the bowl filled up again.
-                            " this round"
+        [ div [ class "last-news" ]
+            [ case last.remark of
+                Just { title } ->
+                    div [ class "last-medal" ] [ Medal.view title ]
 
-                        else
-                            ""
-                       )
-                )
+                Nothing ->
+                    text ""
+            , div []
+                [ h2 []
+                    [ text
+                        (who
+                            ++ " got "
+                            ++ plural (List.length last.guessed) "word" "words"
+                            ++ (if List.any (\score -> score.team == last.team && score.gained > List.length last.guessed) game.scores then
+                                    -- The rest were before the bowl filled up again.
+                                    " this round"
+
+                                else
+                                    ""
+                               )
+                        )
+                    ]
+                , case last.remark of
+                    Just { title, count } ->
+                        p [ id "remark" ] [ text (Titles.remark { count = count } title) ]
+
+                    Nothing ->
+                        text ""
+                ]
             ]
         , if last.canFix && last.wordInPlay && last.sameRound then
             button [ class "small", id "count-in-play", onClick (Did CountInPlay) ] [ text "Got one more at the buzzer" ]
@@ -1573,30 +1763,17 @@ overScreen model room game =
 readyScreen : RoomView -> GameView -> TurnView -> Html FrontendMsg
 readyScreen room game turn =
     let
-        chip person =
-            button
-                [ classList [ ( "chip", True ), ( teamClass person.team, True ), ( "chosen", Just person.id == turn.player ) ]
-                , id ("pick-" ++ String.fromInt person.id)
-                , onClick (Did (PickClueGiver person.id))
-                , Attr.attribute "aria-pressed"
-                    (if Just person.id == turn.player then
-                        "true"
-
-                     else
-                        "false"
-                    )
-                ]
-                [ Creature.wearing person, text person.name ]
+        player =
+            findPerson room turn.player
     in
     div [ class ("ready " ++ teamClass turn.team) ]
         [ div [ class "ready-words" ]
             [ h2 [] [ text ("Round " ++ String.fromInt game.round ++ ": " ++ roundTitle game.round) ]
-            , p [] [ text (roundRule game.round) ]
+            , p [ class "lead" ] [ text (roundRule game.round) ]
             ]
         , div [ class "ready-who" ]
-            [ h2 [] [ text "Who's giving clues?" ]
-            , div [ class "chips" ] (List.sortBy (\person -> ( modBy 4 (person.team - turn.team), person.id )) room.people |> List.map chip)
-            , readyCreature room turn
+            [ roster room turn.team player True
+            , h1 [ class "ready-name" ] [ text ((Maybe.map .name player |> Maybe.withDefault (teamName room turn.team)) ++ ", you're up") ]
             ]
         , div [ class "ready-go" ]
             [ button [ class "primary giant", id "start-clock", onClick (Did StartClock) ]

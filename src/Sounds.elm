@@ -52,6 +52,8 @@ encode sound =
             named "finale" []
 
 
+{-| A screen that was away for a while hears only a few voices, not a crowd.
+-}
 between : { shared : Bool } -> RoomView -> RoomView -> List Sound
 between { shared } before after =
     if shared && before.code == after.code then
@@ -77,6 +79,7 @@ people before after =
                     Just (Voice person.emblem 0)
         )
         after.people
+        |> List.take 3
 
 
 {-| The thief can't resist saying something.

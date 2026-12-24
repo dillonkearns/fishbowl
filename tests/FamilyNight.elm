@@ -336,6 +336,24 @@ notInTheBowl phone creatures =
         )
 
 
+isPicked : Phone -> Int -> Bool -> Step
+isPicked phone player picked =
+    phone.checkView 200
+        (Query.find [ Selector.id ("pick-" ++ String.fromInt player) ]
+            >> Query.has
+                [ Selector.attribute
+                    (Html.Attributes.attribute "aria-pressed"
+                        (if picked then
+                            "true"
+
+                         else
+                            "false"
+                        )
+                    )
+                ]
+        )
+
+
 {-| The team colour fills the whole screen and drains down it with the clock.
 -}
 waterIsFalling : Phone -> Step
@@ -752,6 +770,62 @@ tests =
             [ tap maya "claim-clues"
             , tap maya "start-clock"
             , opensPhone "maya" link handheld (\reloaded -> [ seesOneWord reloaded, tap reloaded "got-it", reads maya "words-left" "1" ])
+            ]
+        )
+    , gameNight "Who's up can be seen and changed before anybody starts"
+        (\dillon maya link ->
+            [ opensPhone "sam" link handheld <|
+                \sam ->
+                    [ T.group (joins sam "Sam")
+                    , reads dillon "up-name" "Dillon is up"
+                    , isPicked sam 1 True
+                    , isPicked sam 3 False
+                    , hasNo sam "pick-2"
+
+                    -- The words belong on the phone of whoever is up.
+                    , reads dillon "claim-clues" "Start my turn"
+                    , reads sam "start-where" "Dillon"
+                    , tap sam "pick-3"
+                    , T.group (List.map (\phone -> reads phone "up-name" "Sam is up") [ dillon, maya, sam ])
+                    , isPicked dillon 3 True
+                    , reads sam "claim-clues" "Start my turn"
+                    , reads dillon "start-where" "Sam"
+                    , tap sam "claim-clues"
+                    , reads dillon "up-name" "Sam"
+                    , tap sam "start-clock"
+                    , seesOneWord sam
+                    , seesNoWords dillon
+                    ]
+            ]
+        )
+    , gameNight "The display counts the words a team is getting"
+        (\dillon maya _ ->
+            [ tap dillon "claim-clues"
+            , tap dillon "start-clock"
+            , reads maya "words-guessed" "0"
+            , tap dillon "got-it"
+            , reads maya "words-guessed" "1"
+            , reads maya "words-left" "1"
+            ]
+        )
+    , gameNight "Creatures can show off from the side while the other team guesses"
+        (\dillon maya link ->
+            [ opensPhone "tablet" link duo <|
+                \tablet ->
+                    [ tap tablet "watch"
+                    , has dillon "my-creature-1"
+                    , has maya "my-creature-2"
+                    , tap dillon "claim-clues"
+                    , tap dillon "start-clock"
+                    , hasNo dillon "my-creature-1"
+                    , tap maya "my-creature-2"
+                    , reads tablet "audience" "Maya"
+
+                    -- Nothing gets between the clue giver and the word.
+                    , hasNo dillon "audience"
+                    , waits 3
+                    , doesNotSee tablet "Maya"
+                    ]
             ]
         )
     , gameNight "Skipping, and taking back a mistaken tap"

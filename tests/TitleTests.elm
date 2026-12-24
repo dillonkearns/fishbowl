@@ -92,6 +92,36 @@ everybodyOnce count awards =
     List.map .player awards |> List.sort |> Expect.equal (List.range 1 count)
 
 
+{-| What gets said straight after a turn.
+-}
+remarks : List Test
+remarks =
+    let
+        after id solved =
+            Awards.ofTurn id (people 2) (facts solved) |> Maybe.map (\award -> ( award.title, award.count ))
+    in
+    [ test "a word right at the end" <|
+        \_ -> after 1 (turn 1 1 [ 20, 58 ]) |> Expect.equal (Just ( BuzzerBeater, 2 ))
+    , test "three in a hurry" <|
+        \_ -> after 2 (turn 1 1 [ 5, 15, 30, 45 ] ++ turn 2 2 [ 20, 24, 28 ]) |> Expect.equal (Just ( OnARoll, 8 ))
+    , test "beating every turn before it" <|
+        \_ -> after 2 (turn 1 1 [ 5, 20 ] ++ turn 2 2 [ 5, 20, 40 ]) |> Expect.equal (Just ( FastestFins, 3 ))
+    , test "the first turn isn't a record" <|
+        \_ -> after 1 (turn 1 1 [ 5, 20, 40 ]) |> Expect.equal Nothing
+    , test "matching the best isn't a record" <|
+        \_ -> after 2 (turn 1 1 [ 5, 20, 40 ] ++ turn 2 2 [ 5, 20, 40 ]) |> Expect.equal Nothing
+    , test "only about the turn that just ended" <|
+        \_ -> after 2 (turn 1 1 [ 20, 58 ] ++ turn 2 2 [ 10 ]) |> Expect.equal Nothing
+    , test "a turn with nothing in it goes unmentioned" <|
+        \_ -> after 2 (turn 1 1 [ 20, 58 ]) |> Expect.equal Nothing
+    , test "every remark has something to say" <|
+        \_ ->
+            [ SlowBurn, BuzzerBeater, OnARoll, TheCloser, FastestFins ]
+                |> List.filter (Titles.remark { count = 1 } >> (==) "")
+                |> Expect.equal []
+    ]
+
+
 noRepeats : List Award -> Expect.Expectation
 noRepeats awards =
     let
@@ -195,6 +225,7 @@ suite : Test
 suite =
     describe "Titles"
         [ describe "Fishbowl" fishbowlRules
+        , describe "Remarks between turns" remarks
         , describe "Things" thingsRules
         , describe "Sharing them out"
             [ test "everybody gets exactly one, even in a crowd with little to go on" <|

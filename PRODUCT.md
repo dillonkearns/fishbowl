@@ -29,8 +29,10 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 - A skipped word comes back after all other words.
 - Words are hidden the moment time runs out, on every device.
 - Guessed words are never shown for review, between turns or in the titles. The host and the clue giver can open them to fix a mistake.
-- Scores show only between turns. During a turn, devices other than the clue giver's show time and words left.
-- The app alternates teams and suggests a player; this can be overridden.
+- Scores show only between turns. During a turn, devices other than the clue giver's show time, words guessed this turn and words left.
+- The app alternates teams and suggests a player. Between turns every screen shows the whole team with that player out in front, and tapping a teammate on any phone swaps them in.
+- After a turn, the shared screen can remark on it (a word at the buzzer, a record), without giving away a word.
+- Anyone can make their creature show off at any time, except while their own team is guessing.
 - Host controls work at any moment: pause, add or remove time, change points, undo, end a turn, move to any round, and hand host to another phone. No state may be terminal.
 - The host picks the game in the lobby, before anyone writes, and can switch after a game with everyone still in the room.
 - Things needs three people. The judge rotates, anyone can take over before the prompt is picked, and a host can move judging to another phone at any time.

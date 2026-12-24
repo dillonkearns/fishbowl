@@ -69,6 +69,7 @@ init url key =
       , muted = False
       , arrivals = []
       , arrivalFrom = 0
+      , audience = []
       , finaleFrom = Nothing
       , renaming = Nothing
       }
@@ -101,7 +102,7 @@ openFromUrl url =
 
 subscriptions : Model -> Subscription FrontendOnly FrontendMsg
 subscriptions model =
-    if View.runningUntil model /= Nothing || model.finaleFrom /= Nothing || not (List.isEmpty model.arrivals) then
+    if View.runningUntil model /= Nothing || model.finaleFrom /= Nothing || not (List.isEmpty model.arrivals) || not (List.isEmpty model.audience) then
         Effect.Time.every (Duration.milliseconds 50) Ticked
 
     else
@@ -338,6 +339,7 @@ moveTo now model =
 
                     else
                         model.arrivalFrom
+                , audience = List.filter (\one -> now - one.from < audienceMs) model.audience
                 , finaleFrom = finaleFrom
             }
     in
@@ -452,6 +454,22 @@ receive room now asItWas =
             else
                 []
 
+        -- In the lobby they do it in their tanks.
+        audience =
+            case ( before, inLobby room ) of
+                ( Just old, False ) ->
+                    let
+                        poppedUp =
+                            List.filter (\person -> List.any (\was -> was.id == person.id && was.shows < person.shows) old.people) room.people
+                                |> List.map .id
+                                |> List.take 3
+                    in
+                    List.filter (\one -> not (List.member one.player poppedUp)) model.audience
+                        ++ List.map (\id -> { player = id, from = now }) poppedUp
+
+                _ ->
+                    []
+
         next =
             { model
                 | room = InRoom room
@@ -474,6 +492,7 @@ receive room now asItWas =
                     else
                         model.creature
                 , arrivals = arrivals
+                , audience = audience
                 , arrivalFrom =
                     if List.isEmpty model.arrivals then
                         now
@@ -628,6 +647,13 @@ isOver room =
 arrivalMs : Int
 arrivalMs =
     2600
+
+
+{-| How long a creature shows off for. The `peek` movement takes this long too.
+-}
+audienceMs : Int
+audienceMs =
+    2400
 
 
 replaceAt : Int -> a -> Int -> a -> a
