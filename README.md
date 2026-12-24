@@ -32,6 +32,17 @@ elm-test --compiler $(which lamdera)
 - `tests/FamilyNight.elm` plays whole games with several phones connected to one server. To step
   through those games and see every phone's screen, run `lamdera live` and open `/tests/FamilyNight.elm`.
 
+## Deploy it
+
+The live app runs `main`. From `main`, with everything committed:
+
+```bash
+lamdera deploy
+```
+
+This checks the data upgrade, then pushes `main` to Lamdera. From any other branch it makes a separate
+preview app instead. Deploying reloads everybody's phone, so do it between games.
+
 ## Where things are
 
 - `src/Game.elm`: the room and every rule of Fishbowl, as plain functions.
