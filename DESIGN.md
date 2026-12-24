@@ -298,7 +298,12 @@ When somebody joins, the shared screen shows them for 2.6 seconds on a tank that
 One line above the scores says what changed ("Lagoon takes the lead", "Lagoon is 1 behind"). A white "+n" pill hops up beside the name of the team that just scored, and its total swells once.
 
 ### The ending
-"And the winner is" stays up for 2.6 seconds while the scores count up together and the bowl is empty. Then the winner's colour fills the tank and the winning creatures bounce in the bowl. In Fishbowl, up to three awards follow, each a creature, a title and one plain sentence that never names a word. Awards are never worth points. "Wins so far" appears from the second game.
+"And the winner is" stays up for 2.6 seconds while the scores count up together and the bowl is empty. Then the winner's colour fills the tank and the winning creatures bounce in the bowl. After about three seconds everybody gets a title, one at a time (see Titles). Then the winner comes back with every title listed, the best first. "Wins so far" appears from the second game.
+
+### Titles
+Everybody gets one at the end of both games. The drawing and the title come up on Foam with "goes to", and 1.4 seconds later the tank fills with colour, the creature surfaces and says its line, and one plain sentence says why. The best are saved for last. Each takes 2.8 to 4 seconds, and "Show them all" skips to the end. In the next lobby the drawing is pinned to the creature's circle and the title sits under the name.
+
+Titles are deadpan. They may tease, but each is a true fact about the game, none says who was worst, and none gives away a word or an answer. They are never worth points.
 
 ### Mute
 A 48px navy circle beside the Host capsule, only on screens that play sound.
@@ -312,7 +317,7 @@ For the last ten seconds the digits pulse once a second. Movements that respond 
 
 Sounds belong to the room, so they come from the shared screen and not from everybody's phone. The one exception is the sound at the end of a turn, which also plays on the phone giving clues.
 
-- **Creature voices:** one for each regular, about a second long and in character (the librarian shushes, the captain sounds a ship's horn). They play on joining, on being up next, on showing off, and in Things when an answer turns out to be theirs.
+- **Creature voices:** one for each regular, about a second long and in character (the librarian shushes, the captain sounds a ship's horn). They play on joining, on being up next, on showing off, on getting a title, and in Things when an answer turns out to be theirs.
 - **Game sounds:** a pop for a guessed word, a tick for each of the last five seconds, four falling plops for time up (the last water going down the plughole), a splash when the bowl is emptied, and at the end rising bubbles, then one loose, warm chord on soft mallets.
 - **Made on the spot:** everything is synthesised in `elm-pkg-js-includes.js`. Struck sounds ring away; sung or blown ones hold, then fade.
 - **Soft and round.** The plop for a guessed word sets the level. Nothing is harsher or much louder than it, so no buzzers, alarms, fanfares or video game jingles. It should suit a living room with everybody's mom in it.
@@ -327,6 +332,7 @@ Sounds belong to the room, so they come from the shared screen and not from ever
 - **Do** put the team's name next to its colour, on scores and in the lobby.
 - **Do** keep controls at least 44px high, and much larger during a turn.
 - **Do** draw new creatures with `Ink.elm`: animal first, one prop, an expression nobody else has. Check them at 34px and on blue water at `/creatures`.
+- **Do** draw an object for each new title in `Medal.elm`, the same way. Check it at 34px, at the bottom of `/creatures`.
 - **Do** try the longest names (20 wide letters) wherever a team or person is named.
 - **Do** check new screens on a narrow phone, a short folded phone and a wide one, with the host panel open.
 

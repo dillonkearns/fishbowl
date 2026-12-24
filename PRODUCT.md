@@ -28,7 +28,7 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 - Lobby shows who is still writing. Each player picks a sea creature (a random free one is preselected; no two alike). Host sorts teams.
 - A skipped word comes back after all other words.
 - Words are hidden the moment time runs out, on every device.
-- Guessed words are never shown for review, between turns or in the awards. The host and the clue giver can open them to fix a mistake.
+- Guessed words are never shown for review, between turns or in the titles. The host and the clue giver can open them to fix a mistake.
 - Scores show only between turns. During a turn, devices other than the clue giver's show time and words left.
 - The app alternates teams and suggests a player; this can be overridden.
 - Host controls work at any moment: pause, add or remove time, change points, undo, end a turn, move to any round, and hand host to another phone. No state may be terminal.
@@ -38,7 +38,7 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 - Things shows an answer, its writer and who got it to the whole room once it has been guessed.
 - Team members and hosts can name a team in the lobby.
 - The host can let the team that is behind start each round. It is off by default.
-- Fishbowl ends with up to three awards, worth no points. There is no ranking of individuals in Fishbowl.
+- Both games end with a title for everybody, given out one at a time, worth no points. Titles come from what happened in the game and stay with people into the next lobby. There is no ranking of individuals in Fishbowl.
 - Wins are kept for each person while the room lasts, across both games.
 - The shared screen plays creature voices and game sounds, and can be muted.
 - No existing users or data to preserve.
