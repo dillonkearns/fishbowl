@@ -1,7 +1,8 @@
 module Evergreen.Migrate.V7 exposing (..)
 
 {-| Rooms carry on where they were. Nobody has picked who goes next yet, so it
-falls to whoever on the team has given clues the fewest times.
+falls to whoever on the team has given clues the fewest times. The rest of what's
+new only matters on a phone's screen, and the next room update fills it in.
 -}
 
 import Dict
@@ -98,6 +99,7 @@ migrate_Awards_Award old =
     , title = old.title |> migrate_Awards_Title
     , count = old.count
     , other = old.other
+    , word = Nothing
     }
 
 
@@ -493,11 +495,12 @@ migrate_RoomView_GameView old =
     { round = old.round
     , wordsLeft = old.wordsLeft
     , wordsTotal = old.wordsTotal
-    , scores = old.scores
+    , scores = old.scores |> List.map migrate_RoomView_Score
     , upTeam = old.upTeam
     , suggested = old.suggested
     , nextTurnMs = old.nextTurnMs
     , last = old.last |> Maybe.map migrate_RoomView_LastTurnView
+    , history = []
     , moment = old.moment |> migrate_RoomView_Moment
     }
 
@@ -592,6 +595,17 @@ migrate_RoomView_RoomView old =
     , awards = old.awards |> List.map migrate_Awards_Award
     , game = old.game |> Maybe.map migrate_RoomView_GameView
     , things = old.things |> Maybe.map migrate_ThingsView_ThingsView
+    }
+
+
+migrate_RoomView_Score : Evergreen.V6.RoomView.Score -> Evergreen.V7.RoomView.Score
+migrate_RoomView_Score old =
+    { team = old.team
+    , rounds = old.rounds
+    , corrections = old.corrections
+    , total = old.total
+    , gained = old.gained
+    , ledBefore = False
     }
 
 

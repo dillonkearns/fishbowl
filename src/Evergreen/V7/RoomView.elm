@@ -3,6 +3,7 @@ module Evergreen.V7.RoomView exposing (..)
 import Evergreen.V7.Awards
 import Evergreen.V7.Game
 import Evergreen.V7.Hats
+import Evergreen.V7.Story
 import Evergreen.V7.ThingsView
 
 
@@ -46,6 +47,7 @@ type alias Score =
     , corrections : Int
     , total : Int
     , gained : Int
+    , ledBefore : Bool
     }
 
 
@@ -95,6 +97,7 @@ type alias GameView =
     , suggested : Maybe Evergreen.V7.Game.PlayerId
     , nextTurnMs : Int
     , last : Maybe LastTurnView
+    , history : List Evergreen.V7.Story.Point
     , moment : Moment
     }
 

@@ -40,4 +40,5 @@ type alias Award =
     , title : Title
     , count : Int
     , other : Maybe PlayerId
+    , word : Maybe String
     }
