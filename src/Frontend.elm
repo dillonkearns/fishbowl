@@ -150,10 +150,10 @@ update msg model =
                     case View.runningUntil model of
                         Just end ->
                             if secondsAt model.now end > 0 && secondsAt now end <= 0 then
-                                -- The phone giving clues buzzes too, since it is
+                                -- The phone giving clues plays it too, since it is
                                 -- the one being looked at.
                                 if (isSharedScreen model || View.givingClues model) && not model.muted then
-                                    [ Buzz ]
+                                    [ TimesUp ]
 
                                 else
                                     []
@@ -219,6 +219,14 @@ update msg model =
                 shared =
                     isSharedScreen { model | room = InRoom room }
 
+                joined =
+                    case before of
+                        Just old ->
+                            List.length room.mine > List.length old.mine
+
+                        Nothing ->
+                            False
+
                 newcomers =
                     case ( before, shared && inLobby room ) of
                         ( Just old, True ) ->
@@ -240,6 +248,18 @@ update msg model =
                 | room = InRoom room
                 , now = now
                 , serverAhead = room.serverNow - now
+                , nameDraft =
+                    if joined then
+                        ""
+
+                    else
+                        model.nameDraft
+                , creature =
+                    if joined then
+                        modBy Game.emblemCount (model.creature + 5)
+
+                    else
+                        model.creature
                 , arrivals = arrivals
                 , arrivalFrom =
                     if List.isEmpty model.arrivals then
@@ -339,7 +359,9 @@ update msg model =
                 ( model, Command.none )
 
             else
-                ( { model | nameDraft = "", adding = False, creature = modBy Game.emblemCount (model.creature + 5) }
+                -- The form stays up until the server answers, so it keeps what was
+                -- typed and picked. `Received` clears it for the next person.
+                ( { model | adding = False }
                 , ask (Join model.nameDraft (View.chosenCreature model)) model
                 )
 

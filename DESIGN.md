@@ -146,7 +146,7 @@ components:
 
 The app looks like the fold-out map you get at an aquarium. Big flat pools of colour are tanks. They sit on pale sea glass, with navy ink for everything you read. Players are drawn sea creatures, and they live in the tanks.
 
-The bowl is the clock. Its water falls as the turn runs out, each word left is a bubble, and the clue giver's creature sinks with the water, with the people guessing around it. On the clue giver's phone the whole screen is the tank, and the team colour drains down it.
+The bowl is the clock. Its water falls as the turn runs out, each word left is a bubble, and the clue giver's creature sinks with the water, with the people guessing around it. On the clue giver's phone and on every display, the whole screen is the tank too, and the team colour drains down it.
 
 The screens are loud but sparse. A turn shows very large numbers, one word and two buttons, so people can read it across a room and look away again.
 
@@ -310,11 +310,12 @@ For the last ten seconds the digits pulse once a second. Movements that respond 
 
 ## Sound
 
-Sounds belong to the room, so they come from the shared screen and not from everybody's phone. The one exception is the buzz at the end of a turn, which also plays on the phone giving clues.
+Sounds belong to the room, so they come from the shared screen and not from everybody's phone. The one exception is the sound at the end of a turn, which also plays on the phone giving clues.
 
 - **Creature voices:** one for each regular, about a second long and in character (the librarian shushes, the captain sounds a ship's horn). They play on joining, on being up next, on showing off, and in Things when an answer turns out to be theirs.
-- **Game sounds:** a pop for a guessed word, a tick for each of the last five seconds, a buzz for time up, a splash when the bowl is emptied, and a roll and fanfare at the end.
+- **Game sounds:** a pop for a guessed word, a tick for each of the last five seconds, four falling plops for time up (the last water going down the plughole), a splash when the bowl is emptied, and at the end rising bubbles, then one loose, warm chord on soft mallets.
 - **Made on the spot:** everything is synthesised in `elm-pkg-js-includes.js`. Struck sounds ring away; sung or blown ones hold, then fade.
+- **Soft and round.** The plop for a guessed word sets the level. Nothing is harsher or much louder than it, so no buzzers, alarms, fanfares or video game jingles. It should suit a living room with everybody's mom in it.
 - **No background music.** The room makes its own noise.
 
 ## Do's and Don'ts

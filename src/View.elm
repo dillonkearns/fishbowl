@@ -1028,7 +1028,8 @@ displayScreen model room game turn =
             isPaused turn.clock
     in
     div [ classList [ ( "display", True ), ( teamClass turn.team, True ), ( "hurry", left <= 10000 && not paused ) ] ]
-        [ div [ class "display-numbers" ]
+        [ water left
+        , div [ class "display-numbers" ]
             [ div [ class "seconds", id "seconds", Attr.attribute "role" "timer" ] [ text (seconds left) ]
             , div [ class "display-words" ]
                 [ span [ class "display-count", id "words-left" ] [ text (String.fromInt game.wordsLeft) ]
@@ -1059,6 +1060,17 @@ displayScreen model room game turn =
                 }
             ]
         ]
+
+
+{-| The team's colour fills the whole screen and drains away with the clock.
+-}
+water : Int -> Html msg
+water left =
+    let
+        gone =
+            1 - clamp 0 1 (toFloat left / toFloat Game.turnLengthMs)
+    in
+    div [ class "drain", id "water", Attr.style "transform" ("translateY(" ++ String.fromFloat (gone * 100) ++ "%)") ] []
 
 
 seconds : Int -> String
@@ -1411,9 +1423,6 @@ clueScreen model _ game turn =
         left =
             msLeft model turn.clock
 
-        level =
-            clamp 0 1 (toFloat left / toFloat Game.turnLengthMs)
-
         paused =
             isPaused turn.clock
 
@@ -1426,7 +1435,7 @@ clueScreen model _ game turn =
                 Nothing
     in
     div [ classList [ ( "clue", True ), ( teamClass turn.team, True ), ( "hurry", left <= 10000 && not paused ) ] ]
-        [ div [ class "clue-water", Attr.style "transform" ("translateY(" ++ String.fromFloat ((1 - level) * 100) ++ "%)") ] []
+        [ water left
         , div [ class "clue-top" ]
             [ div [ class "seconds", id "seconds", Attr.attribute "role" "timer" ] [ text (seconds left) ]
             , div [ class "clue-count" ]

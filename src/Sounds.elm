@@ -19,7 +19,7 @@ type Sound
     | Pop
     | Splash
     | Tick
-    | Buzz
+    | TimesUp
     | Finale
 
 
@@ -45,8 +45,8 @@ encode sound =
         Tick ->
             named "tick" []
 
-        Buzz ->
-            named "buzz" []
+        TimesUp ->
+            named "timesUp" []
 
         Finale ->
             named "finale" []

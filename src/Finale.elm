@@ -15,7 +15,7 @@ import Types exposing (FrontendModel)
 import Ui
 
 
-{-| How long the count takes. The drum roll in elm-pkg-js-includes.js is this
+{-| How long the count takes. The bubbles in elm-pkg-js-includes.js take this
 long too.
 -}
 lengthMs : Int

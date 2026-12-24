@@ -281,6 +281,18 @@ notInTheBowl phone creatures =
         )
 
 
+{-| The team colour fills the whole screen and drains down it with the clock.
+-}
+waterIsFalling : Phone -> Step
+waterIsFalling phone =
+    phone.checkView 200
+        (Expect.all
+            [ Query.has [ Selector.id "water" ]
+            , Query.hasNot [ Selector.id "water", Selector.style "transform" "translateY(0%)" ]
+            ]
+        )
+
+
 {-| Let time pass with every timer firing. (`fastForward` skips timers, so it is
 only right while no clock is running.)
 -}
@@ -640,12 +652,40 @@ tests =
                     , tap maya "claim-clues"
                     , tap maya "start-clock"
                     , waits 2
+                    , T.group (List.map waterIsFalling [ tablet, maya ])
                     , reads tablet "seconds" "5"
                     , reads tablet "words-left" "2"
                     , seesNoWords tablet
                     ]
             ]
         )
+    , evening "The creature you picked stays put while you join, and the next person starts fresh"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , tap dillon "creature-9"
+                , types dillon "name-input" "Dillon"
+                , dillon.custom 200 (Dom.id "join-form") "submit" (Encode.object [])
+
+                -- The server hasn't answered yet.
+                , dillon.checkView 0
+                    (Expect.all
+                        [ Query.has [ Selector.id "join-form" ]
+                        , Query.find [ Selector.id "creature-9" ] >> Query.has [ Selector.class "chosen" ]
+                        , Query.has [ Selector.id "name-input", Selector.attribute (valueIs "Dillon") ]
+                        ]
+                    )
+                , sees dillon "write 3 words"
+                , T.group (writes dillon 1 [ "Kite", "Moon", "Toast" ])
+                , tap dillon "add-person"
+                , dillon.checkView 200
+                    (Expect.all
+                        [ Query.has [ Selector.id "name-input", Selector.attribute (valueIs "") ]
+                        , Query.find [ Selector.id "creature-14" ] >> Query.has [ Selector.class "chosen" ]
+                        ]
+                    )
+                ]
+        ]
     , thingsNight "Things: a whole game, from prompt to winner"
         (\dillon maya sam _ ->
             [ sees maya "Dillon is the judge"

@@ -185,7 +185,7 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .confirm p { flex: 1 1 200px; }
 
 /* The big display, mid-turn */
-.display { height: 100dvh; min-height: 300px; overflow: hidden; background: var(--team); display: grid; grid-template-rows: auto minmax(0, 1fr); padding: calc(var(--safe-t) + 44px) var(--safe-r) 0 var(--safe-l); }
+.display { height: 100dvh; min-height: 300px; position: relative; isolation: isolate; overflow: hidden; background: var(--glass); display: grid; grid-template-rows: auto minmax(0, 1fr); padding: calc(var(--safe-t) + 44px) var(--safe-r) 0 var(--safe-l); }
 .seconds { font-weight: 900; line-height: .8; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .display .seconds { font-size: min(52cqi, 34dvh); }
 .display-numbers { display: grid; gap: 22px; justify-items: center; align-content: center; }
@@ -268,10 +268,9 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .chip.chosen { background: var(--white); border-color: var(--ink); }
 .host .chip { background: var(--team); }
 
-.clue { height: 100dvh; min-height: 420px; position: relative; overflow: hidden; background: var(--glass); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 14px; padding: var(--safe-t) var(--safe-r) calc(var(--safe-b) + 6px) var(--safe-l); }
-.clue-water { position: absolute; inset: 0; background: var(--team); transition: transform .35s linear; }
-.clue-water::before { content: ""; position: absolute; left: -10%; right: -10%; top: -16px; height: 34px; background: var(--team); border-radius: 50% 50% 0 0 / 100% 70% 0 0; }
-.clue > :not(.clue-water) { position: relative; }
+.clue { height: 100dvh; min-height: 420px; position: relative; isolation: isolate; overflow: hidden; background: var(--glass); display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 14px; padding: var(--safe-t) var(--safe-r) calc(var(--safe-b) + 6px) var(--safe-l); }
+.drain { position: absolute; z-index: -1; inset: 0; background: var(--team); transition: transform .35s linear; }
+.drain::before { content: ""; position: absolute; left: -10%; right: -10%; top: -16px; height: 34px; background: var(--team); border-radius: 50% 50% 0 0 / 100% 70% 0 0; }
 .clue-top { display: flex; align-items: flex-end; gap: 22px; padding-top: 40px; }
 .clue .seconds { font-size: 124px; min-width: 1.15em; }
 .clue-count { display: grid; gap: 4px; font-weight: 700; font-size: 19px; line-height: 1; }
