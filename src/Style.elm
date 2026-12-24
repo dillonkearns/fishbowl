@@ -160,6 +160,9 @@ label { font-weight: 700; font-size: 21px; }
 .tank-rename { display: flex; align-items: center; gap: 8px; margin: -8px 0 4px; }
 .tank-rename input { min-height: 48px; padding: 4px 18px; }
 button.swimmer { font-size: inherit; line-height: inherit; }
+.swimmer-title { font-weight: 600; font-size: 16px; line-height: 1.1; text-align: center; }
+.swimmer-medal { position: absolute; z-index: 2; left: -12px; top: -10px; width: 36px; transform: rotate(-12deg); }
+.tally-medal { width: 34px; flex: none; }
 .swimmer-wins { font-weight: 600; font-size: 16px; line-height: 1.1; }
 .shoal { display: flex; flex-wrap: wrap; gap: 12px 10px; margin-top: 12px; }
 .swimmer { width: 84px; display: grid; align-content: start; justify-items: center; gap: 4px; animation: arrive .7s var(--out); }
@@ -205,6 +208,12 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .bubble { transition: transform .45s var(--out), opacity .3s; animation: none; }
 .bubble.popped { transform: scale(2); opacity: 0; }
 
+.titles-shelf { position: relative; z-index: 1; display: grid; gap: 22px; grid-column: 1 / -1; padding-top: 12px; background: var(--glass); }
+.titles-shelf h2 { font-size: 30px; font-weight: 800; letter-spacing: -.01em; }
+.titles-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 26px 12px; }
+.title-sample { display: grid; justify-items: center; align-content: start; gap: 8px; font-weight: 700; font-size: 17px; line-height: 1.1; text-align: center; }
+.title-sample .medal { width: 84px; }
+
 /* Between turns */
 .between { min-height: 100dvh; display: grid; align-content: start; }
 .up-next { background: var(--team); padding: calc(var(--safe-t) + 52px) var(--safe-r) 34px var(--safe-l); display: grid; gap: 12px; align-content: center; justify-items: start; border-radius: 0 0 90px 54px / 0 0 54px 70px; }
@@ -244,8 +253,21 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .party .bob { animation: party 1.1s cubic-bezier(.3, 0, .4, 1) infinite; animation-delay: calc(var(--from) * -1.1s); }
 .awards { display: grid; gap: 14px; }
 .award { display: flex; align-items: center; gap: 14px; }
-.award-creatures { display: flex; flex: none; }
-.award-creatures > :nth-child(2) { margin-left: -14px; }
+.award-medal { position: relative; width: 64px; flex: none; margin-right: 6px; }
+.award-creature { position: absolute; right: -12px; bottom: -6px; width: 38px; height: 38px; padding: 2px; border-radius: 50%; background: #effcfd; }
+.medal { display: block; width: 100%; height: auto; }
+.title-reveal { transition: background-color .45s var(--out); }
+.title-stage { width: 100%; }
+.title-card { display: grid; gap: 14px; animation: arrive .7s var(--out); }
+.title-medal { width: min(180px, 26dvh); }
+.title-holder { display: flex; align-items: center; gap: 14px; min-height: 124px; width: 100%; }
+.title-holder > div:last-child { min-width: 0; }
+.title-creature { width: 112px; flex: none; animation: arrive .7s var(--out); }
+.title-name { font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1.02; overflow-wrap: anywhere; }
+.title-deed { font-size: 20px; font-weight: 600; line-height: 1.2; margin-top: 6px; overflow-wrap: anywhere; }
+.title-name.long { font-size: 24px; }
+.title-wait { font-size: 28px; font-weight: 700; }
+.title-reveal .quiet { padding-inline: 4px; }
 .award h3 { margin: 0; font-size: 21px; font-weight: 800; line-height: 1.1; }
 .award p { line-height: 1.2; overflow-wrap: anywhere; }
 .wins { display: grid; gap: 8px; }
@@ -357,6 +379,12 @@ button.swimmer { font-size: inherit; line-height: inherit; }
   .many .score { padding-block: 5px; }
   .many .total { font-size: 50px; }
   .over-bowl { width: min(34cqi, 54dvh); }
+  .title-medal { width: min(24cqi, 34dvh); }
+  .title-creature { width: min(15cqi, 20dvh); }
+  .title-name { font-size: min(5cqi, 48px); }
+  .title-name.long { font-size: min(3.1cqi, 34px); }
+  .title-holder { min-height: max(22dvh, 140px); }
+  .title-deed { font-size: min(2.8cqi, 24px); }
 
   .ready { grid-template: auto 1fr / 1fr 1fr; column-gap: 44px; padding-top: calc(var(--safe-t) + 20px); }
   .ready-go { grid-area: 1 / 2 / span 2 / 2; align-content: center; }

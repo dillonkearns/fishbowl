@@ -3,6 +3,7 @@ module Things exposing
     , Answer
     , Game
     , PlayerId
+    , Read
     , Stage(..)
     , State
     , WrittenAnswer
@@ -51,8 +52,16 @@ type alias State =
     , judgeSession : Maybe String
     , judged : Dict PlayerId Int
     , points : Dict PlayerId Int
+    , log : List Read
     , stage : Stage
     }
+
+
+{-| What became of an answer. `place` is when in the round it was guessed: a
+bigger number is later, and it is 0 until somebody guesses it.
+-}
+type alias Read =
+    { round : Int, card : Int, by : PlayerId, guessedBy : Maybe PlayerId, place : Int }
 
 
 type Stage
@@ -108,6 +117,7 @@ start seen seed players =
         , judgeSession = Nothing
         , judged = Dict.empty
         , points = Dict.empty
+        , log = []
         , stage = Choosing []
         }
     , history = []
@@ -264,7 +274,8 @@ apply { session, isHost, players } action game =
                                 | seed = seed
                                 , state =
                                     { state
-                                        | stage =
+                                        | log = List.indexedMap (\i ( id, _ ) -> { round = state.round, card = i + 1, by = id, guessedBy = Nothing, place = 0 }) order ++ state.log
+                                        , stage =
                                             Reading
                                                 { prompt = w.prompt
                                                 , latest = Nothing
@@ -301,6 +312,7 @@ apply { session, isHost, players } action game =
                                         | state =
                                             { state
                                                 | points = state.points |> addPoints -1 before.guessedBy |> addPoints 1 who
+                                                , log = logGuess state.round card who state.log
                                                 , stage = Reading { r | answers = List.map change r.answers, latest = Maybe.map (\_ -> card) who }
                                             }
                                     }
@@ -370,6 +382,36 @@ forget id players game =
 
         _ ->
             game
+
+
+{-| Correcting who guessed an answer doesn't change when it was guessed.
+-}
+logGuess : Int -> Int -> Maybe PlayerId -> List Read -> List Read
+logGuess round card who log =
+    let
+        next =
+            List.filter (\read -> read.round == round) log |> List.map .place |> List.maximum |> Maybe.withDefault 0 |> (+) 1
+    in
+    List.map
+        (\read ->
+            if read.round /= round || read.card /= card then
+                read
+
+            else
+                { read
+                    | guessedBy = who
+                    , place =
+                        if who == Nothing then
+                            0
+
+                        else if read.place > 0 then
+                            read.place
+
+                        else
+                            next
+                }
+        )
+        log
 
 
 addPoints : Int -> Maybe PlayerId -> Dict PlayerId Int -> Dict PlayerId Int

@@ -143,6 +143,26 @@ update msg model =
                 welcomed =
                     now - model.arrivalFrom >= arrivalMs
 
+                titlesDone from at =
+                    case model.room of
+                        InRoom room ->
+                            Finale.isDone { from = from, now = at } room
+
+                        _ ->
+                            True
+
+                titleSounds at =
+                    case ( model.room, model.finaleFrom ) of
+                        ( InRoom room, Just from ) ->
+                            if isSharedScreen model && not model.muted then
+                                Finale.sounds { from = from, before = model.now, now = at } room
+
+                            else
+                                []
+
+                        _ ->
+                            []
+
                 secondsAt time_ end =
                     ceiling (toFloat (end - time_ - model.serverAhead) / 1000)
 
@@ -184,7 +204,7 @@ update msg model =
                 , finaleFrom =
                     case model.finaleFrom of
                         Just from ->
-                            if now - from >= Finale.lengthMs then
+                            if titlesDone from now then
                                 Nothing
 
                             else
@@ -193,7 +213,7 @@ update msg model =
                         Nothing ->
                             Nothing
               }
-            , Ports.play sound
+            , Ports.play (sound ++ titleSounds now)
             )
 
         Received room time ->
@@ -473,6 +493,9 @@ update msg model =
 
         ChangedMind ->
             ( { model | confirming = Nothing }, Command.none )
+
+        PressedSkipTitles ->
+            ( { model | finaleFrom = Nothing }, Command.none )
 
 
 orElse : Maybe a -> Maybe a -> Maybe a

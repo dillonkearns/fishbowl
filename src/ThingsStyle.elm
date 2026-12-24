@@ -118,6 +118,7 @@ css =
   .crowd { grid-template-columns: 1fr 1fr; }
   .crowd .tally { gap: 8px; padding: 4px 16px 4px 8px; }
   .crowd .tally-name { font-size: 17px; }
+  .crowd .tally-medal { display: none; }
   .crowd .tally-points { font-size: 32px; }
 }
 """

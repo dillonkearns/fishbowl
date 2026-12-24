@@ -14,9 +14,11 @@ import Html.Attributes as Attr exposing (class, classList, disabled, id)
 import Html.Events exposing (onClick, onInput, onSubmit)
 import Html.Keyed
 import Icon
+import Medal
 import RoomView exposing (Person, RoomView)
 import Things
 import ThingsView exposing (AnswerView, Mine, Moment(..), Revealed, ThingsView)
+import Titles
 import Types exposing (..)
 import Ui
 
@@ -556,6 +558,12 @@ scores counted scorer room things =
             , div [ class "tally team-1" ]
                 [ span [ class "guesser-bubble small-bubble" ] [ Creature.view tally.person.emblem ]
                 , span [ class "tally-name" ] [ text tally.person.name ]
+                , case tally.person.title of
+                    Just title ->
+                        span [ class "tally-medal", Attr.title (Titles.name title) ] [ Medal.view title ]
+
+                    Nothing ->
+                        text ""
                 , span
                     [ classList [ ( "tally-points", True ), ( "landed", scorer == Just tally.person.id ) ]
                     , id ("points-" ++ String.fromInt tally.person.id)
@@ -587,9 +595,6 @@ overScreen model room things =
         winners =
             Things.leader everyone
 
-        counted =
-            Finale.counted model (List.map .points everyone |> List.maximum |> Maybe.withDefault 0)
-
         title =
             case List.map (.person >> .name) winners of
                 [ one ] ->
@@ -601,8 +606,9 @@ overScreen model room things =
                 _ ->
                     "It's a tie"
     in
-    Finale.screen
-        { counted = counted
+    Finale.screen model
+        room
+        { best = List.map .points everyone |> List.maximum |> Maybe.withDefault 0
         , title = title
         , tint = "team-1"
         , creatures = List.map (.person >> .emblem) winners |> List.take 5
@@ -614,8 +620,7 @@ overScreen model room things =
 
             else
                 []
-        , scores = scores counted Nothing room things
-        , after = [ Finale.winsSoFar room ]
+        , scores = \counted -> scores counted Nothing room things
         }
 
 

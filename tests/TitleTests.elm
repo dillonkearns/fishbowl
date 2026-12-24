@@ -1,0 +1,252 @@
+module TitleTests exposing (suite)
+
+{-| Who gets which title, from the facts of a game written out by hand.
+-}
+
+import Awards exposing (Award, Title(..))
+import Dict exposing (Dict)
+import Expect
+import Set
+import Test exposing (Test, describe, test)
+import Titles
+
+
+type alias Person =
+    { cluesGiven : Int, shows : Int, title : Maybe Title }
+
+
+type alias Solve =
+    { word : Int, round : Int, turn : Int, by : Maybe Int, ms : Maybe Int, into : Maybe Int, left : Maybe Int }
+
+
+people : Int -> Dict Int Person
+people count =
+    List.range 1 count |> List.map (\id -> ( id, { cluesGiven = 1, shows = 0, title = Nothing } )) |> Dict.fromList
+
+
+{-| A word got `into` seconds into a one-minute turn.
+-}
+got : { by : Int, turn : Int, round : Int, word : Int, into : Float, took : Float } -> Solve
+got s =
+    { word = s.word
+    , round = s.round
+    , turn = s.turn
+    , by = Just s.by
+    , ms = Just (round (s.took * 1000))
+    , into = Just (round (s.into * 1000))
+    , left = Just (60000 - round (s.into * 1000))
+    }
+
+
+{-| Several words in one turn, at these seconds, none of them hard.
+-}
+turn : Int -> Int -> List Float -> List Solve
+turn id by times =
+    List.indexedMap (\i into -> got { by = by, turn = id, round = 2, word = id * 10 + i, into = into, took = 5 }) times
+
+
+type alias Facts =
+    { solved : List Solve, words : Dict Int { by : Int }, wordTimes : Dict Int Int, skips : Dict Int Int }
+
+
+facts : List Solve -> Facts
+facts solved =
+    { solved = solved, words = Dict.empty, wordTimes = Dict.empty, skips = Dict.empty }
+
+
+{-| Everything one person could have been given, so that a rule can be tested
+without the others getting in its way.
+-}
+canHave : Title -> List Award -> Maybe ( Int, Int )
+canHave title awards =
+    List.filter (\award -> award.title == title) awards |> List.head |> Maybe.map (\award -> ( award.player, award.count ))
+
+
+type alias Read =
+    { round : Int, by : Int, guessedBy : Maybe Int, place : Int }
+
+
+{-| A round of Things: who wrote each answer and who caught them, in the order
+they were caught. Nobody is 0.
+-}
+reads : Int -> List ( Int, Int ) -> List Read
+reads round caught =
+    List.indexedMap
+        (\i ( by, guesser ) ->
+            if guesser == 0 then
+                { round = round, by = by, guessedBy = Nothing, place = 0 }
+
+            else
+                { round = round, by = by, guessedBy = Just guesser, place = i + 1 }
+        )
+        caught
+
+
+played : Int -> List (List ( Int, Int )) -> { round : Int, judged : Dict Int Int, log : List Read }
+played round rounds =
+    { round = round, judged = Dict.empty, log = List.indexedMap (\i -> reads (i + 1)) rounds |> List.concat }
+
+
+everybodyOnce : Int -> List Award -> Expect.Expectation
+everybodyOnce count awards =
+    List.map .player awards |> List.sort |> Expect.equal (List.range 1 count)
+
+
+noRepeats : List Award -> Expect.Expectation
+noRepeats awards =
+    let
+        special =
+            List.map (.title >> Titles.name) awards |> List.filter ((/=) (Titles.name NoDrama))
+    in
+    Set.size (Set.fromList special) |> Expect.equal (List.length special)
+
+
+fishbowlRules : List Test
+fishbowlRules =
+    let
+        two =
+            people 2
+
+        rule name title expected players game =
+            test name <| \_ -> Awards.fishbowlOptions players game |> canHave title |> Expect.equal expected
+    in
+    [ rule "Slow burn: nothing for forty seconds, then three" SlowBurn (Just ( 1, 43 )) two (facts (turn 1 1 [ 43, 46, 50 ]))
+    , rule "Not a slow burn: they got one early" SlowBurn Nothing two (facts (turn 1 1 [ 10, 46, 50 ]))
+    , rule "Not a slow burn: only one came of it" SlowBurn Nothing two (facts (turn 1 1 [ 43 ]))
+    , rule "Buzzer beater: a word in the last three seconds" BuzzerBeater (Just ( 1, 2 )) two (facts (turn 1 1 [ 20, 58 ]))
+    , rule "Not a buzzer beater: ten seconds left" BuzzerBeater Nothing two (facts (turn 1 1 [ 50 ]))
+    , rule "On a roll: three words in eight seconds" OnARoll (Just ( 2, 8 )) two (facts (turn 1 1 [ 5, 30, 55 ] ++ turn 2 2 [ 5, 20, 24, 28 ]))
+    , rule "Fastest fins: most words in one turn" FastestFins (Just ( 2, 4 )) two (facts (turn 1 1 [ 5, 20, 40 ] ++ turn 2 2 [ 5, 20, 24, 28 ]))
+    , rule "Mind reader: most words in all" MindReader (Just ( 1, 5 )) two (facts (turn 1 1 [ 5, 20, 40 ] ++ turn 3 1 [ 5, 9 ] ++ turn 2 2 [ 5, 20, 24, 28 ]))
+    , rule "Like clockwork: the same number every turn" LikeClockwork (Just ( 1, 2 )) (Dict.insert 1 { cluesGiven = 2, shows = 0, title = Nothing } two) (facts (turn 1 1 [ 5, 40 ] ++ turn 3 1 [ 8, 19 ]))
+    , rule "Not clockwork: one turn got nothing" LikeClockwork Nothing (Dict.insert 1 { cluesGiven = 3, shows = 0, title = Nothing } two) (facts (turn 1 1 [ 5, 40 ] ++ turn 3 1 [ 8, 19 ]))
+    , rule "Mostly harmless: gave clues to no effect" MostlyHarmless (Just ( 2, 0 )) two (facts (turn 1 1 [ 5, 40 ]))
+    , rule "Secret weapon: never gave clues" SecretWeapon (Just ( 2, 0 )) (Dict.insert 2 { cluesGiven = 0, shows = 0, title = Nothing } two) (facts (turn 1 1 [ 5, 40 ]))
+    , rule "Show pony: kept tapping their creature" ShowPony (Just ( 2, 7 )) (Dict.insert 2 { cluesGiven = 1, shows = 7, title = Nothing } two) (facts (turn 1 1 [ 5 ]))
+    , rule "Clean plate: plenty of words and no skips" CleanPlate (Just ( 1, 5 )) two (facts (turn 1 1 [ 5, 9, 12, 30, 40 ]))
+    , rule "Quick catch: the fastest word nobody had seen before"
+        QuickCatch
+        (Just ( 1, 2 ))
+        two
+        (facts [ got { by = 1, turn = 1, round = 1, word = 1, into = 2, took = 2 }, got { by = 2, turn = 2, round = 2, word = 1, into = 1, took = 3 } ])
+    , rule "The closer: cracked a hard one"
+        TheCloser
+        (Just ( 1, 34 ))
+        two
+        (facts [ got { by = 1, turn = 3, round = 1, word = 1, into = 4, took = 34 } ])
+    , test "Picky eater: skipped the most" <|
+        \_ ->
+            let
+                game =
+                    facts (turn 1 1 [ 5 ])
+            in
+            Awards.fishbowlOptions two { game | skips = Dict.fromList [ ( 1, 2 ), ( 2, 5 ) ] } |> canHave PickyEater |> Expect.equal (Just ( 2, 5 ))
+    , test "Evil genius wrote the hardest word, and soft touch the easiest" <|
+        \_ ->
+            let
+                game =
+                    facts (turn 1 1 [ 5 ])
+
+                options =
+                    Awards.fishbowlOptions two
+                        { game
+                            | words = Dict.fromList [ ( 1, { by = 1 } ), ( 2, { by = 2 } ), ( 3, { by = 1 } ) ]
+                            , wordTimes = Dict.fromList [ ( 1, 3000 ), ( 2, 48000 ), ( 3, 9000 ) ]
+                        }
+            in
+            ( canHave EvilGenius options, canHave SoftTouch options ) |> Expect.equal ( Just ( 2, 48 ), Just ( 1, 3 ) )
+    ]
+
+
+thingsRules : List Test
+thingsRules =
+    let
+        rule name title expected game =
+            test name <| \_ -> Awards.thingsOptions (people 4) game |> canHave title |> Expect.equal expected
+    in
+    [ rule "Open book: caught first" OpenBook (Just ( 3, 2 )) (played 3 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 4 ), ( 4, 3 ) ], [ ( 3, 1 ), ( 1, 2 ), ( 2, 4 ), ( 4, 1 ) ] ])
+    , rule "Poker face: caught last" PokerFace (Just ( 4, 2 )) (played 3 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 4 ), ( 4, 3 ) ], [ ( 3, 1 ), ( 1, 2 ), ( 2, 4 ), ( 4, 1 ) ] ])
+    , rule "Ghost: never caught" Ghost (Just ( 4, 1 )) (played 2 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 3 ), ( 4, 0 ) ] ])
+    , rule "No ghost when the last round was cut short" Ghost Nothing (played 1 [ [ ( 3, 1 ), ( 2, 0 ), ( 1, 0 ), ( 4, 0 ) ] ])
+    , rule "Bloodhound: most right guesses" Bloodhound (Just ( 1, 3 )) (played 2 [ [ ( 3, 1 ), ( 2, 1 ), ( 4, 1 ), ( 1, 2 ) ] ])
+    , rule "Wide net: caught three different people" WideNet (Just ( 1, 3 )) (played 2 [ [ ( 3, 1 ), ( 2, 1 ), ( 4, 1 ), ( 1, 2 ) ] ])
+    , rule "Knows too much: caught the same person again" KnowsTooMuch (Just ( 1, 2 )) (played 3 [ [ ( 3, 1 ), ( 2, 4 ) ], [ ( 3, 1 ), ( 2, 3 ) ] ])
+    , rule "Household name: caught by different people" HouseholdName (Just ( 3, 2 )) (played 3 [ [ ( 3, 1 ), ( 2, 4 ) ], [ ( 3, 2 ), ( 2, 4 ) ] ])
+    , rule "Quick draw: first to guess" QuickDraw (Just ( 1, 2 )) (played 3 [ [ ( 3, 1 ), ( 2, 4 ) ], [ ( 2, 1 ), ( 3, 4 ) ] ])
+    , rule "Fashionably late: missed a prompt" FashionablyLate (Just ( 4, 1 )) (played 3 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 2 ), ( 4, 2 ) ], [ ( 3, 1 ), ( 2, 1 ), ( 1, 2 ) ] ])
+    , rule "Here for the snacks: guessed nobody" HereForTheSnacks (Just ( 4, 0 )) (played 2 [ [ ( 3, 1 ), ( 2, 3 ), ( 1, 2 ), ( 4, 2 ) ] ])
+    , test "Knows too much says who" <|
+        \_ ->
+            Awards.thingsOptions (people 4) (played 3 [ [ ( 3, 1 ), ( 2, 4 ) ], [ ( 3, 1 ), ( 2, 3 ) ] ])
+                |> List.filter (\award -> award.title == KnowsTooMuch)
+                |> List.map .other
+                |> Expect.equal [ Just 3 ]
+    , test "Here comes the judge" <|
+        \_ ->
+            let
+                game =
+                    played 4 [ [ ( 3, 1 ), ( 2, 3 ) ] ]
+            in
+            Awards.thingsOptions (people 4) { game | judged = Dict.fromList [ ( 1, 1 ), ( 2, 2 ) ] } |> canHave HereComesTheJudge |> Expect.equal (Just ( 2, 2 ))
+    ]
+
+
+suite : Test
+suite =
+    describe "Titles"
+        [ describe "Fishbowl" fishbowlRules
+        , describe "Things" thingsRules
+        , describe "Sharing them out"
+            [ test "everybody gets exactly one, even in a crowd with little to go on" <|
+                \_ -> Awards.fishbowl (people 14) (facts (turn 1 1 [ 5, 40 ])) |> Expect.all [ everybodyOnce 14, noRepeats ]
+            , test "everybody gets one in Things too" <|
+                \_ -> Awards.things (people 6) (played 2 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 4 ), ( 4, 3 ) ] ]) |> Expect.all [ everybodyOnce 6, noRepeats ]
+            , test "a game nobody played has no titles" <|
+                \_ -> ( Awards.fishbowl (people 4) (facts []), Awards.things (people 4) (played 1 []) ) |> Expect.equal ( [], [] )
+            , test "someone who can only have one title gets it before someone with a choice" <|
+                \_ ->
+                    -- Both of them only got one word, but only 2 has nothing else.
+                    Awards.assign (people 2)
+                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing }
+                        , { player = 2, title = EvilGenius, count = 1, other = Nothing }
+                        , { player = 1, title = MindReader, count = 1, other = Nothing }
+                        ]
+                        |> List.map (\award -> ( award.player, award.title ))
+                        |> List.sortBy Tuple.first
+                        |> Expect.equal [ ( 1, MindReader ), ( 2, EvilGenius ) ]
+            , test "nobody gets the same title twice running if there's another" <|
+                \_ ->
+                    Awards.assign (Dict.fromList [ ( 1, { cluesGiven = 1, shows = 0, title = Just EvilGenius } ) ])
+                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing }
+                        , { player = 1, title = MindReader, count = 1, other = Nothing }
+                        ]
+                        |> List.map .title
+                        |> Expect.equal [ MindReader ]
+            , test "but they keep it if it's the only one" <|
+                \_ ->
+                    Awards.assign (Dict.fromList [ ( 1, { cluesGiven = 1, shows = 0, title = Just EvilGenius } ) ])
+                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing } ]
+                        |> List.map .title
+                        |> Expect.equal [ EvilGenius ]
+            , test "the best are saved for last" <|
+                \_ ->
+                    Awards.assign (people 3)
+                        [ { player = 1, title = EvilGenius, count = 1, other = Nothing }
+                        , { player = 2, title = MostlyHarmless, count = 1, other = Nothing }
+                        ]
+                        |> List.map .title
+                        |> Expect.equal [ NoDrama, MostlyHarmless, EvilGenius ]
+            , test "once goes without saying" <|
+                \_ ->
+                    List.map (\( title, count ) -> Titles.deed { count = count, other = "Sam" } title) [ ( PokerFace, 1 ), ( PokerFace, 3 ), ( Ghost, 1 ), ( Ghost, 2 ), ( KnowsTooMuch, 2 ) ]
+                        |> Expect.equal
+                            [ "was the last one caught"
+                            , "was the last one caught, 3 times"
+                            , "wrote an answer nobody could place"
+                            , "wrote 2 answers nobody could place"
+                            , "caught Sam twice"
+                            ]
+            , test "every title has its own name" <|
+                \_ -> List.map Titles.name Awards.all |> Set.fromList |> Set.size |> Expect.equal 27
+            ]
+        ]

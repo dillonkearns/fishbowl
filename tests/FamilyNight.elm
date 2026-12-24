@@ -814,7 +814,13 @@ tests =
             , sees sam "And the winner is"
             , waits 3
             , sees sam "Grandma wins"
+            , waits 4
+            , has sam "title-reveal"
+            , waits 16
+            , T.group (List.map (reads sam "awards") [ "Dillon", "Maya", "Sam", "Grandma" ])
+            , T.group (List.map (doesNotSee sam) [ "Spare keys", "Batteries", "Coupons" ])
             , tap dillon "switch-game"
+            , maya.checkView 200 (Query.findAll [ Selector.class "swimmer-title" ] >> Query.count (Expect.equal 4))
             , has dillon "words-form-1"
             , sees maya "Maya, write 3 words"
             ]
@@ -905,14 +911,38 @@ tests =
             , T.group (List.repeat 2 (tap dillon "got-it"))
             , hasNo maya "awards"
             , waits 3
-            , reads maya "awards" "Mind reader"
-            , reads maya "awards" "Dillon's clues got 6 words"
-            , reads maya "awards" "Bottom of the bowl"
+            , sees maya "Coral wins"
+            , hasNo maya "awards"
+
+            -- One title at a time, and the title comes before the name.
+            , waits 3
+            , has dillon "title-reveal"
+            , dillon.checkView 0 (Query.find [ Selector.id "title-reveal" ] >> Query.has [ Selector.text "goes to" ])
+            , dillon.checkView 0 (Query.find [ Selector.id "title-reveal" ] >> Query.hasNot [ Selector.class "title-name" ])
+            , waits 1.5
+            , dillon.checkView 0 (Query.find [ Selector.id "title-reveal" ] >> Query.has [ Selector.class "title-name" ])
+            , hasNo dillon "play-again"
+            , waits 8
+            , reads maya "awards" "Dillon"
+            , reads maya "awards" "Maya"
             , seesNoWords maya
             , seesNoWords dillon
             , hasNo maya "wins"
             , tap dillon "play-again"
             , sees maya "1 win"
+            , maya.checkView 200 (Query.findAll [ Selector.class "swimmer-title" ] >> Query.count (Expect.equal 2))
+            ]
+        )
+    , gameNight "Anyone in a hurry can see all the titles at once"
+        (\dillon maya _ ->
+            [ tap dillon "claim-clues"
+            , T.group (List.repeat 3 [ tap dillon "start-clock", tap dillon "got-it", tap dillon "got-it" ] |> List.concat)
+            , waits 7
+            , has dillon "title-reveal"
+            , tap dillon "skip-titles"
+            , has dillon "awards"
+            , has dillon "play-again"
+            , has maya "title-reveal"
             ]
         )
     , gameNight "The scoreboard says how close it is"

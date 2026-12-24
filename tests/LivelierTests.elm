@@ -99,14 +99,9 @@ finished =
         |> guesses [ 40000, 41000, 42000, 43000 ] "maya"
 
 
-awards : Room -> List Awards.Award
-awards room =
-    case room.phase of
-        Playing game ->
-            Awards.for game
-
-        _ ->
-            []
+titles : Room -> List (Maybe Awards.Title)
+titles =
+    see host >> .people >> List.map .title
 
 
 wins : Room -> List Int
@@ -127,61 +122,51 @@ heard session before after =
 suite : Test
 suite =
     describe "A livelier game"
-        [ describe "Awards"
-            [ test "the best clue giver is whoever's clues got the most words" <|
+        [ describe "Titles"
+            [ test "everybody gets one, and hears about it on every phone" <|
+                \_ -> see "jo" finished |> .awards |> List.map .player |> List.sort |> Expect.equal [ 1, 2, 3, 4 ]
+            , test "skips are remembered" <|
                 \_ ->
-                    awards finished
-                        |> List.filterMap
-                            (\award ->
-                                case award of
-                                    Awards.MindReader m ->
-                                        Just m
+                    let
+                        playing =
+                            begin 0 host started
 
-                                    _ ->
-                                        Nothing
-                            )
-                        |> Expect.equal [ { players = [ 2 ], words = 11 } ]
-            , test "nobody gets two awards for the same thing: one player with both records gets one" <|
+                        skip now room =
+                            at now host (Skip (current room)) room
+                    in
+                    case (playing |> skip 1000 |> skip 2000 |> skip 3000).phase of
+                        Playing game ->
+                            Dict.get 1 game.skips |> Expect.equal (Just 3)
+
+                        _ ->
+                            Expect.fail "no game"
+            , test "time added by the host isn't time played" <|
                 \_ ->
-                    awards finished
-                        |> List.any
-                            (\award ->
-                                case award of
-                                    Awards.FastestFins _ ->
-                                        True
+                    case (begin 0 host started |> at 5000 host (AdjustTime 30000) |> guess 8000 host).phase of
+                        Playing game ->
+                            List.map (\s -> ( s.into, s.left )) game.solved |> Expect.equal [ ( Just 8000, Just 82000 ) ]
 
-                                    _ ->
-                                        False
-                            )
-                        |> Expect.equal False
-            , test "the hardest word is the one that was in play longest, with its writer" <|
+                        _ ->
+                            Expect.fail "no game"
+            , test "a turn that carries on into the next round keeps counting" <|
                 \_ ->
-                    -- Maya's third word took twenty seconds.
-                    awards finished
-                        |> List.filterMap
-                            (\award ->
-                                case award of
-                                    Awards.BottomOfTheBowl b ->
-                                        Just (b.ms >= 20000)
+                    case (begin 0 host started |> guesses [ 1000, 2000, 3000, 4000 ] host |> at 100000 host StartClock |> guess 102000 host).phase of
+                        Playing game ->
+                            List.head game.solved |> Maybe.andThen .into |> Expect.equal (Just 6000)
 
-                                    _ ->
-                                        Nothing
-                            )
-                        |> Expect.equal [ True ]
-            , test "the quickest word isn't also the hardest one, and goes to somebody new" <|
+                        _ ->
+                            Expect.fail "no game"
+            , test "titles follow people into the next lobby" <|
+                \_ -> finished |> at 44000 host PlayAgain |> titles |> List.filter ((==) Nothing) |> List.length |> Expect.equal 0
+            , test "nobody has one before that" <|
+                \_ -> titles finished |> Expect.equal [ Nothing, Nothing, Nothing, Nothing ]
+            , test "a game stopped halfway leaves the old ones alone" <|
                 \_ ->
-                    -- Dillon's only word took five seconds. Maya already has an award.
-                    awards finished
-                        |> List.any
-                            (\one ->
-                                case one of
-                                    Awards.QuickCatch _ ->
-                                        True
-
-                                    _ ->
-                                        False
-                            )
-                        |> Expect.equal False
+                    let
+                        after =
+                            finished |> at 44000 host BackToLobby
+                    in
+                    after |> at 45000 host StartGame |> begin 46000 host |> guess 47000 host |> at 48000 host BackToLobby |> titles |> Expect.equal (titles after)
             , test "time on a skipped word counts towards it" <|
                 \_ ->
                     let
@@ -236,10 +221,8 @@ suite =
 
                         _ ->
                             Expect.fail "no game"
-            , test "awards wait for the end" <|
-                \_ -> see host started |> .game |> Maybe.map .awards |> Expect.equal (Just [])
-            , test "and everybody sees them then" <|
-                \_ -> see "jo" finished |> .game |> Maybe.map (.awards >> List.isEmpty) |> Expect.equal (Just False)
+            , test "titles wait for the end" <|
+                \_ -> see host started |> .awards |> Expect.equal []
             ]
         , describe "Wins over the night"
             [ test "everyone on the winning team gets one" <|
@@ -409,6 +392,22 @@ suite =
                         |> at 0 "maya" (InThings (Things.Award cardByDillon Nothing))
                         |> revealed "jo"
                         |> Expect.equal (Just Nothing)
+            , test "Things remembers the order people were caught in" <|
+                \_ ->
+                    case (awarded (Just 3) |> at 0 "maya" (InThings (Things.Award cardByDillon (Just 4)))).phase of
+                        PlayingThings game ->
+                            List.filter (\read -> read.by == 1) game.state.log |> List.map (\read -> ( read.guessedBy, read.place )) |> Expect.equal [ ( Just 4, 1 ) ]
+
+                        _ ->
+                            Expect.fail "no game"
+            , test "and undo forgets it" <|
+                \_ ->
+                    case (awarded (Just 3) |> at 0 host Undo).phase of
+                        PlayingThings game ->
+                            List.map .place game.state.log |> Expect.equal [ 0, 0 ]
+
+                        _ ->
+                            Expect.fail "no game"
             , test "undo hides it too" <|
                 \_ -> awarded (Just 3) |> at 0 host Undo |> revealed "jo" |> Expect.equal (Just Nothing)
             , test "the shared screen hears the writer's creature" <|

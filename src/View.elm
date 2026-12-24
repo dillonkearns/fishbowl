@@ -1,5 +1,6 @@
 module View exposing (chosenCreature, givingClues, runningUntil, view, wordsFor)
 
+import Awards
 import Bowl
 import Browser
 import Creature
@@ -11,6 +12,7 @@ import Html.Attributes as Attr exposing (class, classList, disabled, id)
 import Html.Events exposing (onClick, onInput, onSubmit)
 import Html.Keyed
 import Icon
+import Medal
 import QRCode
 import RoomView exposing (GameView, LastTurnView, Moment(..), Person, RoomView, TurnView)
 import Standing
@@ -18,6 +20,7 @@ import Style
 import Things
 import ThingsScreens
 import ThingsStyle
+import Titles
 import Types exposing (..)
 import Ui exposing (confirmation, findPerson, listNames, plural, possessive)
 
@@ -106,6 +109,14 @@ regularsScreen { inBowl, times } =
                 ]
             ]
         , div [ class "regulars-tank" ] (List.map regular everyone)
+        , div [ class "titles-shelf", id "titles" ]
+            [ h2 [] [ text "What they might call you" ]
+            , div [ class "titles-list" ]
+                (List.map
+                    (\title -> div [ class "title-sample" ] [ Medal.view title, span [] [ text (Titles.name title) ] ])
+                    Awards.all
+                )
+            ]
         ]
 
 
@@ -937,8 +948,20 @@ swimmer { waitsForWords } room person =
 
               else
                 text ""
+            , case person.title of
+                Just title ->
+                    span [ class "swimmer-medal" ] [ Medal.view title ]
+
+                Nothing ->
+                    text ""
             ]
         , span [ class "swimmer-name" ] [ text person.name ]
+        , case person.title of
+            Just title ->
+                span [ class "swimmer-title" ] [ text (Titles.name title) ]
+
+            Nothing ->
+                text ""
         , if person.wins > 0 then
             span [ class "swimmer-wins" ] [ text (plural person.wins "win" "wins") ]
 
@@ -1308,9 +1331,6 @@ lastTurn room game last =
 overScreen : FrontendModel -> RoomView -> GameView -> Html FrontendMsg
 overScreen model room game =
     let
-        counted =
-            Finale.counted model best
-
         best =
             List.map .total game.scores |> List.maximum |> Maybe.withDefault 0
 
@@ -1330,8 +1350,9 @@ overScreen model room game =
                 |> List.map .emblem
                 |> List.take 5
     in
-    Finale.screen
-        { counted = counted
+    Finale.screen model
+        room
+        { best = best
         , title = title
         , tint = tint
         , creatures = creatures
@@ -1343,8 +1364,7 @@ overScreen model room game =
 
             else
                 []
-        , scores = scoreboard counted room game
-        , after = [ Finale.awards room game.awards, Finale.winsSoFar room ]
+        , scores = \counted -> scoreboard counted room game
         }
 
 

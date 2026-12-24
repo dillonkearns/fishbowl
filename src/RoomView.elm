@@ -15,7 +15,7 @@ the phone giving clues, and only while its clock is running, so nothing secret
 can leak to another screen.
 -}
 
-import Awards exposing (Award)
+import Awards exposing (Award, Title)
 import Dict
 import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), TeamId, Turn, WordId)
 import Set exposing (Set)
@@ -38,6 +38,9 @@ type alias RoomView =
     , mine : List Mine
     , people : List Person
     , canUndo : Bool
+
+    -- Everybody's title, once the game is over.
+    , awards : List Award
     , game : Maybe GameView
     , things : Maybe ThingsView
     }
@@ -57,6 +60,7 @@ type alias Person =
     , isHost : Bool
     , wins : Int
     , shows : Int
+    , title : Maybe Title
     }
 
 
@@ -69,7 +73,6 @@ type alias GameView =
     , suggested : Maybe PlayerId
     , nextTurnMs : Int
     , last : Maybe LastTurnView
-    , awards : List Award
     , moment : Moment
     }
 
@@ -152,9 +155,11 @@ forPhone { now, session, here } room =
                         else
                             p.wins
                     , shows = p.shows
+                    , title = p.title
                     }
                 )
     , canUndo = not (List.isEmpty room.history)
+    , awards = Game.awards room
     , game =
         case room.phase of
             Playing game ->
@@ -226,12 +231,6 @@ gameView session room game =
                 }
             )
             game.lastTurn
-    , awards =
-        if game.stage == Over then
-            Awards.for game
-
-        else
-            []
     , moment =
         case game.stage of
             Between ->

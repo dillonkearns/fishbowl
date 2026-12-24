@@ -1,38 +1,123 @@
-module Finale exposing (awards, counted, lengthMs, screen, shown, winsSoFar)
+module Finale exposing (isDone, screen, shown, sounds, winsSoFar)
 
 {-| The end of a game, the same for both games. The scores count up together,
-then the winners surface, then come the awards.
+then the winners surface, then everybody gets a title, one at a time.
+
+Each phone runs through it by itself from the moment it saw the game end. A
+phone that wasn't there for that goes straight to the last screen.
+
 -}
 
-import Awards exposing (Award(..))
+import Awards exposing (Award)
 import Bowl
 import Creature
-import Game exposing (PlayerId)
-import Html exposing (Html, div, h1, h2, h3, p, span, text)
-import Html.Attributes exposing (class, classList, id)
+import Game
+import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
+import Html.Attributes as Attr exposing (class, classList, id)
+import Html.Events exposing (onClick)
+import Html.Keyed
+import Medal
 import RoomView exposing (RoomView)
-import Types exposing (FrontendModel)
+import Sounds exposing (Sound(..))
+import Titles
+import Types exposing (FrontendModel, FrontendMsg(..))
 import Ui
+
+
+type Moment
+    = -- How long the count has been going.
+      Counting Int
+    | Cheering
+    | -- The title comes first, then whose it is.
+      Revealing { place : Int, named : Bool }
+    | Done
 
 
 {-| How long the count takes. The bubbles in elm-pkg-js-includes.js take this
 long too.
 -}
-lengthMs : Int
-lengthMs =
+countMs : Int
+countMs =
     2600
 
 
-{-| How far the count has got, or nothing once it is done. Everybody climbs at
-the same speed, so whoever is behind stops first.
+{-| Time to enjoy the winner.
 -}
-counted : FrontendModel -> Int -> Maybe Int
-counted model best =
-    Maybe.map
-        (\from ->
-            toFloat best * clamp 0 1 (toFloat (model.now - from) / toFloat (lengthMs - 400)) |> round
-        )
-        model.finaleFrom
+cheerMs : Int
+cheerMs =
+    3400
+
+
+{-| A big group goes a little faster, so that nobody waits forever.
+-}
+titleMs : Int -> Int
+titleMs people =
+    clamp 2800 4000 (26000 // max 1 people)
+
+
+{-| Long enough to look around the room.
+-}
+suspenseMs : Int
+suspenseMs =
+    1400
+
+
+momentAfter : Int -> Int -> Moment
+momentAfter people passed =
+    let
+        revealing =
+            passed - countMs - cheerMs
+
+        place =
+            revealing // titleMs people
+    in
+    if passed < countMs then
+        Counting passed
+
+    else if people > 0 && revealing < 0 then
+        Cheering
+
+    else if place < people then
+        Revealing { place = place, named = modBy (titleMs people) revealing >= suspenseMs }
+
+    else
+        Done
+
+
+isDone : { from : Int, now : Int } -> RoomView -> Bool
+isDone { from, now } room =
+    momentAfter (List.length room.awards) (now - from) == Done
+
+
+{-| A plop for each title, then the voice of whoever got it. Only the latest, in
+case this screen was in the background for a while.
+-}
+sounds : { from : Int, before : Int, now : Int } -> RoomView -> List Sound
+sounds { from, before, now } room =
+    let
+        people =
+            List.length room.awards
+
+        cues place award =
+            let
+                start =
+                    from + countMs + cheerMs + place * titleMs people
+            in
+            ( start, Pop )
+                :: (case Ui.findPerson room (Just award.player) of
+                        Just person ->
+                            [ ( start + suspenseMs, Voice person.emblem 0 ) ]
+
+                        Nothing ->
+                            []
+                   )
+    in
+    List.indexedMap cues room.awards
+        |> List.concat
+        |> List.filter (\( when, _ ) -> before < when && when <= now)
+        |> List.reverse
+        |> List.take 1
+        |> List.map Tuple.second
 
 
 shown : Maybe Int -> Int -> Int
@@ -45,103 +130,164 @@ shown so_far total =
             total
 
 
-screen :
-    { counted : Maybe Int
-    , title : String
-    , tint : String
-    , creatures : List Int
-    , next : List (Html msg)
-    , scores : Html msg
-    , after : List (Html msg)
-    }
-    -> Html msg
-screen ending =
-    if ending.counted == Nothing then
-        div [ class "between over" ]
-            [ div [ class ("up-next " ++ ending.tint) ]
-                [ h1 [ class "winner", id "winner" ] [ text ending.title ]
-                , div [ class "over-bowl party" ] [ Bowl.view { level = 0.85, bubbles = 14, mostBubbles = 14, creatures = ending.creatures } ]
-                , div [ class "over-next" ] ending.next
-                ]
-            , div [ class "between-side" ] (ending.scores :: ending.after)
-            ]
-
-    else
-        div [ class "between over counting" ]
-            [ div [ class "up-next team-wait" ]
-                [ h1 [] [ text "And the winner is" ]
-                , div [ class "over-bowl" ] [ Bowl.view { level = 0.85, bubbles = 14, mostBubbles = 14, creatures = [] } ]
-                ]
-            , div [ class "between-side" ] [ ending.scores ]
-            ]
-
-
-{-| No words are named, so they can still be a surprise another time.
+{-| `best` is the highest score. While it counts, everybody climbs at the same
+speed, so whoever is behind stops first.
 -}
-awards : RoomView -> List Award -> Html msg
-awards room given =
+screen :
+    FrontendModel
+    -> RoomView
+    ->
+        { best : Int
+        , title : String
+        , tint : String
+        , creatures : List Int
+        , next : List (Html FrontendMsg)
+        , scores : Maybe Int -> Html FrontendMsg
+        }
+    -> Html FrontendMsg
+screen model room ending =
     let
-        people ids =
-            List.filterMap (Just >> Ui.findPerson room) ids
+        moment =
+            case model.finaleFrom of
+                Just from ->
+                    momentAfter (List.length room.awards) (model.now - from)
 
-        row title ids words =
-            case people ids of
+                Nothing ->
+                    Done
+
+        winner after =
+            div [ class "between over" ]
+                [ div [ class ("up-next " ++ ending.tint) ]
+                    [ h1 [ class "winner", id "winner" ] [ text ending.title ]
+                    , div [ class "over-bowl party" ] [ Bowl.view { level = 0.85, bubbles = 14, mostBubbles = 14, creatures = ending.creatures } ]
+                    , div [ class "over-next" ] ending.next
+                    ]
+                , div [ class "between-side" ] (ending.scores Nothing :: after)
+                ]
+    in
+    case moment of
+        Counting passed ->
+            div [ class "between over counting" ]
+                [ div [ class "up-next team-wait" ]
+                    [ h1 [] [ text "And the winner is" ]
+                    , div [ class "over-bowl" ] [ Bowl.view { level = 0.85, bubbles = 14, mostBubbles = 14, creatures = [] } ]
+                    ]
+                , div [ class "between-side" ]
+                    [ ending.scores (Just (round (toFloat ending.best * clamp 0 1 (toFloat passed / toFloat (countMs - 400))))) ]
+                ]
+
+        Cheering ->
+            winner []
+
+        Revealing { place, named } ->
+            case List.drop place room.awards of
+                award :: _ ->
+                    div [ class "between over" ]
+                        [ reveal room named award
+                        , div [ class "between-side" ] [ ending.scores Nothing ]
+                        ]
+
                 [] ->
-                    text ""
+                    winner []
 
-                holders ->
+        Done ->
+            winner [ awards room, winsSoFar room ]
+
+
+reveal : RoomView -> Bool -> Award -> Html FrontendMsg
+reveal room named award =
+    let
+        person =
+            Ui.findPerson room (Just award.player)
+
+        tint =
+            case ( named, person ) of
+                ( True, Just winner ) ->
+                    if room.things == Nothing then
+                        "team-" ++ String.fromInt winner.team
+
+                    else
+                        "team-1"
+
+                _ ->
+                    "team-wait"
+    in
+    div [ class ("up-next title-reveal " ++ tint), id "title-reveal", Attr.attribute "aria-live" "polite" ]
+        [ Html.Keyed.node "div"
+            [ class "title-stage" ]
+            [ ( Titles.name award.title
+              , div [ class "title-card" ]
+                    [ div [ class "title-medal" ] [ Medal.view award.title ]
+                    , h1 [] [ text (Titles.name award.title) ]
+                    ]
+              )
+            ]
+        , div [ class "title-holder" ]
+            (case ( named, person ) of
+                ( True, Just winner ) ->
+                    [ div [ class "title-creature showing-off" ] [ Creature.view winner.emblem ]
+                    , div []
+                        [ p
+                            [ classList
+                                [ ( "title-name", True )
+
+                                -- One long word can't wrap, so it has to shrink.
+                                , ( "long", String.words winner.name |> List.any (\part -> String.length part > 8) )
+                                ]
+                            ]
+                            [ text winner.name ]
+                        , p [ class "title-deed" ] [ text (sentence (deed room award)) ]
+                        ]
+                    ]
+
+                _ ->
+                    [ p [ class "title-wait" ] [ text "goes to" ] ]
+            )
+        , button [ class "quiet", id "skip-titles", onClick PressedSkipTitles ] [ text "Show them all" ]
+        ]
+
+
+deed : RoomView -> Award -> String
+deed room award =
+    Titles.deed
+        { count = award.count
+        , other = Ui.findPerson room award.other |> Maybe.map .name |> Maybe.withDefault "somebody"
+        }
+        award.title
+
+
+sentence : String -> String
+sentence words =
+    String.toUpper (String.left 1 words) ++ String.dropLeft 1 words
+
+
+{-| Everybody's title, the best one first.
+-}
+awards : RoomView -> Html msg
+awards room =
+    let
+        row award =
+            case Ui.findPerson room (Just award.player) of
+                Just person ->
                     div [ class "award" ]
-                        [ div [ class "award-creatures" ] (List.map (\person -> span [ class "guesser-bubble small-bubble" ] [ Creature.view person.emblem ]) holders)
+                        [ div [ class "award-medal" ]
+                            [ Medal.view award.title
+                            , span [ class "award-creature" ] [ Creature.view person.emblem ]
+                            ]
                         , div []
-                            [ h3 [] [ text title ]
-                            , p [] [ text (words (List.map .name holders |> String.join " and ")) ]
+                            [ h3 [] [ text (Titles.name award.title) ]
+                            , p [] [ text (person.name ++ " " ++ deed room award) ]
                             ]
                         ]
 
-        award one =
-            case one of
-                MindReader { players, words } ->
-                    row "Mind reader"
-                        players
-                        (\names ->
-                            Ui.possessive names
-                                ++ " clues got "
-                                ++ Ui.plural words "word" "words"
-                                ++ (if List.length players > 1 then
-                                        " each"
-
-                                    else
-                                        ""
-                                   )
-                        )
-
-                FastestFins { players, words } ->
-                    row "Fastest fins" players (\names -> names ++ ": " ++ Ui.plural words "word" "words" ++ " in one turn")
-
-                BottomOfTheBowl { by, ms } ->
-                    row "Bottom of the bowl" [ by ] (\name -> Ui.possessive name ++ " word took " ++ howLong ms)
-
-                QuickCatch { by, ms } ->
-                    row "Quick catch" [ by ] (\name -> Ui.possessive name ++ " clue landed in " ++ howLong ms)
+                Nothing ->
+                    text ""
     in
-    if List.isEmpty given then
+    if List.isEmpty room.awards then
         text ""
 
     else
-        div [ class "awards", id "awards" ] (List.map award given)
-
-
-howLong : Int -> String
-howLong ms =
-    let
-        seconds =
-            max 1 (round (toFloat ms / 1000))
-    in
-    if seconds < 100 then
-        Ui.plural seconds "second" "seconds"
-
-    else
-        Ui.plural (round (toFloat seconds / 60)) "minute" "minutes"
+        div [ class "awards", id "awards" ] (List.reverse room.awards |> List.map row)
 
 
 {-| Only the people who have won something, and only once there has been more

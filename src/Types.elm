@@ -49,7 +49,8 @@ type alias FrontendModel =
     , arrivals : List PlayerId
     , arrivalFrom : Int
 
-    -- When this phone saw the game end, while it is still counting up the scores.
+    -- When this phone saw the game end, until it has counted
+    -- up the scores and given everybody a title.
     , finaleFrom : Maybe Int
     , renaming : Maybe { team : TeamId, name : String }
     }
@@ -101,6 +102,7 @@ type FrontendMsg
     | Asked Action
     | Did Action
     | ChangedMind
+    | PressedSkipTitles
 
 
 type ToBackend
