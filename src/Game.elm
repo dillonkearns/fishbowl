@@ -3,6 +3,7 @@ module Game exposing
     , Clock(..)
     , Game
     , LastTurn
+    , Mode(..)
     , Phase(..)
     , Player
     , PlayerId
@@ -14,6 +15,7 @@ module Game exposing
     , Word
     , WordId
     , apply
+    , canStartThings
     , emblemCount
     , freeEmblem
     , isHost
@@ -29,7 +31,8 @@ module Game exposing
     , turnOf
     )
 
-{-| The rules of Fishbowl, with no effects. Everything a phone can ask for is an
+{-| The room and the rules of Fishbowl, with no effects. The rules of Things are
+in their own module; this one passes its actions along. Everything a phone can ask for is an
 `Action`, and `apply` decides whether that phone may do it.
 
 There are no dead ends: every stage has an action that leaves it, and a host can
@@ -41,6 +44,7 @@ import Dict exposing (Dict)
 import Random
 import Random.List
 import Set exposing (Set)
+import Things
 
 
 type alias PlayerId =
@@ -79,6 +83,7 @@ type alias Word =
 type alias Room =
     { code : String
     , createdAt : Int
+    , mode : Mode
     , hosts : Set Session
     , wordsPerPlayer : Int
     , teamNames : List String
@@ -87,12 +92,21 @@ type alias Room =
     , phase : Phase
     , history : List Game
     , seed : Random.Seed
+
+    -- Prompts this room has played, so that a second game brings new ones.
+    , promptsSeen : Set String
     }
+
+
+type Mode
+    = Fishbowl
+    | Things
 
 
 type Phase
     = Lobby
     | Playing Game
+    | PlayingThings Things.Game
 
 
 type alias Game =
@@ -142,7 +156,10 @@ type Clock
 
 
 type Action
-    = Join String Int
+    = ChooseMode Mode
+    | SwitchGame
+    | InThings Things.Action
+    | Join String Int
     | Rename PlayerId String
     | SetEmblem PlayerId Int
     | SetWord PlayerId Int String
@@ -201,6 +218,7 @@ newRoom : { code : String, now : Int, session : Session } -> Room
 newRoom { code, now, session } =
     { code = code
     , createdAt = now
+    , mode = Fishbowl
     , hosts = Set.singleton session
     , wordsPerPlayer = 3
     , teamNames = List.take 2 defaultTeamNames
@@ -209,6 +227,7 @@ newRoom { code, now, session } =
     , phase = Lobby
     , history = []
     , seed = Random.initialSeed now
+    , promptsSeen = Set.empty
     }
 
 
@@ -263,7 +282,7 @@ apply ctx action room =
                 Playing game ->
                     change game
 
-                Lobby ->
+                _ ->
                     room
 
         hostInGame : (Game -> Room) -> Room
@@ -323,6 +342,37 @@ apply ctx action room =
                 )
     in
     case action of
+        ChooseMode mode ->
+            asHost
+                (\r ->
+                    if r.phase == Lobby then
+                        { r | mode = mode }
+
+                    else
+                        r
+                )
+
+        SwitchGame ->
+            asHost
+                (\r ->
+                    case r.phase of
+                        PlayingThings _ ->
+                            -- Any words were written before this game, so they
+                            -- haven't been played yet.
+                            backToLobby { r | mode = Fishbowl }
+
+                        _ ->
+                            freshLobby { r | mode = Things }
+                )
+
+        InThings thing ->
+            onThings
+                (Things.apply
+                    { session = ctx.session, isHost = isHost ctx.session room, players = room.players }
+                    thing
+                )
+                room
+
         Join rawName emblem ->
             join ctx.session (cleanName rawName) emblem room
 
@@ -361,7 +411,14 @@ apply ctx action room =
             asWriter id (\player -> { player | finalized = False })
 
         RemovePlayer id ->
-            asHost (\r -> { r | players = Dict.remove id r.players })
+            asHost
+                (\r ->
+                    let
+                        players =
+                            Dict.remove id r.players
+                    in
+                    onThings (Things.forget id players) { r | players = players }
+                )
 
         MovePlayer id team ->
             asHost
@@ -403,7 +460,19 @@ apply ctx action room =
                 )
 
         StartGame ->
-            asHost startGame
+            asHost
+                (\r ->
+                    case r.mode of
+                        Fishbowl ->
+                            startGame r
+
+                        Things ->
+                            if r.phase == Lobby then
+                                startThings r
+
+                            else
+                                r
+                )
 
         ClaimClues ->
             inGame (claim ctx room)
@@ -683,26 +752,32 @@ apply ctx action room =
                 )
 
         Undo ->
-            hostInGame (\game -> undo ctx.now game room)
-
-        BackToLobby ->
             asHost
                 (\r ->
-                    { r
-                        | phase = Lobby
-                        , history = []
-                        , players = Dict.map (\_ p -> { p | cluesGiven = 0 }) r.players
-                    }
+                    case r.phase of
+                        Playing game ->
+                            undo ctx.now game r
+
+                        PlayingThings _ ->
+                            onThings Things.undo r
+
+                        Lobby ->
+                            r
                 )
+
+        BackToLobby ->
+            asHost backToLobby
 
         PlayAgain ->
             asHost
                 (\r ->
-                    { r
-                        | phase = Lobby
-                        , history = []
-                        , players = Dict.map (\_ p -> { p | cluesGiven = 0, words = [], finalized = False }) r.players
-                    }
+                    case r.phase of
+                        PlayingThings _ ->
+                            -- There is nothing to prepare, so go straight to a prompt.
+                            startThings (backToLobby r)
+
+                        _ ->
+                            freshLobby r
                 )
 
         MakeHost id ->
@@ -725,7 +800,68 @@ apply ctx action room =
 
 
 
+-- THINGS
+
+
+onThings : (Things.Game -> Things.Game) -> Room -> Room
+onThings change room =
+    case room.phase of
+        PlayingThings game ->
+            { room | phase = PlayingThings (change game) }
+
+        _ ->
+            room
+
+
+canStartThings : Int -> Bool
+canStartThings people =
+    people >= Things.fewestPlayers
+
+
+startThings : Room -> Room
+startThings room =
+    if canStartThings (Dict.size room.players) then
+        let
+            ( seed, next ) =
+                Random.step Random.independentSeed room.seed
+        in
+        { room | seed = next, history = [], phase = PlayingThings (Things.start room.promptsSeen seed room.players) }
+
+    else
+        room
+
+
+
 -- LOBBY
+
+
+{-| Keep the words, drop the game.
+-}
+backToLobby : Room -> Room
+backToLobby room =
+    { room
+        | phase = Lobby
+        , history = []
+        , players = Dict.map (\_ p -> { p | cluesGiven = 0 }) room.players
+        , promptsSeen =
+            case room.phase of
+                PlayingThings game ->
+                    game.seen
+
+                _ ->
+                    room.promptsSeen
+    }
+
+
+{-| Everyone writes new words.
+-}
+freshLobby : Room -> Room
+freshLobby room =
+    let
+        lobby =
+            backToLobby room
+    in
+    { lobby | players = Dict.map (\_ p -> { p | words = [], finalized = False }) lobby.players }
 
 
 join : Session -> String -> Int -> Room -> Room
@@ -824,8 +960,8 @@ setTeamCount count room =
                 Playing game ->
                     Playing { game | upTeam = modBy count game.upTeam }
 
-                Lobby ->
-                    Lobby
+                other ->
+                    other
     }
 
 
@@ -1045,7 +1181,7 @@ shuffleBowl room =
             in
             { room | seed = seed, phase = Playing { game | bowl = bowl } }
 
-        Lobby ->
+        _ ->
             room
 
 
@@ -1097,7 +1233,7 @@ tick now room =
                 _ ->
                     room
 
-        Lobby ->
+        _ ->
             room
 
 
@@ -1183,7 +1319,7 @@ isRunning room =
                 _ ->
                     False
 
-        Lobby ->
+        _ ->
             False
 
 

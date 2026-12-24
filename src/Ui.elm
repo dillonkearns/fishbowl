@@ -1,0 +1,73 @@
+module Ui exposing (confirmation, findPerson, listNames, plural, possessive, pressed)
+
+{-| Small pieces shared by the screens of both games.
+-}
+
+import Game exposing (Action, PlayerId)
+import Html exposing (Html, button, div, p, text)
+import Html.Attributes as Attr exposing (class, id)
+import Html.Events exposing (onClick)
+import RoomView exposing (Person, RoomView)
+import Types exposing (..)
+
+
+findPerson : RoomView -> Maybe PlayerId -> Maybe Person
+findPerson room player =
+    List.filter (\person -> Just person.id == player) room.people |> List.head
+
+
+possessive : String -> String
+possessive name =
+    if String.endsWith "s" name then
+        name ++ "'"
+
+    else
+        name ++ "'s"
+
+
+listNames : List String -> String
+listNames names =
+    case names of
+        [] ->
+            "nobody"
+
+        [ one ] ->
+            one
+
+        [ one, two ] ->
+            one ++ " and " ++ two
+
+        one :: two :: rest ->
+            one ++ ", " ++ two ++ " and " ++ String.fromInt (List.length rest) ++ " more"
+
+
+plural : Int -> String -> String -> String
+plural count one many =
+    String.fromInt count
+        ++ " "
+        ++ (if count == 1 then
+                one
+
+            else
+                many
+           )
+
+
+confirmation : String -> String -> Action -> Html FrontendMsg
+confirmation question yes action =
+    div [ class "confirm" ]
+        [ p [] [ text question ]
+        , button [ class "primary", id "confirm-yes", onClick (Did action) ] [ text yes ]
+        , button [ class "quiet", id "confirm-no", onClick ChangedMind ] [ text "Never mind" ]
+        ]
+
+
+pressed : Bool -> Html.Attribute msg
+pressed on =
+    Attr.attribute "aria-pressed"
+        (if on then
+            "true"
+
+         else
+            "false"
+        )

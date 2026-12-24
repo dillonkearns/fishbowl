@@ -16,12 +16,14 @@ can leak to another screen.
 -}
 
 import Dict
-import Game exposing (Clock(..), Phase(..), PlayerId, Room, Stage(..), TeamId, Turn, WordId)
+import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), TeamId, Turn, WordId)
 import Set exposing (Set)
+import ThingsView exposing (ThingsView)
 
 
 type alias RoomView =
     { code : String
+    , mode : Mode
     , serverNow : Int
     , isHost : Bool
     , hostHere : Bool
@@ -31,6 +33,7 @@ type alias RoomView =
     , people : List Person
     , canUndo : Bool
     , game : Maybe GameView
+    , things : Maybe ThingsView
     }
 
 
@@ -97,6 +100,7 @@ type alias TurnView =
 forPhone : { now : Int, session : String, here : Set String } -> Room -> RoomView
 forPhone { now, session, here } room =
     { code = room.code
+    , mode = room.mode
     , serverNow = now
     , isHost = Game.isHost session room
     , hostHere = not (Set.isEmpty (Set.intersect here room.hosts))
@@ -130,11 +134,18 @@ forPhone { now, session, here } room =
     , canUndo = not (List.isEmpty room.history)
     , game =
         case room.phase of
-            Lobby ->
-                Nothing
-
             Playing game ->
                 Just (gameView session room game)
+
+            _ ->
+                Nothing
+    , things =
+        case room.phase of
+            PlayingThings game ->
+                Just (ThingsView.forPhone session room.players game)
+
+            _ ->
+                Nothing
     }
 
 
