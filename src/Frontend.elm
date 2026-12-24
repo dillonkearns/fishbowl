@@ -13,6 +13,8 @@ import Game exposing (Action(..), Clock(..))
 import Lamdera
 import Ports
 import RoomView exposing (Moment(..), RoomView)
+import Things
+import ThingsView
 import Types exposing (..)
 import Url exposing (Url)
 import View
@@ -54,6 +56,9 @@ init url key =
       , adding = False
       , watching = False
       , drafts = Dict.empty
+      , answerDrafts = Dict.empty
+      , promptDraft = ""
+      , openAnswer = Nothing
       , hostOpen = False
       , hostTab = NowTab
       , editing = Nothing
@@ -115,7 +120,7 @@ update msg model =
                     ( room, open ) =
                         openFromUrl url
                 in
-                ( { model | room = room, hostOpen = False, adding = False, watching = False, drafts = Dict.empty }, open )
+                ( { model | room = room, hostOpen = False, adding = False, watching = False, drafts = Dict.empty, answerDrafts = Dict.empty, promptDraft = "", openAnswer = Nothing }, open )
 
         Started time ->
             let
@@ -163,6 +168,29 @@ update msg model =
 
                     else
                         Dict.empty
+
+                -- Each of these belongs to one step of Things.
+                , answerDrafts =
+                    case Maybe.map .moment room.things of
+                        Just (ThingsView.WritingAnswers _) ->
+                            model.answerDrafts
+
+                        _ ->
+                            Dict.empty
+                , promptDraft =
+                    case Maybe.map .moment room.things of
+                        Just (ThingsView.ChoosingPrompt _) ->
+                            model.promptDraft
+
+                        _ ->
+                            ""
+                , openAnswer =
+                    case Maybe.map .moment room.things of
+                        Just (ThingsView.ReadingAnswers _) ->
+                            model.openAnswer
+
+                        _ ->
+                            Nothing
               }
             , Command.batch
                 [ Ports.keepAwake (shouldStayAwake model.watching room)
@@ -224,6 +252,34 @@ update msg model =
             , ask (SetWord player index text) model
             )
 
+        TypedPrompt text ->
+            ( { model | promptDraft = text }, Command.none )
+
+        TypedAnswer player text ->
+            ( { model | answerDrafts = Dict.insert player text model.answerDrafts }, Command.none )
+
+        PressedAnswer player ->
+            case Dict.get player model.answerDrafts |> orElse (savedAnswer player model) of
+                Just answer ->
+                    -- The draft stays until the server has it, so a dropped
+                    -- connection doesn't lose it.
+                    ( model, ask (InThings (Things.WriteAnswer player answer)) model )
+
+                Nothing ->
+                    ( model, Command.none )
+
+        PressedAnswerCard card ->
+            ( { model
+                | openAnswer =
+                    if model.openAnswer == Just card then
+                        Nothing
+
+                    else
+                        Just card
+              }
+            , Command.none
+            )
+
         PressedShare url ->
             ( { model | shared = True }, Ports.share url )
 
@@ -250,10 +306,45 @@ update msg model =
             ( { model | confirming = Just action }, Command.none )
 
         Did action ->
-            ( { model | confirming = Nothing }, ask action model )
+            ( { model
+                | confirming = Nothing
+                , openAnswer =
+                    case action of
+                        InThings (Things.Award _ _) ->
+                            Nothing
+
+                        _ ->
+                            model.openAnswer
+              }
+            , ask action model
+            )
 
         ChangedMind ->
             ( { model | confirming = Nothing }, Command.none )
+
+
+orElse : Maybe a -> Maybe a -> Maybe a
+orElse second first =
+    if first == Nothing then
+        second
+
+    else
+        first
+
+
+savedAnswer : Game.PlayerId -> Model -> Maybe String
+savedAnswer player model =
+    case model.room of
+        InRoom room ->
+            case Maybe.map .moment room.things of
+                Just (ThingsView.WritingAnswers writing) ->
+                    List.filter (\mine -> mine.id == player) writing.mine |> List.head |> Maybe.map .text
+
+                _ ->
+                    Nothing
+
+        _ ->
+            Nothing
 
 
 replaceAt : Int -> a -> Int -> a -> a
@@ -313,7 +404,7 @@ shouldStayAwake watching room =
                 _ ->
                     False
     in
-    room.isHost || watching || givingClues
+    room.isHost || watching || givingClues || (Maybe.map .judgeHere room.things == Just True)
 
 
 updateFromBackend : ToFrontend -> Model -> ( Model, Command FrontendOnly ToBackend FrontendMsg )

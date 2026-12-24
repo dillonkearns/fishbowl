@@ -168,7 +168,7 @@ Bright, flat sea-life colours on a pale blue-green ground, all carrying the same
 ### Secondary
 Each of these belongs to one team. The colour fills the tank, score row, turn screen and anything else about that team.
 - **Coral** (#ff7d69): team one. Also the text cursor in inputs.
-- **Lagoon** (#4db1f7): team two. Also the tank on the home and join screens, before a player has a team.
+- **Lagoon** (#4db1f7): team two. Also the tank wherever there are no teams: the home and join screens, and all of Things.
 - **Kelp** (#6fce7d): team three.
 - **Moonlight** (#c3abff): team four.
 
@@ -281,6 +281,12 @@ Big, soft and easy to hit without looking.
 
 ### Stepper
 A pill with a round minus button, a value in heavy digits with its label, and a round plus button. Team points use the same parts on a team-coloured pill.
+
+### Game switch
+Two equal pills in a white track at the top of the host's lobby, with one line saying how the chosen game works. It uses the same navy chosen state as Tabs.
+
+### Answer card (Things)
+A white rounded block with one answer. Tapping it opens a row of creatures inside the card to choose who guessed it. Once guessed, it turns translucent, says who wrote it and who got it, and shows the guesser's creature. It can always be opened again to fix a mistake.
 
 ### Creature in a tank
 A creature in a pale circle with a small white glint, the player's name below, and a navy tick once their words are in. Until then the circle is only a ring and the creature is faded. New arrivals swim up into place in 0.7s.

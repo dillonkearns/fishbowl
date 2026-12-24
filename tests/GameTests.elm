@@ -57,7 +57,7 @@ game room =
         Playing g ->
             Just g
 
-        Lobby ->
+        _ ->
             Nothing
 
 

@@ -15,6 +15,8 @@ One family, mostly adults, playing together in one room. Dillon runs the game (t
 ## Product Purpose
 Runs the social game Fishbowl: players each write a few words, two or more teams guess the same words over three rounds (describe, act out, one word). The app collects words, keeps time, deals words to the person giving clues, and keeps score. Success is that people look at each other, not at phones, and the game never gets stuck.
 
+It also runs Things in the same rooms: a judge reads out a prompt, everyone (the judge too) writes an answer, the judge reads them aloud, and the room guesses who wrote what. Points go to people, not teams.
+
 ## Operating Context
 - One phone is the shared display, often an iPhone Duo in landscape, propped where everyone can see it. The host also runs the game from it.
 - One phone is held by the player giving clues. It may be any phone, including one passed around, or the display itself.
@@ -29,6 +31,9 @@ Runs the social game Fishbowl: players each write a few words, two or more teams
 - Scores show only between turns. During a turn, devices other than the clue giver's show time and words left.
 - The app alternates teams and suggests a player; this can be overridden.
 - Host controls work at any moment: pause, add or remove time, change points, undo, end a turn, move to any round, and hand host to another phone. No state may be terminal.
+- The host picks the game in the lobby, before anyone writes, and can switch after a game with everyone still in the room.
+- Things needs three people. The judge rotates, anyone can take over before the prompt is picked, and a host can move judging to another phone at any time.
+- In Things, one point goes to whoever guessed, none to the writer, and the judge can guess too. There is no fixed length; the host ends it.
 - No existing users or data to preserve.
 
 ## Product Principles
@@ -36,7 +41,7 @@ Runs the social game Fishbowl: players each write a few words, two or more teams
 2. Every state has a way out, and the host can always reach it.
 3. Any phone can do any job.
 4. Joining takes seconds and needs no explanation.
-5. Secrets stay secret: only the clue giver's phone ever receives the current word.
+5. Secrets stay secret: only the clue giver's phone ever receives the current word. In Things, only the judge's phone receives the answers, and it isn't told who wrote one until it has been guessed.
 
 ## Accessibility & Inclusion
 Time and words left must be readable from across a room. Honor reduced motion.

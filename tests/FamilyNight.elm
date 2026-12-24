@@ -15,11 +15,13 @@ import Effect.Test as T
 import Effect.Time
 import Expect
 import Frontend
+import Game
 import Html
 import Html.Attributes
 import Json.Encode as Encode
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
+import Things
 import Types exposing (BackendModel, BackendMsg, FrontendModel, FrontendMsg, ToBackend, ToFrontend)
 import Url
 
@@ -169,6 +171,85 @@ gameNight name steps =
                     )
                 ]
         ]
+
+
+{-| Dillon hosts Things on the Duo, Maya has her own phone, and Sam shares his
+with Grandma. Players are numbered in the order they join.
+-}
+thingsNight : String -> (Phone -> Phone -> Phone -> String -> List Step) -> EndToEnd
+thingsNight name steps =
+    evening name
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , T.group (joins dillon "Dillon")
+                , tap dillon "mode-things"
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ opensPhone "sam" link handheld <|
+                                    \sam ->
+                                        [ T.group (joins maya "Maya")
+                                        , hasNo dillon "start-game"
+                                        , T.group (joins sam "Sam")
+                                        , tap sam "add-person"
+                                        , T.group (joins sam "Grandma")
+                                        , tap dillon "start-game"
+                                        , T.group (steps dillon maya sam link)
+                                        ]
+                                ]
+                        ]
+                    )
+                ]
+        ]
+
+
+answers : Phone -> Int -> String -> Step
+answers phone player text =
+    T.group
+        [ types phone ("answer-" ++ String.fromInt player) text
+        , submits phone ("answer-form-" ++ String.fromInt player)
+        ]
+
+
+everyoneAnswers : Phone -> Phone -> Phone -> Step
+everyoneAnswers dillon maya sam =
+    T.group [ answers dillon 1 "Old string", answers maya 2 "Spare keys", answers sam 3 "Batteries", answers sam 4 "Coupons" ]
+
+
+{-| The cards are shuffled, so find the one with this answer first.
+-}
+opensAnswer : Phone -> String -> Step
+opensAnswer phone text =
+    T.andThen 100
+        (\data ->
+            let
+                card =
+                    Dict.values data.backend.rooms
+                        |> List.concatMap
+                            (\room ->
+                                case room.phase of
+                                    Game.PlayingThings game ->
+                                        case game.state.stage of
+                                            Things.Reading reading ->
+                                                List.filter (\answer -> answer.text == text) reading.answers
+
+                                            _ ->
+                                                []
+
+                                    _ ->
+                                        []
+                            )
+                        |> List.head
+            in
+            case card of
+                Just answer ->
+                    [ tap phone ("answer-card-" ++ String.fromInt answer.id) ]
+
+                Nothing ->
+                    [ T.checkState 0 (\_ -> Err ("No answer says " ++ text)) ]
+        )
 
 
 seesNoWords : Phone -> Step
@@ -516,6 +597,98 @@ tests =
                     , reads tablet "seconds" "5"
                     , reads tablet "words-left" "2"
                     , seesNoWords tablet
+                    ]
+            ]
+        )
+    , thingsNight "Things: a whole game, from prompt to winner"
+        (\dillon maya sam _ ->
+            [ sees maya "Dillon is the judge"
+            , sees dillon "Dillon, you're the judge"
+            , tap maya "claim-judge"
+            , sees dillon "Maya is picking a prompt"
+            , types maya "own-prompt" "Things in the junk drawer"
+            , submits maya "own-prompt-form"
+            , sees dillon "Things in the junk drawer"
+            , sees sam "Sam's answer"
+            , answers dillon 1 "Old string"
+            , sees dillon "Waiting for Maya, Sam and 1 more"
+            , answers sam 3 "Batteries"
+            , sees sam "Pass the phone to Grandma"
+            , doesNotSee sam "Batteries"
+            , answers sam 4 "Coupons"
+            , hasNo sam "start-reading"
+            , answers maya 2 "Spare keys"
+            , sees dillon "Every answer is in"
+            , tap maya "start-reading"
+            , T.group (List.map (sees maya) [ "Old string", "Spare keys", "Batteries", "Coupons" ])
+            , T.group (List.map (doesNotSee dillon) [ "Old string", "Spare keys", "Batteries", "Coupons" ])
+            , T.group (List.map (doesNotSee sam) [ "Old string", "Spare keys", "Batteries", "Coupons" ])
+            , reads dillon "answers-left" "4"
+            , opensAnswer maya "Old string"
+            , tap maya "guesser-3"
+            , sees maya "Dillon wrote it, Sam got it"
+            , reads dillon "answers-left" "3"
+            , reads dillon "points-3" "1"
+            , opensAnswer maya "Old string"
+            , tap maya "guesser-4"
+            , reads dillon "points-3" "0"
+            , reads dillon "points-4" "1"
+            , tap maya "next-prompt"
+            , sees dillon "Dillon, you're the judge"
+            , reads maya "points-4" "1"
+            , tap dillon "finish-things"
+            , sees sam "Grandma wins"
+            , tap dillon "switch-game"
+            , has dillon "words-form-1"
+            , sees maya "Maya, write 3 words"
+            ]
+        )
+    , thingsNight "Things: the judge moves on without someone who wandered off"
+        (\dillon maya sam _ ->
+            [ tap dillon "claim-judge"
+            , tap dillon "prompt-0"
+            , answers dillon 1 "Old string"
+            , answers maya 2 "Spare keys"
+            , tap dillon "read-early"
+            , tap dillon "confirm-yes"
+            , sees dillon "Spare keys"
+            , doesNotSee sam "Sam's answer"
+            , sees sam "guess who wrote what"
+            ]
+        )
+    , thingsNight "Things: a host rescues the answers when the judge's phone dies, and can undo"
+        (\dillon maya sam _ ->
+            [ tap maya "claim-judge"
+            , tap maya "prompt-0"
+            , everyoneAnswers dillon maya sam
+            , tap maya "start-reading"
+            , doesNotSee dillon "Spare keys"
+            , tap dillon "host-button"
+            , tap dillon "take-judge"
+            , sees dillon "Spare keys"
+            , doesNotSee maya "Spare keys"
+            , tap dillon "points-plus-2"
+            , tap dillon "host-next-prompt"
+            , sees maya "is the judge"
+            , tap dillon "undo"
+            , sees dillon "Spare keys"
+            , tap dillon "undo"
+            , reads maya "points-2" "0"
+            ]
+        )
+    , gameNight "Switching from Fishbowl to Things keeps everybody in the room"
+        (\dillon maya link ->
+            [ opensPhone "sam" link handheld <|
+                \sam ->
+                    [ T.group (joins sam "Sam")
+                    , tap dillon "host-button"
+                    , tap dillon "tab-game"
+                    , tap dillon "host-switch-game"
+                    , tap dillon "confirm-yes"
+                    , sees maya "We're playing Things"
+                    , sees dillon "3 people are in"
+                    , tap dillon "start-game"
+                    , sees sam "Dillon is the judge"
                     ]
             ]
         )

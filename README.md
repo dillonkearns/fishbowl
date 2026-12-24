@@ -1,10 +1,15 @@
 # Fishbowl
 
-A [Lamdera](https://lamdera.com) app for playing Fishbowl with everyone in the same room.
+A [Lamdera](https://lamdera.com) app for playing party games with everyone in the same room: Fishbowl, and
+Things.
 
 One phone starts a room and shows it to everybody. The others scan the code, pick a name and a
 sea creature, and write their words. Then phones go away: one phone keeps the time, and whoever is
 giving clues taps "Give clues on this phone" on any phone.
+
+The host picks the game at the top of the lobby, and can switch after any game without anybody
+rejoining. In Things, a judge picks a prompt, everyone writes an answer, and the judge reads them out
+while the room guesses who wrote what. The judge taps an answer, then whoever guessed it.
 
 ## Run it
 
@@ -23,13 +28,16 @@ To see all nineteen creatures and their movements, open `/creatures`.
 elm-test --compiler $(which lamdera)
 ```
 
-- `tests/GameTests.elm` covers the rules.
+- `tests/GameTests.elm` and `tests/ThingsTests.elm` cover the rules.
 - `tests/FamilyNight.elm` plays whole games with several phones connected to one server. To step
   through those games and see every phone's screen, run `lamdera live` and open `/tests/FamilyNight.elm`.
 
 ## Where things are
 
-- `src/Game.elm`: every rule of the game, as plain functions.
+- `src/Game.elm`: the room and every rule of Fishbowl, as plain functions.
+- `src/Things.elm`: every rule of Things. `src/Prompts.elm` is its list of prompts.
+- `src/ThingsView.elm`: what each phone may know in Things. Answers only go to the judge's phone.
+- `src/ThingsScreens.elm`, `src/ThingsStyle.elm`: the screens for Things. `src/Ui.elm` has the pieces both games use.
 - `src/RoomView.elm`: what each phone may know. Words only go to the phone giving clues.
 - `src/Backend.elm`: the rooms, and the clock that everyone follows.
 - `src/View.elm`, `src/Style.elm`: the screens.
