@@ -7,6 +7,7 @@ the night, showing off, team names, who starts a round, and what each phone hear
 import Awards
 import Dict
 import Expect
+import Finale
 import Game exposing (Action(..), Mode(..), Phase(..), Room, Stage(..))
 import RoomView exposing (RoomView)
 import Set
@@ -376,6 +377,18 @@ suite =
                     heard host playing (at 2000 host EndTurn playing) |> Expect.equal [ Voice 1 1300 ]
             , test "the finale" <|
                 \_ -> heard host (finished |> at 44000 host Undo) finished |> Expect.equal [ Finale ]
+            , test "a plop for each title, then the voice of whoever got it" <|
+                \_ ->
+                    let
+                        room =
+                            see host finished
+
+                        cues =
+                            List.range 0 300 |> List.concatMap (\i -> Finale.sounds { from = 0, before = i * 100, now = (i + 1) * 100 } room)
+                    in
+                    cues |> Expect.equal (List.concatMap (\award -> [ Pop, Voice (award.player - 1) 0 ]) room.awards)
+            , test "a screen that was in the background doesn't play them all at once" <|
+                \_ -> Finale.sounds { from = 0, before = 0, now = 60000 } (see host finished) |> List.length |> Expect.equal 1
             , test "nothing when nothing changed" <|
                 \_ -> heard host finished finished |> Expect.equal []
             ]
