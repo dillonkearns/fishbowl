@@ -45,13 +45,17 @@ turn id by times =
     List.indexedMap (\i into -> got { by = by, turn = id, round = 2, word = id * 10 + i, into = into, took = 5 }) times
 
 
+type alias Dared =
+    { dare : String, points : Int, player : Maybe Int, kept : Maybe Bool }
+
+
 type alias Facts =
-    { solved : List Solve, words : Dict Int { by : Int, text : String }, wordTimes : Dict Int Int, skips : Dict Int Int }
+    { solved : List Solve, words : Dict Int { by : Int, text : String }, wordTimes : Dict Int Int, skips : Dict Int Int, taken : List Dared }
 
 
 facts : List Solve -> Facts
 facts solved =
-    { solved = solved, words = Dict.empty, wordTimes = Dict.empty, skips = Dict.empty }
+    { solved = solved, words = Dict.empty, wordTimes = Dict.empty, skips = Dict.empty, taken = [] }
 
 
 {-| Everything one person could have been given, so that a rule can be tested
@@ -221,10 +225,43 @@ thingsRules =
     ]
 
 
+dares : List Test
+dares =
+    let
+        after taken =
+            let
+                played_ =
+                    facts (turn 1 1 [ 5 ])
+            in
+            Awards.fishbowlOptions (people 3) { played_ | taken = taken }
+
+        holder title =
+            after >> List.filter (\award -> award.title == title) >> List.map (\award -> ( award.player, award.word ))
+
+        robot =
+            { dare = "Be a robot", points = 1, player = Just 1, kept = Just True }
+    in
+    [ test "keeping up the dare that was worth the most" <|
+        \_ ->
+            [ robot, { robot | dare = "Sing it", points = 3, player = Just 2 }, { robot | dare = "Whisper it", points = 3, player = Just 3, kept = Just False } ]
+                |> holder Daredevil
+                |> Expect.equal [ ( 2, Just "Sing it" ) ]
+    , test "slipping up on one" <|
+        \_ -> [ robot, { robot | player = Just 3, kept = Just False } ] |> holder WorthAShot |> Expect.equal [ ( 3, Just "Be a robot" ) ]
+    , test "nothing for one that wasn't settled, or had nobody's name on it" <|
+        \_ -> [ { robot | kept = Nothing }, { robot | player = Nothing } ] |> after |> List.filter (\award -> List.member award.title [ Daredevil, WorthAShot ]) |> Expect.equal []
+    , test "says which dare it was" <|
+        \_ ->
+            List.map (Titles.deed { count = 2, other = "", word = Just "Be a robot" }) [ Daredevil, WorthAShot ]
+                |> Expect.equal [ "took a dare, “Be a robot”, and kept it up", "took a dare, “Be a robot”. It didn't last" ]
+    ]
+
+
 suite : Test
 suite =
     describe "Titles"
-        [ describe "Fishbowl" fishbowlRules
+        [ describe "For dares" dares
+        , describe "Fishbowl" fishbowlRules
         , describe "Remarks between turns" remarks
         , describe "Things" thingsRules
         , describe "Sharing them out"
@@ -303,6 +340,6 @@ suite =
                         |> Maybe.map (\award -> ( award.title, award.word ))
                         |> Expect.equal (Just ( BuzzerBeater, Nothing ))
             , test "every title has its own name" <|
-                \_ -> List.map Titles.name Awards.all |> Set.fromList |> Set.size |> Expect.equal 27
+                \_ -> List.map Titles.name Awards.all |> Set.fromList |> Set.size |> Expect.equal 29
             ]
         ]

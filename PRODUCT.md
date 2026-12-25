@@ -45,6 +45,9 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 - The rides are a pirate ship, submarine, canoe, bathtub and couch. No two teams share one. A team has a random free ride until its captain picks, and every game starts with new captains and new rides. If a captain leaves or moves, the next to finish takes over.
 - Between turns the score is a race. The finish line is a team's even share of all the points in the game, so the winner always reaches it.
 - The host can let the team that is behind start each round. It is off by default.
+- In Fishbowl, the next team up can dare whoever is about to give clues. They pick one of three dares for the round (a British accent, slow motion) and say if it's worth 1, 2 or 3 points. It is one offer and one answer, with no haggling: the clue giver starts with the dare or without it, and the app never remarks on a no.
+- A dare lasts for the turn, or until the bowl is empty. Everybody can see it. Afterwards the room says if they did it. If they did, their team gets the points, and if they slipped, the team that dared them does. No words are ever lost. If nobody says before the next turn starts, it counts as done.
+- A dare on the last turn is settled before the winner is announced.
 - Both games end with a title for everybody, given out one at a time, worth no points. Titles come from what happened in the game and stay with people into the next lobby. There is no ranking of individuals in Fishbowl.
 - Wins are kept for each person while the room lasts, across both games.
 - The shared screen plays creature voices and game sounds, and can be muted.
@@ -62,7 +65,7 @@ Use these to decide whether an idea belongs in a game, and what shape it should 
 
 1. **Waiting is part of the game.** People finish at different times, so give the early ones something silly to do. Whoever is done can steal hats, and the first ones done pick their team's ride, color and name.
 2. **Reward what keeps the game moving.** Prizes go to the thing we want more of. Finishing your words first makes you captain, and the first captain has the most rides to choose from. Nagging is the last resort.
-3. **The prize is a privilege, never points.** Captains, hats, titles and wins never change the score. The person who hates being timed loses nothing that matters.
+3. **The prize is a privilege, never points.** Captains, hats, titles and wins never change the score. The one exception is a dare, because somebody has to choose to take it. The person who hates being timed loses nothing that matters.
 4. **Make people deal with each other.** Prefer things you do to somebody in the room over things you set up alone. Stealing a hat starts an argument; choosing one from a menu doesn't.
 5. **One of each.** A choice is worth making when somebody else might want the same thing. No two teams share a ride, and a hat can only be on one head.
 6. **A choice has to show up later.** Don't add a choice that is seen once and forgotten. The ride picked in the lobby is the boat in the race. A stolen hat is worn all game.
@@ -71,8 +74,11 @@ Use these to decide whether an idea belongs in a game, and what shape it should 
 9. **Fun never holds up the game.** Nothing optional can block the next step. A team gets a ride at once and the captain may change it. Nobody waits for a captain, a steal or a show-off, and the last one to finish is never given a job.
 10. **Leave the turn alone.** During a turn people look at each other. Jokes, rides and scores belong before it, between turns and at the end.
 11. **Tease with a straight face.** Jokes are deadpan, short and true. They poke at the situation or at what really happened, and never at how good somebody is.
+12. **The laugh belongs to the room.** Give people the ammunition: a funny situation, a surprise, an odd constraint. What they do with it is the fun part, so the game sets it up and gets out of the way. A Things prompt is only a start, and the answer is what gets quoted.
+13. **Silly rules make silly moments.** Few people volunteer to look ridiculous, but almost everybody will if the rules say so. Acting out a word without talking does it every time. Give people a rule to follow, and never just ask them to be funny.
+14. **Hands before phones.** If people can do it by pointing, shouting or standing up, don't make it a tap. When it does need a tap, one on the shared screen beats one on everybody's phone. A dare is offered, argued over and judged out loud, and the screen only writes it down.
 
-Before building an idea, ask: who does it give something to do, and when? What does it make people say to each other? Where does it show up again? What happens if everybody ignores it? If the last answer is "the game stops", change the idea.
+Before building an idea, ask: who does it give something to do, and when? What does it make people say to each other? Where does it show up again? Are they looking at each other or at a phone? What happens if everybody ignores it? If the last answer is "the game stops", change the idea.
 
 ## Accessibility & Inclusion
 Time and words left must be readable from across a room. Honor reduced motion.

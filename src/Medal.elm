@@ -225,6 +225,24 @@ parts title =
             , line "#c98a52" 3.4 "M18 46v8M18 46h8M102 46v8M102 46h-8"
             ]
 
+        Daredevil ->
+            -- A stunt helmet
+            [ form red "M14 72C10 36 32 10 62 10c30 0 48 24 46 56l-4 34c-1 8-6 12-14 12H44c-18 0-28-18-30-40z"
+            , shape sun "M50 11c8-2 18-2 26 1l-4 34H52z"
+            , form "#24476b" "M46 50h62l-3 32H54c-10 0-14-8-13-18 0-8 1-14 5-14z"
+            , shape "#7fa6c9" "M56 57h20l-9 18H54c-5-5-3-14 2-18z"
+            , line ink 3.2 "M58 96h38"
+            ]
+
+        WorthAShot ->
+            -- A banana peel, already stepped on
+            [ form sun "M52 40C36 48 18 66 8 92c-2 7 4 11 10 7 14-9 28-16 40-19z"
+            , form sun "M68 40c16 8 34 26 44 52 2 7-4 11-10 7-14-9-28-16-40-19z"
+            , form "#ffe07a" "M50 36h20c6 24 6 48-2 72-3 7-13 7-16 0-8-24-8-48-2-72z"
+            , form gold "M52 12l14-4 4 30c-4 6-16 6-20 0z"
+            , line gold 3 "M60 54v38M36 66L22 86M84 66l14 20"
+            ]
+
         PokerFace ->
             [ turned 14 70 60 [ form red "M38 12h52c5 0 8 3 8 8v80c0 5-3 8-8 8H38c-5 0-8-3-8-8V20c0-5 3-8 8-8z" ]
             , turned -7

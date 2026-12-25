@@ -5,12 +5,14 @@ module Game exposing
     , Job(..)
     , LastTurn
     , Mode(..)
+    , Offer
     , Phase(..)
     , Player
     , PlayerId
     , Room
     , Solved
     , Stage(..)
+    , Taken
     , TeamId
     , Theft
     , Turn
@@ -20,10 +22,13 @@ module Game exposing
     , awards
     , canStartThings
     , captain
+    , dareWinner
+    , daringTeam
     , emblemCount
     , freeEmblem
     , isHost
     , isRunning
+    , mayDare
     , mayShowOff
     , namer
     , newRoom
@@ -35,6 +40,7 @@ module Game exposing
     , takenEmblems
     , teamScore
     , tick
+    , toJudge
     , turnLengthMs
     , turnOf
     , upForGrabs
@@ -52,6 +58,7 @@ undo, reopen, or skip past anything.
 -}
 
 import Awards exposing (Award)
+import Dares
 import Dict exposing (Dict)
 import Hats exposing (Hat)
 import Random
@@ -188,7 +195,27 @@ type alias Game =
     -- since, so that it tells how much of the turn has been played.
     , turnFrom : Int
     , skips : Dict PlayerId Int
+
+    -- Three dares for the next turn, the one the other team put forward, and
+    -- every one somebody took, the latest first.
+    , dares : List String
+    , offer : Maybe Offer
+    , taken : List Taken
     }
+
+
+{-| Nobody has answered this yet, so it can still change.
+-}
+type alias Offer =
+    { dare : String, points : Int, from : TeamId }
+
+
+{-| The points go to `team` if the dare was `kept`, and otherwise to `from`. Until
+the room has decided they go to nobody. It covers the rest of that round, or less
+if time runs out first.
+-}
+type alias Taken =
+    { dare : String, points : Int, from : TeamId, team : TeamId, player : Maybe PlayerId, turn : Int, round : Int, kept : Maybe Bool }
 
 
 {-| `by` gave the clues. When the app saw it happen, `ms` is how long the word
@@ -210,6 +237,8 @@ type Stage
     | Ready Turn
     | Guessing Turn
     | RoundBreak Turn
+      -- The bowl is empty for the last time, with a dare still to judge.
+    | LastDare
     | Over
 
 
@@ -253,6 +282,10 @@ type Action
     | PickClueGiver PlayerId
     | ReleaseClues
     | StartClock
+    | OfferDare String Int
+    | WithdrawDare
+    | TakeDare
+    | JudgeDare Bool
     | Guessed WordId
     | Skip WordId
     | UndoGuess
@@ -416,6 +449,59 @@ apply ctx action room =
                         Nothing ->
                             room
                 )
+
+        -- With the dare that was taken, if there was one.
+        startClock : Maybe Offer -> Game -> Turn -> Room
+        startClock dare game turn =
+            let
+                begin settled =
+                    remember game
+                        { room
+                            | phase =
+                                Playing
+                                    { settled
+                                        | stage = Guessing { turn | clock = Running (ctx.now + remainingMs ctx.now turn.clock) }
+                                        , lastTurn = Nothing
+                                        , upNext = Nothing
+                                        , nextTurnMs = turnLengthMs
+                                        , wordSince = remainingMs ctx.now turn.clock
+                                        , offer = Nothing
+                                    }
+                        }
+            in
+            case game.stage of
+                Ready _ ->
+                    let
+                        -- Time's up for arguing about the last one.
+                        settled =
+                            settle True game
+                    in
+                    begin
+                        { settled
+                            | turnFrom = remainingMs ctx.now turn.clock
+                            , taken =
+                                case dare of
+                                    Just offer ->
+                                        { dare = offer.dare
+                                        , points = offer.points
+                                        , from = offer.from
+                                        , team = turn.team
+                                        , player = turn.player
+                                        , turn = turn.id
+                                        , round = game.round
+                                        , kept = Nothing
+                                        }
+                                            :: settled.taken
+
+                                    Nothing ->
+                                        settled.taken
+                        }
+
+                RoundBreak _ ->
+                    begin game
+
+                _ ->
+                    room
     in
     case action of
         ChooseMode mode ->
@@ -634,6 +720,12 @@ apply ctx action room =
                                             { game
                                                 | upTeam = player.team
                                                 , upNext = Just id
+                                                , offer =
+                                                    if player.team == game.upTeam then
+                                                        game.offer
+
+                                                    else
+                                                        Nothing
                                                 , stage = Ready { turn | player = Just id, team = player.team }
                                             }
                                 }
@@ -657,39 +749,66 @@ apply ctx action room =
                 )
 
         StartClock ->
+            withClueGiver (startClock Nothing)
+
+        OfferDare dare points ->
+            inGame
+                (\game ->
+                    case daringTeam room game of
+                        Just team ->
+                            if mayDare ctx.session room game && List.member dare game.dares && points >= 1 && points <= Dares.mostPoints then
+                                { room | phase = Playing { game | offer = Just { dare = dare, points = points, from = team } } }
+
+                            else
+                                room
+
+                        Nothing ->
+                            room
+                )
+
+        WithdrawDare ->
+            inGame
+                (\game ->
+                    if mayDare ctx.session room game then
+                        { room | phase = Playing { game | offer = Nothing } }
+
+                    else
+                        room
+                )
+
+        TakeDare ->
             withClueGiver
                 (\game turn ->
-                    let
-                        begin =
-                            remember game
-                                { room
-                                    | phase =
-                                        Playing
-                                            { game
-                                                | stage = Guessing { turn | clock = Running (ctx.now + remainingMs ctx.now turn.clock) }
-                                                , lastTurn = Nothing
-                                                , upNext = Nothing
-                                                , nextTurnMs = turnLengthMs
-                                                , wordSince = remainingMs ctx.now turn.clock
-                                                , turnFrom =
-                                                    case game.stage of
-                                                        RoundBreak _ ->
-                                                            game.turnFrom
-
-                                                        _ ->
-                                                            remainingMs ctx.now turn.clock
-                                            }
-                                }
-                    in
-                    case game.stage of
-                        Ready _ ->
-                            begin
-
-                        RoundBreak _ ->
-                            begin
+                    case ( game.stage, game.offer ) of
+                        ( Ready _, Just offer ) ->
+                            startClock (Just offer) game turn
 
                         _ ->
                             room
+                )
+
+        JudgeDare kept ->
+            inGame
+                (\game ->
+                    if guessingTurn game.stage == Nothing && toJudge game /= Nothing then
+                        remember game
+                            { room
+                                | phase =
+                                    Playing
+                                        (settle kept
+                                            { game
+                                                | stage =
+                                                    if game.stage == LastDare then
+                                                        Over
+
+                                                    else
+                                                        game.stage
+                                            }
+                                        )
+                            }
+
+                    else
+                        room
                 )
 
         Guessed word ->
@@ -820,6 +939,16 @@ apply ctx action room =
                                                 | stage = Guessing (setClock (Paused 15000) last.turn)
                                                 , upTeam = last.turn.team
                                                 , lastTurn = Nothing
+                                                , taken =
+                                                    List.map
+                                                        (\dare ->
+                                                            if dare.turn == last.turn.id then
+                                                                { dare | kept = Nothing }
+
+                                                            else
+                                                                dare
+                                                        )
+                                                        game.taken
                                                 , wordSince = 15000
                                                 , turnFrom = 15000 + playedBy last.turn.id game
                                                 , bowl =
@@ -890,7 +1019,7 @@ apply ctx action room =
             hostInGame
                 (\game ->
                     if game.stage == Between && team >= 0 && team < List.length room.teamNames then
-                        { room | phase = Playing { game | upTeam = team, upNext = Nothing } }
+                        { room | phase = Playing { game | upTeam = team, upNext = Nothing, offer = Nothing } }
 
                     else
                         room
@@ -910,14 +1039,18 @@ apply ctx action room =
                         { room
                             | phase =
                                 Playing
-                                    (if game.round >= 3 then
-                                        { game | stage = Over, lastTurn = Nothing }
+                                    (if game.stage == LastDare then
+                                        settle True { game | stage = Over }
+
+                                     else if game.round >= 3 then
+                                        finish game
 
                                      else
                                         openRound room { game | stage = Between, lastTurn = Nothing }
                                     )
                         }
                         |> shuffleBowl
+                        |> dealDares
                 )
 
         RestartRound ->
@@ -930,11 +1063,13 @@ apply ctx action room =
                                     { game
                                         | bowl = Dict.keys game.words
                                         , solved = List.filter (\s -> s.round /= game.round) game.solved
+                                        , taken = List.filter (\dare -> dare.round /= game.round) game.taken
                                         , stage = Between
                                         , lastTurn = Nothing
                                     }
                         }
                         |> shuffleBowl
+                        |> dealDares
                 )
 
         Undo ->
@@ -1503,7 +1638,7 @@ setTeamCount count room =
         , phase =
             case room.phase of
                 Playing game ->
-                    Playing { game | upTeam = modBy count game.upTeam }
+                    Playing { game | upTeam = modBy count game.upTeam, offer = Nothing }
 
                 other ->
                     other
@@ -1559,7 +1694,7 @@ startGame room =
         room
 
     else
-        (shuffleBowl >> launch)
+        (shuffleBowl >> launch >> dealDares)
             { room
                 | history = []
                 , phase =
@@ -1579,6 +1714,9 @@ startGame room =
                         , wordSince = turnLengthMs
                         , turnFrom = turnLengthMs
                         , skips = Dict.empty
+                        , dares = []
+                        , offer = Nothing
+                        , taken = []
                         }
             }
 
@@ -1614,6 +1752,9 @@ claim ctx room game =
 
         Ready _ ->
             fresh
+
+        LastDare ->
+            room
 
         Over ->
             room
@@ -1665,7 +1806,7 @@ guessed now word room game turn =
 
                 else if game.round >= 3 then
                     { remembered
-                        | phase = Playing { scored | stage = Over, lastTurn = Nothing }
+                        | phase = Playing (finish scored)
                         , players = countClue 1 turn.player room.players
                     }
 
@@ -1684,7 +1825,7 @@ guessed now word room game turn =
 
 endTurn : Game -> Turn -> Room -> Room
 endTurn game turn room =
-    shuffleBowl
+    (shuffleBowl >> dealDares)
         { room
             | players = countClue 1 turn.player room.players
             , phase =
@@ -1711,6 +1852,21 @@ endTurn game turn room =
         }
 
 
+{-| The last word is out, but a dare can still change who wins.
+-}
+finish : Game -> Game
+finish game =
+    { game
+        | lastTurn = Nothing
+        , stage =
+            if toJudge game == Nothing then
+                Over
+
+            else
+                LastDare
+    }
+
+
 {-| An empty bowl means the round is done: move on with every word back in.
 -}
 refillIfEmpty : Room -> Game -> Game
@@ -1719,7 +1875,7 @@ refillIfEmpty room game =
         game
 
     else if game.round >= 3 then
-        { game | stage = Over, lastTurn = Nothing }
+        finish game
 
     else
         openRound room game
@@ -1860,6 +2016,87 @@ graceMs =
 
 
 
+-- DARES
+
+
+{-| The next team up does the daring, so that with more than two teams it goes
+round. There is nobody to do it if everybody is on one team.
+-}
+daringTeam : Room -> Game -> Maybe TeamId
+daringTeam room game =
+    let
+        next =
+            nextTeam game.upTeam room
+    in
+    if next == game.upTeam || teamSize next room == 0 then
+        Nothing
+
+    else
+        Just next
+
+
+{-| Between turns, from a phone on the team doing the daring, or from the shared
+screen: that is the host's, or one that nobody plays on.
+-}
+mayDare : Session -> Room -> Game -> Bool
+mayDare session room game =
+    let
+        teamsHere =
+            Dict.values room.players |> List.filter (\p -> p.session == session) |> List.map .team
+    in
+    case daringTeam room game of
+        Just team ->
+            (game.stage == Between) && (isHost session room || List.isEmpty teamsHere || List.member team teamsHere)
+
+        Nothing ->
+            False
+
+
+{-| The dare the room still has to decide about. There is never more than one,
+because starting the next turn settles it.
+-}
+toJudge : Game -> Maybe Taken
+toJudge game =
+    List.filter (\dare -> dare.kept == Nothing) game.taken |> List.head
+
+
+settle : Bool -> Game -> Game
+settle kept game =
+    { game | taken = List.map (\dare -> { dare | kept = Just (Maybe.withDefault kept dare.kept) }) game.taken }
+
+
+{-| Who has the points for a dare, once that's decided.
+-}
+dareWinner : Taken -> Maybe TeamId
+dareWinner dare =
+    Maybe.map
+        (\kept ->
+            if kept then
+                dare.team
+
+            else
+                dare.from
+        )
+        dare.kept
+
+
+{-| Three new dares for the next turn.
+-}
+dealDares : Room -> Room
+dealDares room =
+    case room.phase of
+        Playing game ->
+            let
+                ( dares, seed ) =
+                    Random.step (Dares.deal { round = game.round, last = game.dares, taken = List.map .dare game.taken }) room.seed
+            in
+            { room | seed = seed, phase = Playing { game | dares = dares, offer = Nothing } }
+
+        _ ->
+            room
+
+
+
 -- UNDO
 
 
@@ -1908,7 +2145,12 @@ undo now game room =
                     }
 
                 turnWasCounted =
-                    turnOf game.stage == Nothing && turnOf previous.stage /= Nothing
+                    case previous.stage of
+                        Ready _ ->
+                            False
+
+                        _ ->
+                            turnOf game.stage == Nothing && turnOf previous.stage /= Nothing
             in
             { room
                 | history = older
@@ -2002,6 +2244,7 @@ teamScore : TeamId -> Game -> Int
 teamScore team game =
     (List.filter (\s -> s.team == team) game.solved |> List.length)
         + (Dict.get team game.adjustments |> Maybe.withDefault 0)
+        + (List.filter (\dare -> dareWinner dare == Just team) game.taken |> List.map .points |> List.sum)
 
 
 turnOf : Stage -> Maybe Turn
@@ -2018,6 +2261,9 @@ turnOf stage =
 
         RoundBreak turn ->
             Just turn
+
+        LastDare ->
+            Nothing
 
         Over ->
             Nothing
@@ -2047,6 +2293,9 @@ mapTurn change stage =
 
         RoundBreak turn ->
             RoundBreak (change turn)
+
+        LastDare ->
+            LastDare
 
         Over ->
             Over

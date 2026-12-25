@@ -350,7 +350,7 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .lane .crest { --high: 10px; }
 .lane-name { position: absolute; left: 24px; top: 9px; right: var(--total); }
 .lane-name h2 { font-size: 24px; }
-.lane-rounds { position: absolute; left: 24px; right: 16px; bottom: 9px; font-weight: 600; font-size: 16px; line-height: 1.2; display: flex; column-gap: 9px; white-space: nowrap; letter-spacing: -.01em; }
+.lane-rounds { position: absolute; left: 24px; right: 16px; bottom: 9px; font-weight: 600; font-size: 16px; line-height: 1.2; display: flex; flex-wrap: wrap; column-gap: 9px; white-space: nowrap; letter-spacing: -.01em; }
 .lane .total { position: absolute; right: 26px; top: calc(50% - var(--deep) / 2); translate: 0 -50%; }
 .score-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .score-title h2 { overflow-wrap: anywhere; min-width: 0; }
@@ -411,6 +411,27 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .win-count { font-weight: 900; font-size: 22px; font-variant-numeric: tabular-nums; }
 
 /* Giving clues */
+.dare { display: grid; gap: 10px; background: var(--team); padding: 12px 18px 16px; border-radius: 44px 34px 48px 32px / 38px 46px 34px 48px; overflow-wrap: anywhere; }
+.dare h2 { font-size: 22px; font-weight: 800; padding-left: 6px; }
+.dare-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 44px; }
+.dare-prices { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.dare-price { width: 44px; height: 44px; border-radius: 50%; background: #ffffff8c; border: 3px solid transparent; font-weight: 800; font-size: 20px; }
+.dare-price.chosen, .dare-card.chosen { background: var(--white); border-color: var(--ink); }
+.dare-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dare-card { min-height: 68px; padding: 6px 4px; border-radius: 26px; background: #ffffff8c; border: 3px solid transparent; font-weight: 700; font-size: 17px; line-height: 1.12; text-wrap: balance; }
+.dare-text { font-size: 28px; font-weight: 800; line-height: 1.08; letter-spacing: -.01em; padding-left: 6px; text-wrap: balance; }
+.dare-rule { font-weight: 600; padding-left: 6px; }
+.verdict-question { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding-left: 6px; }
+.verdict-question h2 { padding: 0; }
+.verdict-question p { font-weight: 600; font-size: 20px; line-height: 1.15; }
+.verdict-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.up-next .verdict-answers button, .verdict-answers button { min-height: 58px; margin: 0; padding: 8px 14px; line-height: 1.05; min-width: 0; overflow-wrap: anywhere; }
+#last-dare .verdict { width: 100%; padding: 24px 24px 26px; gap: 16px; }
+#last-dare .verdict-answers button { min-height: 96px; border-radius: 48px; font-size: 24px; font-weight: 800; }
+.dare-in-play { display: flex; align-items: center; justify-content: center; gap: 12px; text-wrap: balance; justify-self: center; max-width: 100%; background: var(--white); padding: 8px 20px 10px; border-radius: 28px; font-weight: 800; font-size: 22px; line-height: 1.1; }
+.dare-worth { flex: none; white-space: nowrap; font-weight: 600; font-size: 17px; }
+.ready-dare { width: 100%; display: grid; gap: 10px; }
+
 .ready { min-height: 100dvh; background: var(--team); display: grid; grid-template-rows: auto 1fr auto; gap: 24px; padding: calc(var(--safe-t) + 52px) var(--safe-r) calc(var(--safe-b) + 6px) var(--safe-l); }
 .ready h1 { font-size: 46px; letter-spacing: -.03em; }
 .ready-words, .ready-who { display: grid; gap: 8px; align-content: start; }
@@ -554,7 +575,14 @@ button.swimmer { font-size: inherit; line-height: inherit; }
   .ready { grid-template: auto 1fr / 1fr 1fr; column-gap: 44px; padding-top: calc(var(--safe-t) + 20px); }
   .ready-go { grid-area: 1 / 2 / span 2 / 2; align-content: center; }
   .ready-creature { width: min(26cqi, 36dvh); }
+  .turns .race:not(.many) { grid-auto-rows: minmax(min(130px, 15.5dvh), 1fr); }
+  .between-side:has(.many) .last-turn { order: 1; }
+  .turns .dare h2 { font-size: max(20px, min(2.4cqi, 3.6dvh)); }
+  .turns .dare-card { font-size: max(16px, min(2cqi, 3dvh)); }
+  .display .dare-in-play { font-size: min(3cqi, 4.6dvh); }
+  .display .dare-worth { font-size: max(16px, min(2.1cqi, 3.2dvh)); }
   .giant { min-height: 240px; border-radius: 110px; font-size: 38px; }
+  .ready-dare .giant { min-height: 150px; border-radius: 75px; font-size: 32px; }
 
   .clue { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 270px; column-gap: 24px; }
   .clue-top { grid-area: 1 / 1; padding-top: 6px; }
@@ -582,6 +610,9 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 }
 
 @container stage (max-width: 599px) {
+  .between-side .dare { order: -1; }
+  .clue-top { flex-wrap: wrap; }
+  .clue .dare-in-play { flex: 0 1 auto; justify-self: start; }
   .stealing .away-bowl { display: none; }
   .hosting .lobby-me { order: 2; }
 }
@@ -612,6 +643,7 @@ button.swimmer { font-size: inherit; line-height: inherit; }
   .ready { gap: 12px; }
   .ready-creature { display: none; }
   .ready .mate.up .mate-bubble { width: 84px; }
+  .ready-dare .giant { min-height: 92px; }
   .clue { gap: 10px; }
   .clue-top { padding-top: 0; }
   .clue .seconds { font-size: 104px; }

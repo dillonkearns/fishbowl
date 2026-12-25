@@ -118,6 +118,9 @@ fishbowl before after =
                 Just (BetweenRounds _) ->
                     True
 
+                Just SettlingTheLastDare ->
+                    True
+
                 _ ->
                     False
 

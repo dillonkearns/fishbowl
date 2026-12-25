@@ -53,6 +53,12 @@ name title =
         SecretWeapon ->
             "Secret weapon"
 
+        Daredevil ->
+            "Daredevil"
+
+        WorthAShot ->
+            "Worth a shot"
+
         PokerFace ->
             "Poker face"
 
@@ -188,6 +194,12 @@ deed { count, other, word } title =
 
         SecretWeapon ->
             "never gave a clue, and never said why"
+
+        Daredevil ->
+            "took a dare" ++ naming (\it -> ", " ++ it ++ ",") "" ++ " and kept it up"
+
+        WorthAShot ->
+            "took a dare" ++ naming (\it -> ", " ++ it) "" ++ ". It didn't last"
 
         PokerFace ->
             "was the last one caught" ++ andAgain

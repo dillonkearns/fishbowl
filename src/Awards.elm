@@ -17,8 +17,8 @@ type alias PlayerId =
 
 
 {-| `count` is the number in the sentence: words, seconds or times, depending on
-the title. `other` is somebody else it is about, and `word` the word it is about,
-which is only for the end of a game: Fishbowl is a memory game.
+the title. `other` is somebody else it is about, and `word` the word or the dare it is
+about, which is only for the end of a game: Fishbowl is a memory game.
 -}
 type alias Award =
     { player : PlayerId, title : Title, count : Int, other : Maybe PlayerId, word : Maybe String }
@@ -40,6 +40,8 @@ type Title
     | CleanPlate
     | MostlyHarmless
     | SecretWeapon
+    | Daredevil
+    | WorthAShot
       -- Things
     | PokerFace
     | Ghost
@@ -63,8 +65,10 @@ these, and when they are given out it goes the other way, to end on a good one.
 all : List Title
 all =
     [ EvilGenius
+    , Daredevil
     , SlowBurn
     , PokerFace
+    , WorthAShot
     , BuzzerBeater
     , KnowsTooMuch
     , Ghost
@@ -105,12 +109,13 @@ type alias People p =
     Dict PlayerId { p | cluesGiven : Int, shows : Int, title : Maybe Title }
 
 
-type alias Fishbowl g s w =
+type alias Fishbowl g s w d =
     { g
         | solved : List { s | word : Int, round : Int, turn : Int, by : Maybe PlayerId, ms : Maybe Int, into : Maybe Int, left : Maybe Int }
         , words : Dict Int { w | by : PlayerId, text : String }
         , wordTimes : Dict Int Int
         , skips : Dict PlayerId Int
+        , taken : List { d | dare : String, points : Int, player : Maybe PlayerId, kept : Maybe Bool }
     }
 
 
@@ -121,7 +126,7 @@ type alias Things s r =
 {-| Everybody's title at the end of a game of Fishbowl, in the order to give
 them out. There are none if nothing happened.
 -}
-fishbowl : People p -> Fishbowl g s w -> List Award
+fishbowl : People p -> Fishbowl g s w d -> List Award
 fishbowl people game =
     if List.isEmpty game.solved then
         []
@@ -133,7 +138,7 @@ fishbowl people game =
 {-| The most remarkable thing about one turn, for the shared screen to mention
 before the next one. Most turns aren't, and then it says nothing.
 -}
-ofTurn : Int -> People p -> Fishbowl g s w -> Maybe Award
+ofTurn : Int -> People p -> Fishbowl g s w d -> Maybe Award
 ofTurn turn people game =
     let
         during =
@@ -226,7 +231,7 @@ assign people options =
 
 {-| Every title anybody has earned. Two people can have earned the same one.
 -}
-fishbowlOptions : People p -> Fishbowl g s w -> List Award
+fishbowlOptions : People p -> Fishbowl g s w d -> List Award
 fishbowlOptions people game =
     let
         solves =
@@ -258,6 +263,33 @@ fishbowlOptions people game =
         wordTimesByWriter =
             Dict.toList game.wordTimes
                 |> List.filterMap (\( word, ms ) -> Dict.get word game.words |> Maybe.map (\written -> { by = written.by, ms = ms, word = word }))
+
+        -- For whoever's dare was worth the most.
+        daring title kept =
+            let
+                theirs =
+                    List.filterMap
+                        (\dare ->
+                            if dare.kept == Just kept then
+                                Maybe.map (\id -> { id = id, points = dare.points, text = dare.dare }) dare.player
+
+                            else
+                                Nothing
+                        )
+                        game.taken
+            in
+            List.map (\dare -> ( dare.id, dare.points )) theirs
+                |> most
+                |> give title identity
+                |> List.map
+                    (\award ->
+                        { award
+                            | word =
+                                List.filter (\dare -> dare.id == award.player && dare.points == award.count) theirs
+                                    |> List.head
+                                    |> Maybe.map .text
+                        }
+                    )
 
         about title holders entries =
             List.map (\entry -> ( entry.by, entry.ms )) entries |> holders |> give title seconds |> List.map (naming entries)
@@ -330,6 +362,8 @@ fishbowlOptions people game =
             |> List.filter (\( _, count ) -> count <= 2 && count < (Dict.values wordsBy |> List.maximum |> Maybe.withDefault 0))
             |> give MostlyHarmless identity
         , Dict.toList people |> List.filter (\( id, person ) -> person.cluesGiven == 0 && words id == 0) |> List.map (\( id, _ ) -> ( id, 0 )) |> give SecretWeapon identity
+        , daring Daredevil True
+        , daring WorthAShot False
         , showPony people
         ]
 

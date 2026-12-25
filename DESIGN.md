@@ -328,6 +328,15 @@ Below the lanes, one line says what the last turn got. A remarkable turn adds th
 
 One line above the lanes says what changed ("Lagoon takes the lead back") or what the team that's up needs ("Lagoon needs 4 to catch up", and near the end "Coral needs 3 of the last 5 to win"). It goes quiet about a gap that can't be closed any more. A white "+n" pill hops up beside the name of the team that just scored, and its total swells once. Before any points it says "Nobody's moved yet".
 
+### Dares
+A tank in the color of the team that's waiting, under the race. Their three dares are rounded blocks side by side. One tap makes the offer for 2 points, and then +1, +2 and +3 appear beside the heading. The chosen ones turn white with a navy border. The team that's up only sees the tank once there is an offer. On a narrow phone it comes before the race.
+
+The clue giver answers with the button that starts the turn: a giant yellow "Take it for 2 points", or a white "Start without it". During the turn the dare sits in a white pill under the numbers and on the clue giver's phone, always smaller than the seconds.
+
+Afterwards the same spot asks "Did Dillon do it?" in the color of the clue giver's team, with two equal white buttons that say who gets the points. The rule for arguments is written below: "Still arguing? Then it's a yes." The result is one plain line. With the last bowl empty, the question gets the big tank and the finale waits for it.
+
+Dares live in `Dares.elm`. Each one has to work with a phone in one hand and both eyes on it, suit the round, be fine for a grandparent, and be easy to catch somebody slipping on. Keep them under 40 letters, with no word longer than ten.
+
 ### The ending
 "And the winner is" stays up for 2.6 seconds while the scores count up, the boats sail with them and the bowl is empty. Then the winner's colour fills the tank and the winning creatures bounce in the bowl. After about three seconds everybody gets a title, one at a time (see Titles). Then the winner comes back with every title listed, the best first. "Wins so far" appears from the second game.
 
@@ -336,7 +345,7 @@ In Fishbowl the points for each team sit beside all of this as a graph: one line
 ### Titles
 Everybody gets one at the end of both games. The drawing and the title come up on Foam with "goes to", and 1.4 seconds later the tank fills with colour, the creature surfaces and says its line, and one plain sentence says why. The best are saved for last. Each takes 2.8 to 4 seconds, and "Show them all" skips to the end. In the next lobby the drawing is pinned to the creature's circle and the title sits under the name.
 
-Titles are deadpan. They may tease, but each is a true fact about the game, none says who was worst, and none gives away an answer. A title may name its word, because by then Fishbowl is over. What gets said between turns never does. They are never worth points.
+Titles are deadpan. They may tease, but each is a true fact about the game, none says who was worst, and none gives away an answer. A title may name its word, because by then Fishbowl is over. What gets said between turns never does. They are never worth points. Two are about dares: Daredevil for keeping one up, and Worth a shot for slipping. Both say which dare it was. Turning one down is never mentioned.
 
 ### Mute
 A 48px navy circle beside the Host capsule, only on screens that play sound.

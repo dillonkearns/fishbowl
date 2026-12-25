@@ -109,12 +109,12 @@ notes names points =
         name team =
             List.drop team names |> List.head |> Maybe.withDefault ""
 
-        words count =
+        pointsIn count =
             if count == 1 then
-                "1 word"
+                "1 point"
 
             else
-                String.fromInt count ++ " words"
+                String.fromInt count ++ " points"
 
         final =
             List.reverse points |> List.head |> Maybe.map .totals |> Maybe.withDefault []
@@ -169,7 +169,7 @@ notes names points =
             case List.sortBy negate final of
                 first :: second :: _ ->
                     if first - second == 1 || first - second == 2 then
-                        Just ("Just " ++ words (first - second) ++ " in it")
+                        Just ("Just " ++ pointsIn (first - second) ++ " in it")
 
                     else
                         Nothing
@@ -196,7 +196,7 @@ notes names points =
             case List.sortBy (Tuple.second >> negate) turnGains of
                 ( ( _, team ), most ) :: ( _, second ) :: _ ->
                     if most >= 3 && most > second && champion /= Just team then
-                        Just (name team ++ " had the best turn, with " ++ words most)
+                        Just (name team ++ " had the best turn, with " ++ pointsIn most)
 
                     else
                         Nothing

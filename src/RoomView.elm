@@ -1,5 +1,7 @@
 module RoomView exposing
     ( Boat
+    , Dare
+    , DareTable
     , GameView
     , LastTurnView
     , Mine
@@ -18,7 +20,7 @@ can leak to another screen.
 
 import Awards exposing (Award, Title)
 import Dict
-import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), TeamId, Theft, Turn, WordId)
+import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), Taken, TeamId, Theft, Turn, WordId)
 import Hats exposing (Hat)
 import Rides exposing (Ride)
 import Set exposing (Set)
@@ -118,14 +120,35 @@ type alias GameView =
     -- Everybody's points after each turn, once the game is over.
     , history : List Story.Point
     , moment : Moment
+    , dares : Maybe DareTable
+    , dareInPlay : Maybe Dare
+    , toJudge : Maybe Dare
+
+    -- What the room decided about the turn that just ended.
+    , judged : Maybe { dare : Dare, kept : Bool }
     }
 
 
+{-| What the team that's waiting can dare the one that's up to do.
+-}
+type alias DareTable =
+    { from : TeamId
+    , options : List String
+    , mayOffer : Bool
+    , offer : Maybe { text : String, points : Int }
+    }
+
+
+type alias Dare =
+    { text : String, points : Int, from : TeamId, team : TeamId, player : Maybe PlayerId }
+
+
 {-| `gained` came from the turn being played, or else the one that just ended.
-`ledBefore` is about the time before that turn.
+`fromDares` is how much of that was for a dare, and `dares` is what dares have
+brought in all game. `ledBefore` is about the time before that turn.
 -}
 type alias Score =
-    { team : TeamId, rounds : List Int, corrections : Int, total : Int, gained : Int, ledBefore : Bool }
+    { team : TeamId, rounds : List Int, corrections : Int, dares : Int, total : Int, gained : Int, fromDares : Int, ledBefore : Bool }
 
 
 type alias LastTurnView =
@@ -144,6 +167,7 @@ type Moment
     | GettingReady TurnView
     | Guessing TurnView
     | BetweenRounds TurnView
+    | SettlingTheLastDare
     | GameOver
 
 
@@ -263,8 +287,40 @@ gameView session room game =
                 { teams = List.length room.teamNames
                 , turns = game.turnCount
                 , corrections = Dict.toList game.adjustments
-                , solved = game.solved
+                , solved =
+                    List.map (\s -> { turn = s.turn, round = s.round, team = s.team }) game.solved
+                        ++ List.concatMap
+                            (\dare ->
+                                case Game.dareWinner dare of
+                                    Just team ->
+                                        List.repeat dare.points { turn = dare.turn, round = dare.round, team = team }
+
+                                    Nothing ->
+                                        []
+                            )
+                            game.taken
                 }
+
+        fromDares team dares =
+            List.filter (\dare -> Game.dareWinner dare == Just team) dares |> List.map .points |> List.sum
+
+        thisTurn =
+            List.filter (\dare -> Just dare.turn == latestTurn) game.taken
+
+        dareTable team =
+            { from = team
+            , options = game.dares
+            , mayOffer = Game.mayDare session room game
+            , offer = Maybe.map (\offer -> { text = offer.dare, points = offer.points }) game.offer
+            }
+
+        guessing =
+            case game.stage of
+                Game.Guessing _ ->
+                    True
+
+                _ ->
+                    False
     in
     { round = game.round
     , wordsLeft = List.length game.bowl
@@ -275,8 +331,10 @@ gameView session room game =
                 { team = team
                 , rounds = List.map (\round -> Game.roundScore team round game) [ 1, 2, 3 ]
                 , corrections = Dict.get team game.adjustments |> Maybe.withDefault 0
+                , dares = fromDares team game.taken
                 , total = Game.teamScore team game
-                , gained = List.filter (\s -> Just s.turn == latestTurn && s.team == team) game.solved |> List.length
+                , gained = List.filter (\s -> Just s.turn == latestTurn && s.team == team) game.solved |> List.length |> (+) (fromDares team thisTurn)
+                , fromDares = fromDares team thisTurn
                 , ledBefore = Story.isLedBefore (Maybe.withDefault 0 latestTurn) team history
                 }
             )
@@ -334,9 +392,45 @@ gameView session room game =
             RoundBreak turn ->
                 BetweenRounds (turnView session room game turn)
 
+            LastDare ->
+                SettlingTheLastDare
+
             Over ->
                 GameOver
+    , dares =
+        case ( Game.daringTeam room game, game.stage ) of
+            ( Just team, Between ) ->
+                Just (dareTable team)
+
+            ( Just team, Ready _ ) ->
+                Just (dareTable team)
+
+            _ ->
+                Nothing
+    , dareInPlay =
+        if guessing then
+            List.filter (\dare -> dare.round == game.round && dare.kept == Nothing) thisTurn |> List.head |> Maybe.map dareView
+
+        else
+            Nothing
+    , toJudge =
+        if guessing then
+            Nothing
+
+        else
+            Game.toJudge game |> Maybe.map dareView
+    , judged =
+        if guessing then
+            Nothing
+
+        else
+            List.head thisTurn |> Maybe.andThen (\dare -> Maybe.map (\kept -> { dare = dareView dare, kept = kept }) dare.kept)
     }
+
+
+dareView : Taken -> Dare
+dareView dare =
+    { text = dare.dare, points = dare.points, from = dare.from, team = dare.team, player = dare.player }
 
 
 turnView : String -> Room -> Game.Game -> Turn -> TurnView

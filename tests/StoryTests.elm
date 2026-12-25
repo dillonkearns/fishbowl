@@ -75,9 +75,9 @@ suite =
             , test "in front all the way" <|
                 \_ -> turns [ 5, 1, 4, 2, 4, 1 ] |> says |> List.member "Coral led from start to finish" |> Expect.equal True
             , test "a close one" <|
-                \_ -> turns [ 5, 6 ] |> says |> List.member "Just 1 word in it" |> Expect.equal True
+                \_ -> turns [ 5, 6 ] |> says |> List.member "Just 1 point in it" |> Expect.equal True
             , test "the team that lost had the best turn" <|
-                \_ -> turns [ 5, 7, 5, 0, 5, 1 ] |> says |> List.member "Lagoon had the best turn, with 7 words" |> Expect.equal True
+                \_ -> turns [ 5, 7, 5, 0, 5, 1 ] |> says |> List.member "Lagoon had the best turn, with 7 points" |> Expect.equal True
             , test "the best turn has to be the only one" <|
                 \_ -> turns [ 7, 7, 5, 0 ] |> says |> List.filter (String.contains "best turn") |> Expect.equal []
             , test "never more than three" <|

@@ -721,6 +721,49 @@ tests =
             , has maya "word-2-0"
             ]
         )
+    , gameNight "A dare: Lagoon names it, Dillon takes it, and the room decides"
+        (\dillon maya _ ->
+            [ has maya "dare-0"
+            , tap maya "dare-0"
+            , reads dillon "dare" "Lagoon dares Dillon"
+            , tap maya "dare-points-3"
+            , tap dillon "claim-clues"
+            , reads dillon "take-dare" "3 points"
+            , has maya "dare"
+            , hasNo maya "dare-0"
+            , tap dillon "take-dare"
+            , seesOneWord dillon
+            , has dillon "dare-in-play"
+            , has maya "dare-in-play"
+            , tap dillon "got-it"
+            , waits 62
+            , reads maya "judge" "Did Dillon do it?"
+            , reads maya "total-0" "1"
+            , tap maya "dare-broken"
+            , reads dillon "total-1" "3"
+            , reads dillon "dare-result" "Dillon slipped"
+            , hasNo dillon "judge"
+            ]
+        )
+    , gameNight "A dare on the last turn is settled before the winner is announced"
+        (\dillon maya _ ->
+            [ tap dillon "host-button"
+            , tap dillon "tab-game"
+            , tap dillon "next-round"
+            , tap dillon "next-round"
+            , tap maya "dare-0"
+            , tap maya "claim-clues"
+            , tap maya "take-dare"
+            , tap maya "got-it"
+            , tap maya "got-it"
+            , doesNotSee dillon "And the winner is"
+            , reads dillon "judge" "Did Dillon do it?"
+            , tap dillon "dare-kept"
+            , sees dillon "And the winner is"
+            , waits 3
+            , sees dillon "Coral wins"
+            ]
+        )
     , gameNight "When time runs out the word disappears and the other team is up"
         (\dillon maya _ ->
             [ tap maya "claim-clues"

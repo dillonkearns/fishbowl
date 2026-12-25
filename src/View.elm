@@ -4,6 +4,7 @@ import Awards
 import Bowl
 import Browser
 import Creature
+import Dares
 import Dict
 import Finale
 import Game exposing (Action(..), Clock(..), Job(..), Mode(..), PlayerId, TeamId)
@@ -1687,6 +1688,9 @@ gameScreen model room game =
         BetweenRounds turn ->
             betweenScreen room game (Just turn)
 
+        SettlingTheLastDare ->
+            lastDareScreen room game
+
         GameOver ->
             overScreen model room game
 
@@ -1727,6 +1731,7 @@ displayScreen model room game turn =
                         "words left"
                     )
                 ]
+            , dareInPlay room game
             ]
         , if paused then
             p [ class "display-paused" ] [ text "Paused" ]
@@ -1750,7 +1755,7 @@ displayScreen model room game turn =
 -}
 guessedBy : TeamId -> GameView -> Int
 guessedBy team game =
-    List.filter (\score -> score.team == team) game.scores |> List.map .gained |> List.sum
+    List.filter (\score -> score.team == team) game.scores |> List.map (\score -> score.gained - score.fromDares) |> List.sum
 
 
 {-| The team's colour fills the whole screen and drains away with the clock.
@@ -1884,8 +1889,165 @@ betweenScreen room game claimed =
 
                 Nothing ->
                     text ""
+            , case ( game.toJudge, game.dares ) of
+                ( Just dare, _ ) ->
+                    judge room dare
+
+                ( Nothing, Just table ) ->
+                    dareTable room player table
+
+                ( Nothing, Nothing ) ->
+                    text ""
             ]
         ]
+
+
+{-| The last word is out, but the last dare isn't settled, so nobody has won yet.
+-}
+lastDareScreen : RoomView -> GameView -> Html FrontendMsg
+lastDareScreen room game =
+    div [ class "between turns" ]
+        [ div [ class "up-next team-wait", id "last-dare" ]
+            [ h1 [] [ text "The bowl's empty, but it isn't over" ]
+            , case game.toJudge of
+                Just dare ->
+                    judge room dare
+
+                Nothing ->
+                    text ""
+            ]
+        , div [ class "between-side" ] [ race Nothing room game ]
+        ]
+
+
+{-| The team that's waiting picks a dare and says what it's worth. One tap makes
+the offer, and any phone on the team can change it until the turn is started.
+The team that's up only sees it once there is one.
+-}
+dareTable : RoomView -> Maybe Person -> RoomView.DareTable -> Html FrontendMsg
+dareTable room player table =
+    let
+        who =
+            Maybe.map .name player |> Maybe.withDefault "them"
+
+        from =
+            teamName room table.from
+
+        card index dare =
+            let
+                chosen =
+                    Maybe.map .text table.offer == Just dare
+            in
+            button
+                [ classList [ ( "dare-card", True ), ( "chosen", chosen ) ]
+                , id ("dare-" ++ String.fromInt index)
+                , Ui.pressed chosen
+                , onClick
+                    (Did
+                        (if chosen then
+                            WithdrawDare
+
+                         else
+                            OfferDare dare (Maybe.map .points table.offer |> Maybe.withDefault 2)
+                        )
+                    )
+                ]
+                [ text dare ]
+
+        price offer points =
+            button
+                [ classList [ ( "dare-price", True ), ( "chosen", points == offer.points ) ]
+                , id ("dare-points-" ++ String.fromInt points)
+                , Ui.pressed (points == offer.points)
+                , Attr.attribute "aria-label" (plural points "point" "points")
+                , onClick (Did (OfferDare offer.text points))
+                ]
+                [ text ("+" ++ String.fromInt points) ]
+    in
+    case ( table.mayOffer, table.offer ) of
+        ( True, offer ) ->
+            div [ class ("dare " ++ teamClass room table.from), id "dare" ]
+                [ div [ class "dare-top" ]
+                    [ h2 []
+                        [ text
+                            (if offer == Nothing then
+                                from ++ ", dare " ++ who ++ "?"
+
+                             else
+                                from ++ " dares " ++ who
+                            )
+                        ]
+                    , case offer of
+                        Just made ->
+                            div [ class "dare-prices", Attr.attribute "role" "group", Attr.attribute "aria-label" "What it's worth" ]
+                                (List.map (price made) (List.range 1 Dares.mostPoints))
+
+                        Nothing ->
+                            text ""
+                    ]
+                , div [ class "dare-cards" ] (List.indexedMap card table.options)
+                ]
+
+        ( False, Just offer ) ->
+            div [ class ("dare " ++ teamClass room table.from), id "dare" ]
+                [ h2 [] [ text (from ++ " dares " ++ who ++ " for " ++ plural offer.points "point" "points") ]
+                , p [ class "dare-text" ] [ text offer.text ]
+                ]
+
+        ( False, Nothing ) ->
+            text ""
+
+
+pointWord : Int -> String
+pointWord points =
+    if points == 1 then
+        "point"
+
+    else
+        "points"
+
+
+{-| Whoever is nearest answers for the room. If nobody does, starting the next
+turn counts as a yes.
+-}
+judge : RoomView -> RoomView.Dare -> Html FrontendMsg
+judge room dare =
+    let
+        answer key label kept team =
+            button [ class "secondary", id key, onClick (Did (JudgeDare kept)) ]
+                [ text (label ++ ", " ++ String.fromInt dare.points ++ " to " ++ teamName room team) ]
+    in
+    div [ class ("dare verdict " ++ teamClass room dare.team), id "judge" ]
+        [ div [ class "verdict-question" ]
+            [ h2 [] [ text ("Did " ++ dareWho room dare ++ " do it?") ]
+            , p [] [ text ("“" ++ dare.text ++ "”") ]
+            ]
+        , div [ class "verdict-answers" ]
+            [ answer "dare-kept" "Yes" True dare.team
+            , answer "dare-broken" "No" False dare.from
+            ]
+        , p [ class "dare-rule" ] [ text "Still arguing? Then it's a yes." ]
+        ]
+
+
+dareWho : RoomView -> RoomView.Dare -> String
+dareWho room dare =
+    findPerson room dare.player |> Maybe.map .name |> Maybe.withDefault (teamName room dare.team)
+
+
+{-| So that everybody knows what to listen out for.
+-}
+dareInPlay : RoomView -> GameView -> Html msg
+dareInPlay room game =
+    case game.dareInPlay of
+        Just dare ->
+            p [ class "dare-in-play", id "dare-in-play" ]
+                [ span [] [ text dare.text ]
+                , span [ class "dare-worth" ] [ text (plural dare.points "point" "points") ]
+                ]
+
+        Nothing ->
+            text ""
 
 
 {-| The words show up on whichever phone starts the turn, so the big button is
@@ -2052,6 +2214,12 @@ race counted room game =
 
         breakdown score =
             List.indexedMap (\i points -> "Round " ++ String.fromInt (i + 1) ++ ": " ++ String.fromInt points) (List.take game.round score.rounds)
+                ++ (if score.dares == 0 then
+                        []
+
+                    else
+                        [ "Dares: " ++ String.fromInt score.dares ]
+                   )
                 ++ (if score.corrections == 0 then
                         []
 
@@ -2129,7 +2297,7 @@ lastTurn room game last =
                         (who
                             ++ " got "
                             ++ plural (List.length last.guessed) "word" "words"
-                            ++ (if List.any (\score -> score.team == last.team && score.gained > List.length last.guessed) game.scores then
+                            ++ (if List.any (\score -> score.team == last.team && score.gained - score.fromDares > List.length last.guessed) game.scores then
                                     -- The rest were before the bowl filled up again.
                                     " this round"
 
@@ -2141,6 +2309,31 @@ lastTurn room game last =
                 , case last.remark of
                     Just { title, count } ->
                         p [ id "remark" ] [ text (Titles.remark { count = count } title) ]
+
+                    Nothing ->
+                        text ""
+                , case game.judged of
+                    Just { dare, kept } ->
+                        p [ id "dare-result" ]
+                            [ text
+                                (dareWho room dare
+                                    ++ (if kept then
+                                            " kept it up: "
+
+                                        else
+                                            " slipped: "
+                                       )
+                                    ++ plural dare.points "point" "points"
+                                    ++ " to "
+                                    ++ teamName room
+                                        (if kept then
+                                            dare.team
+
+                                         else
+                                            dare.from
+                                        )
+                                )
+                            ]
 
                     Nothing ->
                         text ""
@@ -2215,6 +2408,9 @@ readyScreen room game turn =
     let
         player =
             findPerson room turn.player
+
+        time =
+            seconds (Game.remainingMs 0 turn.clock) ++ " seconds"
     in
     div [ class ("ready " ++ teamClass room turn.team) ]
         [ div [ class "ready-words" ]
@@ -2226,10 +2422,26 @@ readyScreen room game turn =
             , h1 [ class "ready-name" ] [ text ((Maybe.map .name player |> Maybe.withDefault (teamName room turn.team)) ++ ", you're up") ]
             ]
         , div [ class "ready-go" ]
-            [ button [ class "primary giant", id "start-clock", onClick (Did StartClock) ]
-                [ span [] [ text "Show the first word" ]
-                , span [ class "under" ] [ text (seconds (Game.remainingMs 0 turn.clock) ++ " seconds on the clock") ]
-                ]
+            [ case game.dares |> Maybe.andThen (\table -> Maybe.map (Tuple.pair table.from) table.offer) of
+                Just ( from, offer ) ->
+                    div [ class "ready-dare" ]
+                        [ div [ class ("dare " ++ teamClass room from), id "dare" ]
+                            [ h2 [] [ text (teamName room from ++ " dares you") ]
+                            , p [ class "dare-text" ] [ text offer.text ]
+                            , p [ class "dare-rule" ] [ text ("Slip up and " ++ teamName room from ++ " gets the " ++ pointWord offer.points ++ ".") ]
+                            ]
+                        , button [ class "primary giant", id "take-dare", onClick (Did TakeDare) ]
+                            [ span [] [ text ("Take it for " ++ plural offer.points "point" "points") ]
+                            , span [ class "under" ] [ text (time ++ ", starting now") ]
+                            ]
+                        , button [ class "secondary", id "start-clock", onClick (Did StartClock) ] [ text "Start without it" ]
+                        ]
+
+                Nothing ->
+                    button [ class "primary giant", id "start-clock", onClick (Did StartClock) ]
+                        [ span [] [ text "Show the first word" ]
+                        , span [ class "under" ] [ text (time ++ " on the clock") ]
+                        ]
             , button [ class "quiet", id "release-clues", onClick (Did ReleaseClues) ] [ text "Not this phone" ]
             ]
         ]
@@ -2303,6 +2515,7 @@ clueScreen model room game turn =
                         )
                     ]
                 ]
+            , dareInPlay room game
             ]
         , div [ class "clue-middle" ]
             [ if paused then
@@ -2471,7 +2684,7 @@ hostNow model room game =
             Maybe.map (.clock >> msLeft model) turn |> Maybe.withDefault game.nextTurnMs
     in
     div [ class "host-body" ]
-        [ if game.moment == GameOver then
+        [ if game.moment == GameOver || game.moment == SettlingTheLastDare then
             text ""
 
           else

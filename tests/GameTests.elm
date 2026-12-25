@@ -99,6 +99,9 @@ stage room =
         Just (RoundBreak t) ->
             "round break with " ++ String.fromInt (Game.remainingMs 0 t.clock)
 
+        Just LastDare ->
+            "last dare"
+
         Just Over ->
             "over"
 
