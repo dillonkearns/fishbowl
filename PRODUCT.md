@@ -91,8 +91,9 @@ Use these to decide whether an idea belongs in a game, and what shape it should 
 12. **The laugh belongs to the room.** Give people the ammunition: a funny situation, a surprise, an odd constraint. What they do with it is the fun part, so the game sets it up and gets out of the way. A Things prompt is only a start, and the answer is what gets quoted.
 13. **Silly rules make silly moments.** Few people volunteer to look ridiculous, but almost everybody will if the rules say so. Acting out a word without talking does it every time. Give people a rule to follow, and never just ask them to be funny.
 14. **Hands before phones.** If people can do it by pointing, shouting or standing up, don't make it a tap. When it does need a tap, one on the shared screen beats one on everybody's phone. A dare is offered, argued over and judged out loud, and the screen only writes it down.
+15. **Never stop the game to ask about the game.** The best extras come from what the game already knows: who guessed whom, how long a word took, who came from behind. A tap is fine when it is part of playing, or when people would have to do it with paper anyway, like writing a word or picking teams. Don't add one just to feed an award. Asking the room to vote on the funniest answer turns a laugh into paperwork, so let them laugh and move on.
 
-Before building an idea, ask: who does it give something to do, and when? What does it make people say to each other? Where does it show up again? Are they looking at each other or at a phone? What happens if everybody ignores it? If the last answer is "the game stops", change the idea.
+Before building an idea, ask: who does it give something to do, and when? What does it make people say to each other? Where does it show up again? Are they looking at each other or at a phone? Does it ask for anything the game could have noticed by itself? What happens if everybody ignores it? If the last answer is "the game stops", change the idea.
 
 ## Accessibility & Inclusion
 Time and words left must be readable from across a room. Honor reduced motion.

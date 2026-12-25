@@ -67,7 +67,7 @@ canHave title awards =
 
 
 type alias Read =
-    { round : Int, by : Int, guessedBy : Maybe Int, place : Int }
+    { round : Int, by : Int, guessedBy : Maybe Int, place : Int, text : Maybe String }
 
 
 {-| A round of Things: who wrote each answer and who caught them, in the order
@@ -78,12 +78,17 @@ reads round caught =
     List.indexedMap
         (\i ( by, guesser ) ->
             if guesser == 0 then
-                { round = round, by = by, guessedBy = Nothing, place = 0 }
+                { round = round, by = by, guessedBy = Nothing, place = 0, text = Just (answerBy round by) }
 
             else
-                { round = round, by = by, guessedBy = Just guesser, place = i + 1 }
+                { round = round, by = by, guessedBy = Just guesser, place = i + 1, text = Just (answerBy round by) }
         )
         caught
+
+
+answerBy : Int -> Int -> String
+answerBy round by =
+    "answer " ++ String.fromInt by ++ " of round " ++ String.fromInt round
 
 
 played : Int -> List (List ( Int, Int )) -> { round : Int, judged : Dict Int Int, log : List Read }
@@ -215,6 +220,35 @@ thingsRules =
                 |> List.filter (\award -> award.title == KnowsTooMuch)
                 |> List.map .other
                 |> Expect.equal [ Just 3 ]
+    , test "Titles quote the answer that earned them" <|
+        \_ ->
+            Awards.thingsOptions (people 4) (played 3 [ [ ( 3, 1 ), ( 2, 4 ), ( 1, 2 ) ], [ ( 3, 1 ), ( 2, 3 ), ( 1, 4 ) ] ])
+                |> List.filter (\award -> List.member award.title [ PokerFace, OpenBook, QuickDraw, Bloodhound, KnowsTooMuch ])
+                |> List.map (\award -> ( award.title, award.word ))
+                |> Expect.equal
+                    [ ( PokerFace, Just "answer 1 of round 2" )
+                    , ( OpenBook, Just "answer 3 of round 2" )
+                    , ( QuickDraw, Just "answer 3 of round 1" )
+                    , ( Bloodhound, Just "answer 3 of round 1" )
+                    , ( Bloodhound, Just "answer 2 of round 1" )
+                    , ( KnowsTooMuch, Just "answer 3 of round 1" )
+                    ]
+    , test "An answer nobody guessed stays a secret" <|
+        \_ ->
+            Awards.thingsOptions (people 4) (played 2 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 3 ), ( 4, 0 ) ] ])
+                |> List.filter (\award -> award.title == Ghost || award.word == Just (answerBy 1 4))
+                |> List.map (\award -> ( award.title, award.word ))
+                |> Expect.equal [ ( Ghost, Nothing ) ]
+    , test "Says the answer after the fact" <|
+        \_ ->
+            List.map (\( title, count ) -> Titles.deed { count = count, other = "Sam", word = Just "Old string" } title) [ ( PokerFace, 1 ), ( OpenBook, 2 ), ( QuickDraw, 1 ), ( Bloodhound, 3 ), ( KnowsTooMuch, 2 ) ]
+                |> Expect.equal
+                    [ "was the last one caught. “Old string” held out to the end"
+                    , "was the first one caught, twice. “Old string” gave it away"
+                    , "got the first guess of the round. Saw right through “Old string”"
+                    , "sniffed out 3 answers, including “Old string”"
+                    , "caught Sam twice, including for “Old string”"
+                    ]
     , test "Here comes the judge" <|
         \_ ->
             let

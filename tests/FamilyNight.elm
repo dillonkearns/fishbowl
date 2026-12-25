@@ -1216,6 +1216,46 @@ tests =
             , sees maya "Maya, write 3 words"
             ]
         )
+    , thingsNight "Things: the big screen says what is going on between people, and the titles quote what they wrote"
+        (\dillon maya sam _ ->
+            let
+                guessed answer who =
+                    T.group [ opensAnswer maya answer, tap maya ("guesser-" ++ String.fromInt who) ]
+
+                nobodySays words =
+                    T.group (List.map (\phone -> doesNotSee phone words) [ dillon, sam ])
+            in
+            [ tap maya "claim-judge"
+            , types maya "own-prompt" "Things in the junk drawer"
+            , submits maya "own-prompt-form"
+            , everyoneAnswers dillon maya sam
+            , tap maya "start-reading"
+            , guessed "Old string" 4
+            , reads dillon "reveal" "Grandma got it"
+            , hasNo dillon "reveal-fact"
+            , guessed "Batteries" 1
+            , guessed "Coupons" 2
+            , guessed "Spare keys" 3
+            , reads dillon "reveal-fact" "Last one standing"
+            , reads sam "reveal-fact" "Last one standing"
+            , tap maya "next-prompt"
+            , tap maya "claim-judge"
+            , types maya "own-prompt" "Things you shouldn't say at a wedding"
+            , submits maya "own-prompt-form"
+            , T.group [ answers dillon 1 "Is there a refund?", answers maya 2 "Speak now", answers sam 3 "Which one is it?", answers sam 4 "Nice try" ]
+            , tap maya "start-reading"
+            , guessed "Is there a refund?" 4
+            , reads dillon "reveal-fact" "Grandma takes the lead"
+            , nobodySays "Speak now"
+            , guessed "Nice try" 1
+            , guessed "Which one is it?" 2
+            , guessed "Speak now" 3
+            , tap maya "next-prompt"
+            , tap dillon "finish-things"
+            , waits 40
+            , reads sam "awards" "Is there a refund?"
+            ]
+        )
     , thingsNight "Things: a phone that slept into the next round starts with an empty answer"
         (\dillon maya sam _ ->
             [ tap dillon "claim-judge"

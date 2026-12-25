@@ -59,10 +59,11 @@ type alias State =
 
 
 {-| What became of an answer. `place` is when in the round it was guessed: a
-bigger number is later, and it is 0 until somebody guesses it.
+bigger number is later, and it is 0 until somebody guesses it. `text` is for
+quoting at the end, and only games from before it was kept go without.
 -}
 type alias Read =
-    { round : Int, card : Int, by : PlayerId, guessedBy : Maybe PlayerId, place : Int }
+    { round : Int, card : Int, by : PlayerId, guessedBy : Maybe PlayerId, place : Int, text : Maybe String }
 
 
 type Stage
@@ -283,7 +284,7 @@ apply { session, isHost, players } action game =
                                 | seed = seed
                                 , state =
                                     { state
-                                        | log = List.indexedMap (\i ( id, _ ) -> { round = state.round, card = i + 1, by = id, guessedBy = Nothing, place = 0 }) order ++ state.log
+                                        | log = List.indexedMap (\i ( id, answer ) -> { round = state.round, card = i + 1, by = id, guessedBy = Nothing, place = 0, text = Just answer.text }) order ++ state.log
                                         , stage =
                                             Reading
                                                 { prompt = w.prompt

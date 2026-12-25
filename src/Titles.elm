@@ -1,8 +1,8 @@
 module Titles exposing (deed, name, remark)
 
 {-| What each title is called, and the sentence that explains it. A sentence
-follows somebody's name. It can name a word, since by then the game is over, but
-never gives away an answer from Things.
+follows somebody's name. It can name a word, since by then the game is over, or
+an answer from Things that was guessed. It never gives away one that wasn't.
 -}
 
 import Awards exposing (Title(..))
@@ -229,7 +229,7 @@ deed { count, other, word } title =
             "took a dare" ++ naming (\it -> ", " ++ it) "" ++ ". It didn't last"
 
         PokerFace ->
-            "was the last one caught" ++ andAgain
+            "was the last one caught" ++ andAgain ++ naming (\it -> ". " ++ it ++ " held out to the end") ""
 
         Ghost ->
             if count == 1 then
@@ -239,22 +239,22 @@ deed { count, other, word } title =
                 "wrote " ++ String.fromInt count ++ " answers nobody could place"
 
         KnowsTooMuch ->
-            "caught " ++ other ++ times
+            "caught " ++ other ++ times ++ naming (\it -> ", including for " ++ it) ""
 
         OpenBook ->
-            "was the first one caught" ++ andAgain
+            "was the first one caught" ++ andAgain ++ naming (\it -> ". " ++ it ++ " gave it away") ""
 
         HouseholdName ->
             "was caught by " ++ String.fromInt count ++ " different people"
 
         QuickDraw ->
-            "got the first guess of the round" ++ andAgain
+            "got the first guess of the round" ++ andAgain ++ naming (\it -> ". Saw right through " ++ it) ""
 
         WideNet ->
             "caught " ++ String.fromInt count ++ " different people"
 
         Bloodhound ->
-            "sniffed out " ++ plural "answer" "answers"
+            "sniffed out " ++ plural "answer" "answers" ++ naming (\it -> ", including " ++ it) ""
 
         FashionablyLate ->
             "missed " ++ plural "prompt" "prompts"

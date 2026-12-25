@@ -17,8 +17,8 @@ type alias PlayerId =
 
 
 {-| `count` is the number in the sentence: words, seconds or times, depending on
-the title. `other` is somebody else it is about, and `word` the word or the dare it is
-about, which is only for the end of a game: Fishbowl is a memory game.
+the title. `other` is somebody else it is about, and `word` the word, the dare or
+the answer it is about, which is only for the end of a game: Fishbowl is a memory game.
 -}
 type alias Award =
     { player : PlayerId, title : Title, count : Int, other : Maybe PlayerId, word : Maybe String }
@@ -139,7 +139,7 @@ type alias Fishbowl g s w d =
 
 
 type alias Things s r =
-    { s | round : Int, judged : Dict PlayerId Int, log : List { r | round : Int, by : PlayerId, guessedBy : Maybe PlayerId, place : Int } }
+    { s | round : Int, judged : Dict PlayerId Int, log : List { r | round : Int, by : PlayerId, guessedBy : Maybe PlayerId, place : Int, text : Maybe String } }
 
 
 {-| Everybody's title at the end of a game of Fishbowl, in the order to give
@@ -413,7 +413,7 @@ thingsOptions people game =
         -- Naming the writer as the one who guessed is only ever a slip.
         caught =
             List.filterMap
-                (\read -> Maybe.map (\by -> { by = by, writer = read.by, round = read.round, place = read.place }) read.guessedBy)
+                (\read -> Maybe.map (\by -> { by = by, writer = read.by, round = read.round, place = read.place, text = read.text }) read.guessedBy)
                 game.log
                 |> List.filter (\guess -> guess.by /= guess.writer)
 
@@ -447,20 +447,43 @@ thingsOptions people game =
         answered =
             tally (List.map .by game.log)
 
+        -- One of these answers that has to do with whoever got the title. They
+        -- have all been guessed, so quoting one gives nothing away. Titles for
+        -- writing quote the latest and titles for guessing the first, so that
+        -- the same answer doesn't keep coming up.
+        quoting which involves guesses_ =
+            List.map
+                (\award ->
+                    { award
+                        | word =
+                            List.filter (involves award) guesses_
+                                |> List.sortBy (\guess -> ( which guess.round, which guess.place ))
+                                |> List.head
+                                |> Maybe.andThen .text
+                    }
+                )
+
+        wrote award guess =
+            guess.writer == award.player
+
+        guessed award guess =
+            guess.by == award.player
+
         different =
             Set.fromList >> Set.toList >> List.map Tuple.first >> times
     in
     List.concat
-        [ List.map .writer lasts |> times |> most |> give PokerFace identity
-        , List.map .writer firsts |> times |> most |> give OpenBook identity
+        [ List.map .writer lasts |> times |> most |> give PokerFace identity |> quoting negate wrote lasts
+        , List.map .writer firsts |> times |> most |> give OpenBook identity |> quoting negate wrote firsts
         , List.map .by ghosts |> times |> most |> give Ghost identity
-        , List.map .by firsts |> times |> most |> give QuickDraw identity
-        , List.map .by caught |> times |> List.filter (\( _, count ) -> count >= 2) |> most |> give Bloodhound identity
+        , List.map .by firsts |> times |> most |> give QuickDraw identity |> quoting identity guessed firsts
+        , List.map .by caught |> times |> List.filter (\( _, count ) -> count >= 2) |> most |> give Bloodhound identity |> quoting identity guessed caught
         , List.map (\guess -> ( guess.by, guess.writer )) caught
             |> times
             |> List.filter (\( _, count ) -> count >= 2)
             |> List.sortBy (Tuple.second >> negate)
             |> List.map (\( ( by, writer ), count ) -> { player = by, title = KnowsTooMuch, count = count, other = Just writer, word = Nothing })
+            |> quoting identity (\award guess -> guessed award guess && Just guess.writer == award.other) caught
         , List.map (\guess -> ( guess.by, guess.writer )) caught |> different |> List.filter (\( _, count ) -> count >= 3) |> most |> give WideNet identity
         , List.map (\guess -> ( guess.writer, guess.by )) caught |> different |> List.filter (\( _, count ) -> count >= 2) |> most |> give HouseholdName identity
         , Dict.keys people

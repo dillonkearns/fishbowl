@@ -49,6 +49,8 @@ css =
 .reveal-creature { width: 128px; flex: none; animation: hop .7s .2s var(--out) backwards; }
 .reveal-who h1 { overflow-wrap: anywhere; }
 .up-next .reveal-who h1 { font-size: 34px; }
+.revealing .display-count { font-size: 40px; }
+.reveal-fact { margin-top: 16px; font-size: 27px; font-weight: 700; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; animation: says .5s 1.1s var(--out) backwards; }
 
 /* The judge's phone */
 .judge { min-height: 100dvh; background: var(--team); display: grid; align-content: start; gap: 22px; padding: calc(var(--safe-t) + 56px) var(--safe-r) calc(var(--safe-b) + 6px) var(--safe-l); }
@@ -100,10 +102,15 @@ css =
   .prompt-tank h2 { font-size: min(3.4cqi, 30px); text-wrap: balance; }
   .listening-count { font-size: min(4cqi, 32px); }
   .listening-count .display-count { font-size: min(12cqi, 20dvh); }
+  /* The answer is the news, so the count steps back. */
+  .revealing { gap: min(2.6dvh, 22px); }
+  .revealing .listening-count { margin-top: 0; font-size: min(2.8cqi, 26px); }
+  .revealing .listening-count .display-count { font-size: min(5cqi, 9dvh); }
   .reveal-answer { font-size: min(5.4cqi, 54px); }
   .reveal-answer.long { font-size: min(3.6cqi, 34px); }
   .reveal-creature { width: min(19cqi, 30dvh); }
   .up-next .reveal-who h1 { font-size: min(4.6cqi, 44px); }
+  .reveal-fact { font-size: min(3.9cqi, 6.4dvh); }
   .waiting-bowl { width: min(36cqi, 56dvh); }
 
   .answer-screen { align-content: center; }

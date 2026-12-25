@@ -361,10 +361,13 @@ Dares live in `Dares.elm`. Each one has to work with a phone in one hand and bot
 
 In Fishbowl the points for each team sit beside all of this as a graph: one line per team, in team colour with a navy outline, ending in a circle with its score. It draws itself once, in 2.4 seconds. Under it are up to three facts about the teams, such as a comeback or how often the lead changed hands. They follow the same rules as titles. In the last list they go below the titles.
 
+### A guessed answer in Things
+The shared screen shows the answer, the creature who wrote it and who got it. About a second later one true line about the two of them slides in, when there is something worth saying: "Grandma gets Dillon back", "3 in a row for Grandma", "Grandma takes the lead". The most dramatic fact wins, and an ordinary guess gets none, so a line always means something. The room is already looking up and laughing, so it adds to that moment and never asks for a tap. The count of answers left stays small beside it. `Caught.elm` has the facts.
+
 ### Titles
 Everybody gets one at the end of every game. The drawing and the title come up on Foam with "goes to", and 1.4 seconds later the tank fills with colour, the creature surfaces and says its line, and one plain sentence says why. The best are saved for last. Each takes 2.8 to 4 seconds, and "Show them all" skips to the end. In the next lobby the drawing is pinned to the creature's circle and the title sits under the name.
 
-Titles are deadpan. They may tease, but each is a true fact about the game, none says who was worst, and none gives away an answer. A title may name its word, because by then Fishbowl is over. What gets said between turns never does. They are never worth points. Two are about dares: Daredevil for keeping one up, and Worth a shot for slipping. Both say which dare it was. Turning one down is never mentioned.
+Titles are deadpan. They may tease, but each is a true fact about the game, none says who was worst, and none gives away an answer that wasn't guessed. In Things, titles quote the answer that earned them. Titles for writing use the latest one and titles for guessing the first, so the same answer seldom comes up twice. A title may name its word, because by then Fishbowl is over. What gets said between turns never does. They are never worth points. Two are about dares: Daredevil for keeping one up, and Worth a shot for slipping. Both say which dare it was. Turning one down is never mentioned.
 
 ### Mute
 A 48px navy circle beside the Host capsule, only on screens that play sound.

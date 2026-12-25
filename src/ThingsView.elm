@@ -5,6 +5,7 @@ the judge's phone, and even the judge isn't told who wrote one until somebody
 has guessed it. Then everybody gets to see it.
 -}
 
+import Caught
 import Dict exposing (Dict)
 import Things exposing (PlayerId, Stage(..))
 
@@ -32,17 +33,18 @@ type alias Mine =
     { id : PlayerId, text : String, done : Bool }
 
 
-{-| An answer that has been guessed, so it is no longer a secret.
+{-| An answer that has been guessed, so it is no longer a secret. `fact` is
+something true about the two of them, when there is something worth saying.
 -}
 type alias Revealed =
-    { id : Int, text : String, writtenBy : PlayerId, guessedBy : PlayerId }
+    { id : Int, text : String, writtenBy : PlayerId, guessedBy : PlayerId, fact : Maybe String }
 
 
 type alias AnswerView =
     { id : Int, text : String, guessedBy : Maybe PlayerId, writtenBy : Maybe PlayerId }
 
 
-forPhone : String -> Dict PlayerId { p | session : String } -> Things.Game -> ThingsView
+forPhone : String -> Dict PlayerId { p | session : String, name : String } -> Things.Game -> ThingsView
 forPhone session players game =
     let
         state =
@@ -119,7 +121,7 @@ forPhone session players game =
                     , revealed =
                         List.filter (\answer -> Just answer.id == latest) answers
                             |> List.head
-                            |> Maybe.andThen (\answer -> Maybe.map (Revealed answer.id answer.text answer.by) answer.guessedBy)
+                            |> Maybe.andThen (\answer -> Maybe.map (\by -> Revealed answer.id answer.text answer.by by (Caught.fact players state answer.id)) answer.guessedBy)
                     }
 
             Over ->

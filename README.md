@@ -68,6 +68,7 @@ preview app instead. Deploying reloads everybody's phone, so do it between games
 - `src/TeamColor.elm`: the colors a team can pick.
 - `src/Dares.elm`: what the other team can dare a clue giver to do in each round.
 - `src/Recap.elm`: the race and the entrance after each turn of Fishbowl. `src/RecapScreen.elm` draws them, and `src/Intro.elm` has something true to say about whoever is up.
+- `src/Caught.elm`: something true to say when an answer in Things is guessed.
 - `src/Rides.elm`: the vessels a captain can pick, and name ideas to go with them. `src/Vessel.elm` draws them with their crew. `src/Race.elm` says how far along each boat is.
 - `src/Standing.elm`, `src/Story.elm`, `src/Graph.elm`: how close it is, how the game went for the teams, and the graph of it.
 - `src/Sounds.elm`: which sound goes with which change in the room. `elm-pkg-js-includes.js` makes the sounds.

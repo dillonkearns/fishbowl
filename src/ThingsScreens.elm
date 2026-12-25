@@ -581,6 +581,12 @@ reveal room answer =
                     p [ class "lead" ] [ text (name answer.guessedBy ++ " got it") ]
                 ]
             ]
+        , case answer.fact of
+            Just fact ->
+                p [ class "reveal-fact", id "reveal-fact" ] [ text fact ]
+
+            Nothing ->
+                text ""
         ]
 
 
