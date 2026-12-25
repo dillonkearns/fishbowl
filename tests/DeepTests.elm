@@ -126,10 +126,14 @@ suite : Test
 suite =
     describe "Deep Down"
         [ describe "Points for a dive"
-            [ test "four within 3 m, three within 8, two within 13, and then nothing" <|
-                \_ -> List.map Deep.pointsFor [ 0, 3, 4, 8, 9, 13, 14, 60 ] |> Expect.equal [ 4, 4, 3, 3, 2, 2, 0, 0 ]
+            [ test "the gauge is 0 to 100, and the whole target always fits on it" <|
+                \_ ->
+                    ( List.map Deep.pointsFor [ 15, 16 ], ( Deep.shallowest - 15, Deep.deepest + 15 ) )
+                        |> Expect.equal ( [ 2, 0 ], ( 0, 100 ) )
+            , test "four within 3 m, three within 9, two within 15, and then nothing" <|
+                \_ -> List.map Deep.pointsFor [ 0, 3, 4, 9, 10, 15, 16, 60 ] |> Expect.equal [ 4, 4, 3, 3, 2, 2, 0, 0 ]
             , test "too shallow by as much as too deep" <|
-                \_ -> List.map Deep.pointsFor [ -3, -8, -13, -14 ] |> Expect.equal [ 4, 3, 2, 0 ]
+                \_ -> List.map Deep.pointsFor [ -3, -9, -15, -16 ] |> Expect.equal [ 4, 3, 2, 0 ]
             ]
         , describe "Getting in"
             [ test "every team with anybody on it needs two, so that somebody is left to dive" <|
@@ -254,7 +258,7 @@ suite =
                 \_ -> choosing |> deep "sam" (Dive 46) |> deep "maya" (Shine False) |> totals |> Expect.equal [ 3, 0 ]
             , test "a perfect dive leaves nothing for the flashlight" <|
                 \_ -> choosing |> deep "sam" (Dive 42) |> deep "maya" (Shine True) |> totals |> Expect.equal [ 4, 0 ]
-            , fuzz (Fuzz.triple (Fuzz.intRange 14 74) (Fuzz.intRange 14 74) Fuzz.bool) "a clue is never worth more than four in all" <|
+            , fuzz (Fuzz.triple (Fuzz.intRange Deep.shallowest Deep.deepest) (Fuzz.intRange Deep.shallowest Deep.deepest) Fuzz.bool) "a clue is never worth more than four in all" <|
                 \( hid, dive, up ) ->
                     started |> clueGiven hid |> deep "sam" (Dive dive) |> deep "maya" (Shine up) |> totals |> List.sum |> Expect.atMost 4
             , test "nobody is told the depth until the light is on, then everybody is" <|
@@ -393,7 +397,7 @@ played =
 
 playedBy : String -> Int -> Room -> Room
 playedBy phone clues room =
-    List.foldl (\_ -> clueGiven 14 >> deep phone (Dive 70) >> deep phone (Shine False) >> deep phone NextClue) room (List.range 1 clues)
+    List.foldl (\_ -> clueGiven 15 >> deep phone (Dive 70) >> deep phone (Shine False) >> deep phone NextClue) room (List.range 1 clues)
 
 
 titles : List Test

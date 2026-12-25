@@ -42,7 +42,8 @@ And it runs Deep Down, for teams: one person hides at a secret depth between two
 - Things shows an answer, its writer and who got it to the whole room once it has been guessed.
 - Deep Down needs two people on every team. The clue is said, never typed, so the app doesn't know it.
 - In Deep Down, the hider's team drags the depth on any of its own phones and locks it with "Dive here". Then the other team picks up or down on any of its phones. The host can do either for them.
-- A dive is worth 4 within 3 m, 3 within 8 m, 2 within 13 m, and otherwise nothing. The right direction is worth 1, and nothing after a perfect 4. The zones and the points are always drawn in the color of the team that would get them.
+- Depths run from 0 at the surface to 100 m on the sea floor. Nobody hides or dives above 15 or below 85, so the whole target always fits.
+- A dive is worth 4 within 3 m, 3 within 9 m, 2 within 15 m, and otherwise nothing. The right direction is worth 1, and nothing after a perfect 4. The zones and the points are always drawn in the color of the team that would get them.
 - Teams swap after every clue. With three or four teams, the next team in turn has the flashlight. The first to 10 points wins; the host can change that, even mid-game.
 - In Deep Down, teams get a ride, a color and a name without anybody finishing words, and the dive starts from the ride.
 - Team members and hosts can name a team in the lobby.

@@ -297,7 +297,7 @@ Three pills in a white track at the top of the host's lobby, with one line sayin
 A white rounded block with one answer. Tapping it opens a row of creatures inside the card to choose who guessed it. Once guessed, it turns translucent, says who wrote it and who got it, and shows the guesser's creature. It can always be opened again to fix a mistake.
 
 ### The sea (Deep Down)
-One picture runs through the whole game: a sky, neutral water, a sand floor, and a gauge from 0 to 80 m on the right. The top word is at the surface and the bottom word is on the sand. The sky takes the color of whoever's turn it is; the water never does.
+One picture runs through the whole game: a sky, neutral water, a sand floor, and a gauge on the right, from 0 at the surface to 100 m on the sea floor. The top word is at the surface and the bottom word is on the sand. The sky takes the color of whoever's turn it is; the water never does.
 - **Hiding:** navy, and only on the hider's phone. The yellow button says the clue is out.
 - **Aiming:** a target, not a dive. Bands of the team's color marked 2 3 4 3 2 cross the water, and only that team's phones have the handle. The suit is still on the ride.
 - **Pointing:** the flashlight faces out with two dotted outlines, each worth 1. It isn't on until the button is pressed.

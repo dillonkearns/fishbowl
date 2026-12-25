@@ -345,7 +345,7 @@ drags phone depths =
     let
         touch y =
             Encode.object
-                [ ( "pageY", Encode.float (216 + 6 * toFloat y) )
+                [ ( "pageY", Encode.float (216 + 5 * toFloat y) )
                 , ( "timeStamp", Encode.float (toFloat y * 1000) )
                 , ( "currentTarget", Encode.object [ ( "offsetTop", Encode.float 0 ), ( "clientHeight", Encode.float 752 ) ] )
                 ]
@@ -1503,7 +1503,7 @@ tests =
             , hasNo dillon "put-away"
             , sees dillon "Coral is choosing a depth"
             , tap dillon "deeper"
-            , reads maya "depth-tag" "45 m"
+            , reads maya "depth-tag" "51 m"
             , tap dillon "host-dive"
             , sees dillon "Lagoon has the flashlight"
             , tap dillon "dive-again"

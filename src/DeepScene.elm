@@ -325,7 +325,7 @@ gauge now level =
                 (String.fromInt metres)
     in
     [ g [ A.class ("deep-gauge " ++ inkOrWhite now) ]
-        (List.map (\i -> mark (5 * i)) (List.range 2 16) ++ List.map (\i -> number (10 * i)) (List.range 1 8))
+        (List.map (\i -> mark (5 * i)) (List.range 0 20) ++ List.map (\i -> number (10 * i)) (List.range 0 10))
     ]
 
 
@@ -493,7 +493,7 @@ divers cast picture now y zoom =
                         -- Up in the shallows the words are in the way once the
                         -- lights are back, so the points move over.
                         ( ( x, height_ ), lower ) =
-                            if above > 0 || search.at > 27 then
+                            if above > 0 || search.at > 32 then
                                 ( ( if perfect then
                                         92
 
@@ -508,7 +508,7 @@ divers cast picture now y zoom =
                                 ( ( mix 92 72, mix over (hiderY + 60) ), 1 - now.near )
 
                             else
-                                ( ( mix hiderX (hiderX - 80), mix over (max hiderY (place 20)) ), 0 )
+                                ( ( mix hiderX (hiderX - 80), mix over (max hiderY (place 24)) ), 0 )
 
                         mix dark light =
                             dark + (light - dark) * (1 - now.near)
@@ -717,9 +717,9 @@ ghosts y way =
         ghost isUp =
             let
                 far =
-                    if isUp && y > place 34 then
+                    if isUp && y > place 41 then
                         -- Short of the words at the top.
-                        y - place 18
+                        y - place 22
 
                     else if isUp then
                         y - Dive.surface - 14

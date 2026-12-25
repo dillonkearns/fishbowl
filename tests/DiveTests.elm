@@ -59,4 +59,4 @@ suite =
 
 depth : Fuzz.Fuzzer Int
 depth =
-    Fuzz.intRange 14 74
+    Fuzz.intRange 15 85

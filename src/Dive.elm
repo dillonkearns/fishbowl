@@ -23,7 +23,7 @@ floor =
 
 metre : Float
 metre =
-    6
+    5
 
 
 {-| From the boat to where they stop.

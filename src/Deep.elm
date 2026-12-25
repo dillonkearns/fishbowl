@@ -137,12 +137,12 @@ type alias Context p =
 -}
 shallowest : Int
 shallowest =
-    14
+    15
 
 
 deepest : Int
 deepest =
-    74
+    85
 
 
 {-| What a dive is worth, from how many metres off it was.
@@ -152,10 +152,10 @@ pointsFor miss =
     if abs miss <= 3 then
         4
 
-    else if abs miss <= 8 then
+    else if abs miss <= 9 then
         3
 
-    else if abs miss <= 13 then
+    else if abs miss <= 15 then
         2
 
     else

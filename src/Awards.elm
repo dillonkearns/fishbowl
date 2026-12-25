@@ -473,7 +473,7 @@ deepOptions people game =
         , by .hider (.points >> Just) |> sums |> List.filter (\( _, points ) -> points >= 3) |> most |> give TreasureMap identity
         , by .diver .ms |> List.filter (\( _, ms ) -> ms <= 10000) |> least |> give Cannonball seconds
         , by .diver .ms |> List.filter (\( _, ms ) -> ms >= 30000) |> most |> give DeepThinker seconds
-        , by .hider (.at >> Just) |> List.filter (\( _, at ) -> at >= 58) |> most |> give DeepEnd identity
+        , by .hider (.at >> Just) |> List.filter (\( _, at ) -> at >= 70) |> most |> give DeepEnd identity
         , by .hider (.at >> Just) |> List.filter (\( _, at ) -> at <= 30) |> least |> give ShallowEnd identity
         , Dict.toList game.grabs |> List.filter (\( id, grabs ) -> grabs >= 5 && Dict.member id people) |> most |> give ColdFeet identity
         , showPony people
