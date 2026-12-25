@@ -24,6 +24,7 @@ type alias Revealed =
     , text : String
     , writtenBy : Evergreen.V14.Things.PlayerId
     , guessedBy : Evergreen.V14.Things.PlayerId
+    , fact : Maybe String
     }
 
 

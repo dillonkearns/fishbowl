@@ -7,6 +7,9 @@ The list of connected phones starts empty. It could hold phones that had left, a
 one of those could stop anybody taking over as host. Every phone connects again
 after a deploy, which puts it back.
 
+Answers read out before now were never kept in the log, so they have no words to
+quote in the titles.
+
 -}
 
 import Dict
@@ -964,10 +967,26 @@ migrate_ThingsView_Moment old =
             Evergreen.V14.ThingsView.WritingAnswers p0
 
         Evergreen.V13.ThingsView.ReadingAnswers p0 ->
-            Evergreen.V14.ThingsView.ReadingAnswers p0
+            Evergreen.V14.ThingsView.ReadingAnswers
+                { prompt = p0.prompt
+                , total = p0.total
+                , left = p0.left
+                , answers = p0.answers
+                , revealed = p0.revealed |> Maybe.map migrate_ThingsView_Revealed
+                }
 
         Evergreen.V13.ThingsView.GameOver ->
             Evergreen.V14.ThingsView.GameOver
+
+
+migrate_ThingsView_Revealed : Evergreen.V13.ThingsView.Revealed -> Evergreen.V14.ThingsView.Revealed
+migrate_ThingsView_Revealed old =
+    { id = old.id
+    , text = old.text
+    , writtenBy = old.writtenBy
+    , guessedBy = old.guessedBy
+    , fact = Nothing
+    }
 
 
 migrate_ThingsView_ThingsView : Evergreen.V13.ThingsView.ThingsView -> Evergreen.V14.ThingsView.ThingsView
@@ -1035,6 +1054,17 @@ migrate_Things_Game old =
     }
 
 
+migrate_Things_Read : Evergreen.V13.Things.Read -> Evergreen.V14.Things.Read
+migrate_Things_Read old =
+    { round = old.round
+    , card = old.card
+    , by = old.by
+    , guessedBy = old.guessedBy
+    , place = old.place
+    , text = Nothing
+    }
+
+
 migrate_Things_Stage : Evergreen.V13.Things.Stage -> Evergreen.V14.Things.Stage
 migrate_Things_Stage old =
     case old of
@@ -1058,7 +1088,7 @@ migrate_Things_State old =
     , judgeSession = old.judgeSession
     , judged = old.judged
     , points = old.points
-    , log = old.log
+    , log = old.log |> List.map migrate_Things_Read
     , stage = old.stage |> migrate_Things_Stage
     }
 

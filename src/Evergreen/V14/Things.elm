@@ -32,6 +32,7 @@ type alias Read =
     , by : PlayerId
     , guessedBy : Maybe PlayerId
     , place : Int
+    , text : Maybe String
     }
 
 
