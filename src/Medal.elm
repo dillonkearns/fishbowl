@@ -338,6 +338,81 @@ parts title =
             , line ink 2.8 "M20 44h80"
             ]
 
+        Lighthouse ->
+            [ form sun "M56 45L4 24v42zM64 45l52-21v42z"
+            , form white "M42 54h36l8 58H34z"
+            , shape coral "M40.5 72h39l2 16h-43z"
+            , form sun "M44 34h32v22H44z"
+            , form coral "M38 34L60 12l22 22z"
+            , line ink 4 "M42 55h36"
+            ]
+
+        SpotOn ->
+            [ ball coral 60 60 48
+            , dot white 60 60 34
+            , dot coral 60 60 20
+            , dot ink 60 60 8
+            ]
+
+        HomingPigeon ->
+            -- It knows the way, and doesn't think much of it
+            [ form "#8fa9bd" "M30 66C14 72 6 86 4 104c18 2 32-4 42-14z"
+            , form "#b9cbd8" "M96 44c0 36-14 62-46 62-20 0-32-14-28-32 4-16 24-16 32-32 4-10 6-28 22-28 12 0 20 12 20 30z"
+            , shape kelp "M57 38c10 8 26 10 38 5 1 6 0 12-2 17-14 3-30 0-40-9 2-4 3-8 4-13z"
+            , line "#6d8ba1" 5 "M36 76c12 8 26 8 38 0M40 90c9 5 18 5 27 0"
+            , form gold "M94 28l20 8-20 8z"
+            , watching { x = 82, y = 32, size = 9, lid = "#8fa9bd", top = 0.4, tilt = 8 }
+            , line gold 5 "M44 106v10M60 106v10"
+            ]
+
+        TreasureMap ->
+            [ form cream "M8 24l34-12 36 12 34-12v82l-34 12-36-12-34 12z"
+            , shape "#f0d695" "M42 12l36 12v82L42 94z"
+            , line "#b9743a" 6 "M22 82c6-18 14-4 20-20s16-16 24-8"
+            , line red 9 "M78 42l20 20M98 42L78 62"
+            ]
+
+        Cannonball ->
+            [ form "#7fd0ee" "M8 106c4-26 14-22 18-36 8 10 8 18 14 22 2-10 8-14 6-26 12 8 14 18 14 26 6-8 14-12 14-26 8 8 10 18 8 28 8-6 12-14 20-22 0 14 8 20 12 34z"
+            , ball "#5b7389" 60 40 31
+            , line white 6 "M42 34c3-8 8-11 15-12"
+            ]
+
+        DeepThinker ->
+            -- An hourglass that has only just been turned over
+            [ form "#dff6ff" "M28 16h64c0 24-20 34-24 44 4 10 24 20 24 44H28c0-24 20-34 24-44-4-10-24-20-24-44z"
+            , shape sun "M35 30h50c-5 12-15 18-20 27h-10c-5-9-15-15-20-27zM46 100c2-6 8-8 14-10 6 2 12 4 14 10z"
+            , line sun 4 "M60 56v36"
+            , form wood "M20 6h80v12H20zM20 102h80v12H20z"
+            ]
+
+        DeepEnd ->
+            -- An old diving helmet
+            [ form "#f0c078" "M50 6h20v18H50z"
+            , ball "#e0924f" 60 56 39
+            , shape "#bd6d33" "M78 22a39 39 0 0 1 6 66H70c14-16 18-42 8-66z"
+            , form "#f0c078" "M18 90h84c6 0 6 20 0 20H18c-6 0-6-20 0-20z"
+            , ball "#eafafb" 60 56 25
+            , watching { x = 50, y = 54, size = 9, lid = "#9fd6e4", top = 0.4, tilt = 0 }
+            , watching { x = 70, y = 54, size = 9, lid = "#9fd6e4", top = 0.4, tilt = 0 }
+            , line ink 3.4 "M52 69c5 3 11 3 16 0"
+            ]
+
+        ShallowEnd ->
+            -- A rubber ring, nowhere near anything deep
+            [ ball white 60 60 48
+            , shape coral "M60 12a48 48 0 0 1 34 14L74 46a20 20 0 0 0-14-6zM108 60a48 48 0 0 1-14 34L74 74a20 20 0 0 0 6-14zM60 108a48 48 0 0 1-34-14l20-20a20 20 0 0 0 14 6zM12 60a48 48 0 0 1 14-34l20 20a20 20 0 0 0-6 14z"
+            , ball lagoon 60 60 20
+            , line white 4 "M50 61c4-5 7-5 10 0s6 5 10 0"
+            ]
+
+        ColdFeet ->
+            [ form "#dff6ff" "M12 86h96v24H12z"
+            , form lagoon "M22 18h26v46l12 12v14H18zM72 18h26l4 72H60V76l12-12z"
+            , shape white "M22 28h26v11H22zM72 28h26v11H72z"
+            , line "#9fd6e4" 4 "M24 100h22M66 102h30"
+            ]
+
         ShowPony ->
             -- A rosette
             [ form red "M42 66L28 114l16-7 10 11 10-46zM78 66l14 48-16-7-10 11-10-46z"

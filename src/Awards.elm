@@ -1,10 +1,10 @@
-module Awards exposing (Award, Title(..), all, assign, fishbowl, fishbowlOptions, ofTurn, things, thingsOptions)
+module Awards exposing (Award, Title(..), all, assign, deep, deepOptions, fishbowl, fishbowlOptions, ofTurn, things, thingsOptions)
 
 {-| A title for everybody at the end of a game. They are worth nothing, and each
 is a plain fact about the game, so nobody can argue with one. A few are teasing,
 but none of them says who was worst.
 
-This knows nothing about rooms, so that the rules of both games can use it.
+This knows nothing about rooms, so that the rules of every game can use it.
 
 -}
 
@@ -52,7 +52,17 @@ type Title
     | FashionablyLate
     | HereComesTheJudge
     | HereForTheSnacks
-      -- Both
+      -- Deep Down
+    | Lighthouse
+    | SpotOn
+    | HomingPigeon
+    | TreasureMap
+    | Cannonball
+    | DeepThinker
+    | DeepEnd
+    | ShallowEnd
+    | ColdFeet
+      -- All of them
     | ShowPony
     | NoDrama
 
@@ -65,12 +75,16 @@ all =
     [ EvilGenius
     , SlowBurn
     , PokerFace
+    , SpotOn
     , BuzzerBeater
     , KnowsTooMuch
     , Ghost
     , PickyEater
     , OnARoll
     , OpenBook
+    , HomingPigeon
+    , Lighthouse
+    , TreasureMap
     , TheCloser
     , HouseholdName
     , QuickCatch
@@ -79,6 +93,11 @@ all =
     , WideNet
     , MindReader
     , Bloodhound
+    , Cannonball
+    , DeepThinker
+    , ColdFeet
+    , DeepEnd
+    , ShallowEnd
     , SoftTouch
     , LikeClockwork
     , FashionablyLate
@@ -167,6 +186,22 @@ things people game =
 
     else
         assign people (thingsOptions people game)
+
+
+type alias Deep s d =
+    { s
+        | log : List { d | hider : Maybe PlayerId, at : Int, dive : Int, points : Int, bonus : Int, diver : Maybe PlayerId, bearer : Maybe PlayerId, ms : Maybe Int }
+        , grabs : Dict PlayerId Int
+    }
+
+
+deep : People p -> Deep s d -> List Award
+deep people game =
+    if List.isEmpty game.log then
+        []
+
+    else
+        assign people (deepOptions people game)
 
 
 
@@ -401,6 +436,46 @@ thingsOptions people game =
             |> give FashionablyLate identity
         , Dict.toList game.judged |> List.filter (\( _, count ) -> count >= 2) |> most |> give HereComesTheJudge identity
         , Dict.keys people |> List.filter (\id -> guesses id == 0) |> List.map (\id -> ( id, 0 )) |> give HereForTheSnacks identity
+        , showPony people
+        ]
+
+
+
+-- DEEP DOWN
+
+
+deepOptions : People p -> Deep s d -> List Award
+deepOptions people game =
+    let
+        -- Somebody who has left since doesn't get a title.
+        by who what =
+            List.filterMap
+                (\dive ->
+                    who dive
+                        |> Maybe.andThen
+                            (\id ->
+                                if Dict.member id people then
+                                    Maybe.map (Tuple.pair id) (what dive)
+
+                                else
+                                    Nothing
+                            )
+                )
+                game.log
+
+        sums =
+            List.foldl (\( id, amount ) -> Dict.update id (Maybe.withDefault 0 >> (+) amount >> Just)) Dict.empty >> Dict.toList
+    in
+    List.concat
+        [ by .hider (.points >> Just) |> List.filter (\( _, points ) -> points == 4) |> List.map Tuple.first |> tally |> Dict.toList |> most |> give SpotOn identity
+        , by .bearer (.bonus >> Just) |> sums |> List.filter (\( _, right ) -> right >= 2) |> most |> give Lighthouse identity
+        , by .diver (\dive -> Just (abs (dive.dive - dive.at))) |> List.filter (\( _, miss ) -> miss <= 3) |> least |> give HomingPigeon identity
+        , by .hider (.points >> Just) |> sums |> List.filter (\( _, points ) -> points >= 3) |> most |> give TreasureMap identity
+        , by .diver .ms |> List.filter (\( _, ms ) -> ms <= 10000) |> least |> give Cannonball seconds
+        , by .diver .ms |> List.filter (\( _, ms ) -> ms >= 30000) |> most |> give DeepThinker seconds
+        , by .hider (.at >> Just) |> List.filter (\( _, at ) -> at >= 58) |> most |> give DeepEnd identity
+        , by .hider (.at >> Just) |> List.filter (\( _, at ) -> at <= 30) |> least |> give ShallowEnd identity
+        , Dict.toList game.grabs |> List.filter (\( id, grabs ) -> grabs >= 5 && Dict.member id people) |> most |> give ColdFeet identity
         , showPony people
         ]
 

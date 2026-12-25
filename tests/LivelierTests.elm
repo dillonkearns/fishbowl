@@ -245,7 +245,7 @@ suite =
             , test "and across to Things, where the winner gets one" <|
                 \_ ->
                     finished
-                        |> at 44000 host SwitchGame
+                        |> at 44000 host (SwitchTo Things)
                         |> at 44000 host StartGame
                         |> at 44000 host (InThings (Things.AdjustPoints 1 2))
                         |> at 44000 host (InThings Things.Finish)

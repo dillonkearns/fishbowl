@@ -1,4 +1,4 @@
-module Vessel exposing (Seat, seat, view, wave)
+module Vessel exposing (Seat, floating, seat, view, wave)
 
 {-| What the teams ride in, drawn like the creatures. Each one is in a box 436
 wide and 354 high, floating at about the same height, with its crew aboard.
@@ -55,6 +55,27 @@ view ride crew =
                         outside ++ portholes crew
                )
         )
+
+
+{-| With nobody in it, for a bigger drawing. Whoever is on board goes between the
+two parts.
+-}
+floating : Ride -> { back : List (Svg msg), front : List (Svg msg) }
+floating ride =
+    let
+        parts =
+            drawing ride
+    in
+    { back = Ink.draw parts.back
+    , front =
+        Ink.draw parts.front
+            ++ (if parts.rail == Nothing then
+                    portholes []
+
+                else
+                    []
+               )
+    }
 
 
 {-| The top of some water, as wide as whatever it is in.

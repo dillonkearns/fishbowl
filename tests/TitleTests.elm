@@ -303,6 +303,6 @@ suite =
                         |> Maybe.map (\award -> ( award.title, award.word ))
                         |> Expect.equal (Just ( BuzzerBeater, Nothing ))
             , test "every title has its own name" <|
-                \_ -> List.map Titles.name Awards.all |> Set.fromList |> Set.size |> Expect.equal 27
+                \_ -> List.map Titles.name Awards.all |> Set.fromList |> Set.size |> Expect.equal 36
             ]
         ]

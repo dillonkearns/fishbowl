@@ -17,6 +17,8 @@ Yarrcade is a home for party games. It runs the social game Fishbowl: players ea
 
 It also runs Things in the same rooms: a judge reads out a prompt, everyone (the judge too) writes an answer, the judge reads them aloud, and the room guesses who wrote what. Points go to people, not teams.
 
+And it runs Deep Down, for teams: one person hides at a secret depth between two opposites and says a clue out loud. Their team dives to where they think that is, and the other team says whether the hider is above or below.
+
 ## Operating Context
 - One phone is the shared display, often an iPhone Duo in landscape, propped where everyone can see it. The host also runs the game from it.
 - One phone is held by the player giving clues. It may be any phone, including one passed around, or the display itself.
@@ -38,6 +40,11 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 - Things needs three people. The judge rotates, anyone can take over before the prompt is picked, and a host can move judging to another phone at any time.
 - In Things, one point goes to whoever guessed, none to the writer, and the judge can guess too. There is no fixed length; the host ends it.
 - Things shows an answer, its writer and who got it to the whole room once it has been guessed.
+- Deep Down needs two people on every team. The clue is said, never typed, so the app doesn't know it.
+- In Deep Down, the hider's team drags the depth on any of its own phones and locks it with "Dive here". Then the other team picks up or down on any of its phones. The host can do either for them.
+- A dive is worth 4 within 3 m, 3 within 8 m, 2 within 13 m, and otherwise nothing. The right direction is worth 1, and nothing after a perfect 4. The zones and the points are always drawn in the color of the team that would get them.
+- Teams swap after every clue. With three or four teams, the next team in turn has the flashlight. The first to 10 points wins; the host can change that, even mid-game.
+- In Deep Down, teams get a ride, a color and a name without anybody finishing words, and the dive starts from the ride.
 - Team members and hosts can name a team in the lobby.
 - In the Fishbowl lobby, anyone whose words are in can swap hats with somebody else, every four seconds. People still writing can lose a hat but not take one. Whoever finishes bareheaded gets a hat. Hats stay as they are from the start of the game until the next lobby.
 - In the Fishbowl lobby, the early ones on each team to finish their words decide about the team. The first is the captain and picks the ride, the second picks the color and the third picks the name. The last one to finish never has a job, so nobody waits for a laggard: on a team of three the second picks the color and the name, and on a team of two the first picks everything.
@@ -45,8 +52,8 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 - The rides are a pirate ship, submarine, canoe, bathtub and couch. No two teams share one. A team has a random free ride until its captain picks, and every game starts with new captains and new rides. If a captain leaves or moves, the next to finish takes over.
 - Between turns the score is a race. The finish line is a team's even share of all the points in the game, so the winner always reaches it.
 - The host can let the team that is behind start each round. It is off by default.
-- Both games end with a title for everybody, given out one at a time, worth no points. Titles come from what happened in the game and stay with people into the next lobby. There is no ranking of individuals in Fishbowl.
-- Wins are kept for each person while the room lasts, across both games.
+- Every game ends with a title for everybody, given out one at a time, worth no points. Titles come from what happened in the game and stay with people into the next lobby. There is no ranking of individuals in Fishbowl.
+- Wins are kept for each person while the room lasts, across all the games.
 - The shared screen plays creature voices and game sounds, and can be muted.
 - No existing users or data to preserve.
 
@@ -55,7 +62,7 @@ It also runs Things in the same rooms: a judge reads out a prompt, everyone (the
 2. Every state has a way out, and the host can always reach it.
 3. Any phone can do any job.
 4. Joining takes seconds and needs no explanation.
-5. Secrets stay secret: only the clue giver's phone ever receives the current word. In Things, only the judge's phone receives the answers, and nobody is told who wrote one until it has been guessed.
+5. Secrets stay secret: only the clue giver's phone ever receives the current word. In Things, only the judge's phone receives the answers, and nobody is told who wrote one until it has been guessed. In Deep Down, only the hider's phone receives the hiding spot until the flashlight is on.
 
 ## Game Design Principles
 Use these to decide whether an idea belongs in a game, and what shape it should take. Each has the example it came from.

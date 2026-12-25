@@ -1,7 +1,7 @@
 # Yarrcade
 
-A [Lamdera](https://lamdera.com) app for playing party games with everyone in the same room: Fishbowl, and
-Things.
+A [Lamdera](https://lamdera.com) app for playing party games with everyone in the same room: Fishbowl,
+Things, and Deep Down.
 
 One phone starts a room and shows it to everybody. The others scan the code, pick a name and a
 sea creature, and write their words. Then phones go away: one phone keeps the time, and whoever is
@@ -10,6 +10,10 @@ up taps "Start my turn" on their own phone, or starts it from any other.
 The host picks the game at the top of the lobby, and can switch after any game without anybody
 rejoining. In Things, a judge picks a prompt, everyone writes an answer, and the judge reads them out
 while the room guesses who wrote what. The judge taps an answer, then whoever guessed it.
+
+In Deep Down, one person hides at a secret depth between two opposites, say "useless" at the surface and
+"useful" on the sea floor, and says one clue out loud. Their team drags a target to where they think that
+is and dives. Then the other team shines a flashlight up or down.
 
 ## Run it
 
@@ -20,6 +24,9 @@ lamdera live
 In local development the backend runs inside the first browser tab you open. Keep that tab open on the
 app while testing with other phones, or rooms will stop responding. Deployed apps don't have this limit.
 
+`lamdera live` doesn't load `elm-pkg-js-includes.js`, so there is no sound locally, the screen can go to
+sleep, and a phone set to reduce motion still sees the dive move. All of that works once deployed.
+
 To see all nineteen creatures and their movements, open `/creatures`.
 
 ## Test it
@@ -28,7 +35,7 @@ To see all nineteen creatures and their movements, open `/creatures`.
 elm-test --compiler $(which lamdera)
 ```
 
-- `tests/GameTests.elm`, `tests/ThingsTests.elm`, `tests/LivelierTests.elm` and `tests/HatTests.elm` cover the rules.
+- `tests/GameTests.elm`, `tests/ThingsTests.elm`, `tests/DeepTests.elm`, `tests/DiveTests.elm`, `tests/LivelierTests.elm` and `tests/HatTests.elm` cover the rules.
 - `tests/FamilyNight.elm` plays whole games with several phones connected to one server. To step
   through those games and see every phone's screen, run `lamdera live` and open `/tests/FamilyNight.elm`.
 
@@ -48,7 +55,12 @@ preview app instead. Deploying reloads everybody's phone, so do it between games
 - `src/Game.elm`: the room and every rule of Fishbowl, as plain functions.
 - `src/Things.elm`: every rule of Things. `src/Prompts.elm` is its list of prompts.
 - `src/ThingsView.elm`: what each phone may know in Things. Answers only go to the judge's phone until they are guessed.
-- `src/ThingsScreens.elm`, `src/ThingsStyle.elm`: the screens for Things. `src/Ui.elm` has the pieces both games use.
+- `src/ThingsScreens.elm`, `src/ThingsStyle.elm`: the screens for Things. `src/Ui.elm` has the pieces all the games use.
+- `src/Deep.elm`: every rule of Deep Down. `src/Depths.elm` is its list of opposites.
+- `src/DeepView.elm`: what each phone may know in Deep Down. The hiding spot only goes to the hider's phone until the light is on.
+- `src/Dive.elm`: how the dive and the search move, moment by moment. `src/DeepScene.elm` draws them.
+- `src/DeepScreens.elm`, `src/DeepStyle.elm`: the screens for Deep Down.
+- `src/Turns.elm`: who's up and the race, which Fishbowl and Deep Down share.
 - `src/RoomView.elm`: what each phone may know. Words only go to the phone giving clues.
 - `src/Backend.elm`: the rooms, and the clock that everyone follows.
 - `src/View.elm`, `src/Style.elm`: the screens.

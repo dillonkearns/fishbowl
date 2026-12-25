@@ -1,6 +1,6 @@
 module Finale exposing (isDone, screen, shown, sounds, winsSoFar)
 
-{-| The end of a game, the same for both games. The scores count up together,
+{-| The end of a game, the same for every game. The scores count up together,
 then the winners surface, then everybody gets a title, one at a time.
 
 Each phone runs through it by itself from the moment it saw the game end. A

@@ -164,7 +164,7 @@ suite =
                 \_ ->
                     let
                         switched =
-                            reading |> at host SwitchGame
+                            reading |> at host (SwitchTo Fishbowl)
                     in
                     Expect.equal ( Lobby, Fishbowl ) ( switched.phase, switched.mode )
             , test "playing again starts a fresh game with the same people" <|

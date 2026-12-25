@@ -57,6 +57,17 @@ type alias FrontendModel =
     -- up the scores and given everybody a title.
     , finaleFrom : Maybe Int
     , renaming : Maybe { team : TeamId, name : String }
+
+    -- Deep Down. The depth being chosen on this phone, until the server has it.
+    -- `sent` is when the server last heard, by the browser's own clock.
+    , aiming : Maybe { to : Int, held : Bool, sent : Float }
+
+    -- Which way to point the flashlight. True is up.
+    , way : Maybe Bool
+
+    -- When this phone saw the dive or the search begin, until it is over.
+    , diveFrom : Maybe Int
+    , keepStill : Bool
     }
 
 
@@ -107,6 +118,12 @@ type FrontendMsg
     | Did Action
     | ChangedMind
     | PressedSkipTitles
+    | GrabbedDepth { to : Int, at : Float }
+    | DraggedDepth { to : Int, at : Float }
+    | LetGoOfDepth
+    | NudgedDepth Int
+    | PointedFlashlight Bool
+    | KeepsStill Bool
 
 
 type ToBackend

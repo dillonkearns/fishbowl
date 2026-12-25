@@ -1,8 +1,12 @@
 module Frontend exposing (app, app_)
 
 import Browser exposing (UrlRequest(..))
+import Deep
+import DeepView
 import Dict
+import Dive
 import Duration
+import Effect.Browser.Events
 import Effect.Browser.Navigation as Navigation
 import Effect.Command as Command exposing (Command, FrontendOnly)
 import Effect.Lamdera
@@ -72,6 +76,10 @@ init url key =
       , audience = []
       , finaleFrom = Nothing
       , renaming = Nothing
+      , aiming = Nothing
+      , way = Nothing
+      , diveFrom = Nothing
+      , keepStill = False
       }
     , Command.batch [ open, Effect.Task.perform Started Effect.Time.now ]
     )
@@ -102,11 +110,18 @@ openFromUrl url =
 
 subscriptions : Model -> Subscription FrontendOnly FrontendMsg
 subscriptions model =
-    if View.runningUntil model /= Nothing || model.finaleFrom /= Nothing || not (List.isEmpty model.arrivals) || not (List.isEmpty model.audience) then
-        Effect.Time.every (Duration.milliseconds 50) Ticked
+    Subscription.batch
+        [ Ports.keepsStill KeepsStill
+        , if model.diveFrom /= Nothing then
+            -- Things move across the whole screen, so every frame counts.
+            Effect.Browser.Events.onAnimationFrame Ticked
 
-    else
-        Subscription.none
+          else if View.runningUntil model /= Nothing || model.finaleFrom /= Nothing || not (List.isEmpty model.arrivals) || not (List.isEmpty model.audience) then
+            Effect.Time.every (Duration.milliseconds 50) Ticked
+
+          else
+            Subscription.none
+        ]
 
 
 update : FrontendMsg -> Model -> ( Model, Command FrontendOnly ToBackend FrontendMsg )
@@ -296,6 +311,61 @@ update msg model =
         PressedSkipTitles ->
             ( { model | finaleFrom = Nothing }, Command.none )
 
+        GrabbedDepth { to, at } ->
+            ( { model | aiming = Just { to = to, held = True, sent = at } }
+            , ask (InDeep (Deep.Aim { to = to, grabbed = True })) model
+            )
+
+        DraggedDepth { to, at } ->
+            case model.aiming of
+                Just aiming ->
+                    if not aiming.held || aiming.to == to then
+                        ( model, Command.none )
+
+                    else if at - aiming.sent < aimEveryMs then
+                        -- The other phones hear about it soon enough.
+                        ( { model | aiming = Just { aiming | to = to } }, Command.none )
+
+                    else
+                        ( { model | aiming = Just { aiming | to = to, sent = at } }
+                        , ask (InDeep (Deep.Aim { to = to, grabbed = False })) model
+                        )
+
+                Nothing ->
+                    ( model, Command.none )
+
+        LetGoOfDepth ->
+            case model.aiming of
+                Just aiming ->
+                    if aiming.held then
+                        ( { model | aiming = Just { aiming | held = False } }
+                        , ask (InDeep (Deep.Aim { to = aiming.to, grabbed = False })) model
+                        )
+
+                    else
+                        ( model, Command.none )
+
+                Nothing ->
+                    ( model, Command.none )
+
+        NudgedDepth to ->
+            ( { model | aiming = Just { to = to, held = False, sent = 0 } }
+            , ask (InDeep (Deep.Aim { to = to, grabbed = False })) model
+            )
+
+        PointedFlashlight up ->
+            ( { model | way = Just up }, Command.none )
+
+        KeepsStill still ->
+            ( { model | keepStill = still }, Command.none )
+
+
+{-| Often enough for a finger dragging on one phone to look alive on the others.
+-}
+aimEveryMs : Float
+aimEveryMs =
+    120
+
 
 {-| Let time pass on this phone, and say what should be heard on the way. Every
 change to `now` goes through here, so no moment is skipped.
@@ -324,9 +394,46 @@ moveTo now model =
                 _ ->
                     ( Nothing, [] )
 
+        ( diveFrom, diveSounds ) =
+            case ( model.room, model.diveFrom ) of
+                ( InRoom room, Just from ) ->
+                    let
+                        passed =
+                            { before = toFloat (model.now - from), now = toFloat (now - from) }
+
+                        heard sounds =
+                            if isSharedScreen model && not model.muted then
+                                sounds passed
+
+                            else
+                                []
+
+                        until end =
+                            if passed.now < end then
+                                Just from
+
+                            else
+                                Nothing
+                    in
+                    case Maybe.map (\deep -> ( deep.moment, deep.last )) room.deep of
+                        Just ( DeepView.Lighting _, _ ) ->
+                            ( until Dive.dropMs, heard Dive.dropSounds )
+
+                        Just ( DeepView.Revealed, Just { dive, at, up } ) ->
+                            ( until (Dive.search { dive = dive, at = at, up = up }).end
+                            , heard (Dive.searchSounds { dive = dive, at = at, up = up })
+                            )
+
+                        _ ->
+                            ( Nothing, [] )
+
+                _ ->
+                    ( Nothing, [] )
+
         next =
             { model
                 | now = now
+                , diveFrom = diveFrom
                 , arrivals =
                     if welcomed then
                         List.drop 1 model.arrivals
@@ -343,7 +450,7 @@ moveTo now model =
                 , finaleFrom = finaleFrom
             }
     in
-    ( next, clockSounds model next ++ titleSounds )
+    ( next, clockSounds model next ++ titleSounds ++ diveSounds )
 
 
 {-| A tick for each of the last five seconds, then time up. Changing the clock
@@ -438,7 +545,7 @@ receive room now asItWas =
                     False
 
         newcomers =
-            case ( before, shared && inLobby room ) of
+            case ( before, shared && RoomView.inLobby room ) of
                 ( Just old, True ) ->
                     List.map .id room.people
                         |> List.filter (\id -> not (List.any (\person -> person.id == id) old.people))
@@ -448,7 +555,7 @@ receive room now asItWas =
 
         -- Only the latest few, in case this screen was away for a while.
         arrivals =
-            if shared && inLobby room then
+            if shared && RoomView.inLobby room then
                 model.arrivals ++ List.drop (List.length newcomers - 3) newcomers
 
             else
@@ -456,7 +563,7 @@ receive room now asItWas =
 
         -- In the lobby they do it in their tanks.
         audience =
-            case ( before, inLobby room ) of
+            case ( before, RoomView.inLobby room ) of
                 ( Just old, False ) ->
                     let
                         poppedUp =
@@ -470,9 +577,67 @@ receive room now asItWas =
                 _ ->
                     []
 
+        stage =
+            Maybe.map (\deep -> ( deep.clue, deep.moment ))
+
+        moves =
+            case ( Maybe.andThen .deep before, room.deep ) of
+                ( Just was, Just is ) ->
+                    if was.clue /= is.clue then
+                        False
+
+                    else
+                        case ( was.moment, is.moment ) of
+                            ( DeepView.Choosing _, DeepView.Lighting _ ) ->
+                                True
+
+                            ( DeepView.Lighting _, DeepView.Revealed ) ->
+                                True
+
+                            _ ->
+                                False
+
+                _ ->
+                    False
+
+        stayed =
+            stage room.deep == stage (Maybe.andThen .deep before)
+
         next =
             { model
                 | room = InRoom room
+                , aiming =
+                    case Maybe.map .moment room.deep of
+                        Just (DeepView.Choosing { aim }) ->
+                            case model.aiming of
+                                Just aiming ->
+                                    if not aiming.held && aiming.to == aim then
+                                        Nothing
+
+                                    else
+                                        Just aiming
+
+                                Nothing ->
+                                    Nothing
+
+                        _ ->
+                            Nothing
+                , way =
+                    case Maybe.map .moment room.deep of
+                        Just (DeepView.Lighting _) ->
+                            model.way
+
+                        _ ->
+                            Nothing
+                , diveFrom =
+                    if moves && not model.keepStill then
+                        Just now
+
+                    else if stayed then
+                        model.diveFrom
+
+                    else
+                        Nothing
                 , serverAhead =
                     if before == Nothing then
                         room.serverNow - now
@@ -509,7 +674,7 @@ receive room now asItWas =
                     else
                         model.finaleFrom
                 , renaming =
-                    if inLobby room then
+                    if RoomView.inLobby room then
                         model.renaming
 
                     else
@@ -550,7 +715,16 @@ receive room now asItWas =
         , Ports.keepAwake (shouldStayAwake model.watching room)
         , case ( before, model.muted ) of
             ( Just old, False ) ->
-                Ports.play (Sounds.between { shared = shared } old room)
+                Ports.play
+                    (Sounds.between { shared = shared } old room
+                        ++ (case ( shared && moves && model.keepStill, Maybe.map .moment room.deep, Maybe.andThen .last room.deep ) of
+                                ( True, Just DeepView.Revealed, Just last ) ->
+                                    [ Found { perfect = last.points == 4 } ]
+
+                                _ ->
+                                    []
+                           )
+                    )
 
             _ ->
                 Command.none
@@ -632,14 +806,9 @@ isSharedScreen model =
             False
 
 
-inLobby : RoomView -> Bool
-inLobby room =
-    room.game == Nothing && room.things == Nothing
-
-
 isOver : RoomView -> Bool
 isOver room =
-    Maybe.map .moment room.game == Just GameOver || Maybe.map .moment room.things == Just ThingsView.GameOver
+    Maybe.map .moment room.game == Just GameOver || Maybe.map .moment room.things == Just ThingsView.GameOver || Maybe.map .moment room.deep == Just DeepView.GameOver
 
 
 {-| How long somebody new gets on the shared screen.
@@ -713,7 +882,7 @@ shouldStayAwake watching room =
                 _ ->
                     False
     in
-    room.isHost || watching || givingClues || (Maybe.map .judgeHere room.things == Just True)
+    room.isHost || watching || givingClues || (Maybe.map .judgeHere room.things == Just True) || (Maybe.andThen .secret room.deep /= Nothing)
 
 
 updateFromBackend : ToFrontend -> Model -> ( Model, Command FrontendOnly ToBackend FrontendMsg )

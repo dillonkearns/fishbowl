@@ -18,6 +18,7 @@ module Game exposing
     , WordId
     , apply
     , awards
+    , canStartDeep
     , canStartThings
     , captain
     , emblemCount
@@ -42,8 +43,8 @@ module Game exposing
     , winners
     )
 
-{-| The room and the rules of Fishbowl, with no effects. The rules of Things are
-in their own module; this one passes its actions along. Everything a phone can ask for is an
+{-| The room and the rules of Fishbowl, with no effects. The rules of Things and
+Deep Down are in their own modules; this one passes their actions along. Everything a phone can ask for is an
 `Action`, and `apply` decides whether that phone may do it.
 
 There are no dead ends: every stage has an action that leaves it, and a host can
@@ -52,6 +53,7 @@ undo, reopen, or skip past anything.
 -}
 
 import Awards exposing (Award)
+import Deep
 import Dict exposing (Dict)
 import Hats exposing (Hat)
 import Random
@@ -144,6 +146,10 @@ type alias Room =
 
     -- Prompts this room has played, so that a second game brings new ones.
     , promptsSeen : Set String
+
+    -- The same for the words in Deep Down, and how many points win it.
+    , pairsSeen : Set String
+    , firstTo : Int
     , theft : Maybe Theft
     , thefts : Int
     , rides : Dict TeamId Ride
@@ -156,12 +162,14 @@ type alias Room =
 type Mode
     = Fishbowl
     | Things
+    | DeepDown
 
 
 type Phase
     = Lobby
     | Playing Game
     | PlayingThings Things.Game
+    | PlayingDeep Deep.Game
 
 
 type alias Game =
@@ -229,8 +237,10 @@ type Clock
 
 type Action
     = ChooseMode Mode
-    | SwitchGame
+    | SwitchTo Mode
     | InThings Things.Action
+    | InDeep Deep.Action
+    | SetFirstTo Int
     | Join String Int
     | Rename PlayerId String
     | SetEmblem PlayerId Int
@@ -300,6 +310,8 @@ newRoom { code, now, session } =
     , history = []
     , seed = Random.initialSeed now
     , promptsSeen = Set.empty
+    , pairsSeen = Set.empty
+    , firstTo = 10
     , theft = Nothing
     , thefts = 0
     , rides = Dict.empty
@@ -428,17 +440,17 @@ apply ctx action room =
                         r
                 )
 
-        SwitchGame ->
+        SwitchTo mode ->
             asHost
                 (\r ->
                     case r.phase of
-                        PlayingThings _ ->
-                            -- Any words were written before this game, so they
-                            -- haven't been played yet.
-                            backToLobby { r | mode = Fishbowl }
+                        Playing _ ->
+                            freshLobby { r | mode = mode }
 
                         _ ->
-                            freshLobby { r | mode = Things }
+                            -- Any words were written before this game, so they
+                            -- haven't been played yet.
+                            backToLobby { r | mode = mode }
                 )
 
         InThings thing ->
@@ -448,6 +460,17 @@ apply ctx action room =
                     thing
                 )
                 room
+
+        InDeep move ->
+            onDeep
+                (Deep.apply
+                    { now = ctx.now, session = ctx.session, isHost = isHost ctx.session room, players = room.players, firstTo = room.firstTo }
+                    move
+                )
+                room
+
+        SetFirstTo points ->
+            asHost (\r -> { r | firstTo = clamp 4 30 points })
 
         Join rawName emblem ->
             join ctx.session (cleanName rawName) emblem room
@@ -513,7 +536,9 @@ apply ctx action room =
                         players =
                             Dict.remove id r.players
                     in
-                    onThings (Things.forget id players) (forgetThefts id { r | players = players })
+                    forgetThefts id { r | players = players }
+                        |> onThings (Things.forget id players)
+                        |> onDeep (Deep.forget id players)
                 )
 
         MovePlayer id team ->
@@ -607,6 +632,13 @@ apply ctx action room =
                         Things ->
                             if r.phase == Lobby then
                                 startThings r
+
+                            else
+                                r
+
+                        DeepDown ->
+                            if r.phase == Lobby then
+                                startDeep r
 
                             else
                                 r
@@ -947,6 +979,9 @@ apply ctx action room =
                         PlayingThings _ ->
                             onThings Things.undo r
 
+                        PlayingDeep _ ->
+                            onDeep Deep.undo r
+
                         Lobby ->
                             r
                 )
@@ -961,6 +996,9 @@ apply ctx action room =
                         PlayingThings _ ->
                             -- There is nothing to prepare, so go straight to a prompt.
                             startThings (backToLobby r)
+
+                        PlayingDeep _ ->
+                            startDeep (backToLobby r)
 
                         _ ->
                             freshLobby r
@@ -999,6 +1037,16 @@ onThings change room =
             room
 
 
+onDeep : (Deep.Game -> Deep.Game) -> Room -> Room
+onDeep change room =
+    case room.phase of
+        PlayingDeep game ->
+            { room | phase = PlayingDeep (change game) }
+
+        _ ->
+            room
+
+
 {-| Whoever is winning, once a game is over. Nobody is before that.
 -}
 winners : Room -> List PlayerId
@@ -1029,6 +1077,13 @@ winners room =
             else
                 []
 
+        PlayingDeep game ->
+            if game.state.stage == Deep.Over then
+                Dict.filter (\_ p -> List.member p.team (Deep.leaders game.state)) room.players |> Dict.keys
+
+            else
+                []
+
         Lobby ->
             []
 
@@ -1052,6 +1107,13 @@ awards room =
             else
                 []
 
+        PlayingDeep game ->
+            if game.state.stage == Deep.Over then
+                Awards.deep room.players game.state
+
+            else
+                []
+
         Lobby ->
             []
 
@@ -1069,6 +1131,30 @@ startThings room =
                 Random.step Random.independentSeed room.seed
         in
         { room | seed = next, history = [], phase = PlayingThings (Things.start room.promptsSeen seed room.players) }
+
+    else
+        room
+
+
+
+-- DEEP DOWN
+
+
+canStartDeep : List { p | team : TeamId } -> Bool
+canStartDeep =
+    Deep.canStart
+
+
+{-| A team whose captain picked a ride for Fishbowl keeps it. The rest get one.
+-}
+startDeep : Room -> Room
+startDeep room =
+    if canStartDeep (Dict.values room.players) then
+        let
+            ( seed, next ) =
+                Random.step Random.independentSeed room.seed
+        in
+        launch { room | seed = next, history = [], phase = PlayingDeep (Deep.start room.pairsSeen seed room.players) }
 
     else
         room
@@ -1369,6 +1455,21 @@ backToLobby room =
                     }
                 )
                 room.players
+        , rides =
+            case room.phase of
+                PlayingDeep _ ->
+                    -- Rides that nobody chose were only for that game.
+                    Dict.filter (\team _ -> captain team room /= Nothing) room.rides
+
+                _ ->
+                    room.rides
+        , pairsSeen =
+            case room.phase of
+                PlayingDeep game ->
+                    game.seen
+
+                _ ->
+                    room.pairsSeen
         , promptsSeen =
             case room.phase of
                 PlayingThings game ->

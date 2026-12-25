@@ -86,6 +86,33 @@ name title =
         HereForTheSnacks ->
             "Here for the snacks"
 
+        Lighthouse ->
+            "Lighthouse"
+
+        SpotOn ->
+            "Spot on"
+
+        HomingPigeon ->
+            "Homing pigeon"
+
+        TreasureMap ->
+            "Treasure map"
+
+        Cannonball ->
+            "Cannonball"
+
+        DeepThinker ->
+            "Deep thinker"
+
+        DeepEnd ->
+            "Deep end"
+
+        ShallowEnd ->
+            "Shallow end"
+
+        ColdFeet ->
+            "Cold feet"
+
         ShowPony ->
             "Show pony"
 
@@ -225,6 +252,37 @@ deed { count, other, word } title =
 
         HereForTheSnacks ->
             "didn't guess a single answer, and had a lovely time"
+
+        Lighthouse ->
+            "pointed the flashlight the right way" ++ times
+
+        SpotOn ->
+            "was found right away" ++ andAgain
+
+        HomingPigeon ->
+            if count == 0 then
+                "landed on the exact spot"
+
+            else
+                "landed " ++ String.fromInt count ++ " m away"
+
+        TreasureMap ->
+            "gave clues worth " ++ plural "point" "points"
+
+        Cannonball ->
+            "picked a depth in " ++ seconds
+
+        DeepThinker ->
+            "thought about one depth for " ++ seconds
+
+        DeepEnd ->
+            "hid at " ++ String.fromInt count ++ " m, deeper than anybody"
+
+        ShallowEnd ->
+            "hid at " ++ String.fromInt count ++ " m and barely got wet"
+
+        ColdFeet ->
+            "moved the target " ++ String.fromInt count ++ " times"
 
         ShowPony ->
             "made their creature show off" ++ times

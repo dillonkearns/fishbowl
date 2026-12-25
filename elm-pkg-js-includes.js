@@ -158,6 +158,18 @@ exports.init = async function init(app) {
     // Time's up: the last of the water goes down the plughole. Each plop is the
     // same kind as a guessed word's, but falling.
     timesUp: (t) => [620, 500, 390, 290].forEach((hz, i) => note(t, i * 0.15, 0.17, [hz, hz * 0.55], { loud: 0.48, attack: 0.008 })),
+    // Deep Down: over the side with a gulp, then a trail of bubbles.
+    plunge: (t) => {
+      hiss(t, 0, 0.4, [1800, 420], { loud: 0.4, attack: 0.01, sharp: 0.6 });
+      note(t, 0.02, 0.5, [420, 110], { loud: 0.5, attack: 0.02 });
+      note(t, 0.32, 0.4, [520, 160], { loud: 0.36, attack: 0.02 });
+      [0.55, 0.71, 0.85, 1.05].forEach((d, i) => bloop(t, d, 180 + i * 50, 0.28));
+    },
+    click: (t) => note(t, 0, 0.09, [620, 420], { loud: 0.45, attack: 0.004 }),
+    nope: (t) => note(t, 0, 0.35, [260, 200], { loud: 0.4, attack: 0.02 }),
+    found: (t, { perfect }) => perfect
+      ? [262, 330, 392, 523].forEach((hz, i) => mallet(t, i * 0.09, hz, 0.24))
+      : [330, 392].forEach((hz, i) => mallet(t, i * 0.12, hz, 0.24)),
     // Bubbles rise faster and higher while the scores count up, then one loose,
     // warm chord and a plop. No tune and no brass. The count lasts as long as
     // lengthMs in Finale.elm.
@@ -205,9 +217,19 @@ exports.init = async function init(app) {
     }
   };
 
+  // Some people have asked their phone to keep still.
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const tellStill = () => {
+    if (app.ports && app.ports.fromPhone) app.ports.fromPhone.send({ keepStill: still.matches });
+  };
+  still.addEventListener("change", tellStill);
+
   if (!app.ports || !app.ports.toPhone) return;
   app.ports.toPhone.subscribe((message) => {
     if (message.do === "awake") {
+      // The app misses anything said before it has started, so it's told here,
+      // each time a room arrives.
+      tellStill();
       wantAwake = message.on;
       updateLock();
     } else if (message.do === "sound") {

@@ -273,6 +273,101 @@ everyoneAnswers dillon maya sam =
     T.group [ answers dillon 1 "Old string", answers maya 2 "Spare keys", answers sam 3 "Batteries", answers sam 4 "Coupons" ]
 
 
+{-| Dillon hosts Deep Down on the Duo, and everybody has a phone. Dillon and Sam
+are Coral, and Maya and Grandma are Lagoon.
+-}
+deepNight : String -> (Phone -> Phone -> Phone -> Phone -> String -> List Step) -> EndToEnd
+deepNight name steps =
+    evening name
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , T.group (joins dillon "Dillon")
+                , tap dillon "mode-deep"
+                , withLink
+                    (\link ->
+                        [ opensPhone "maya" link handheld <|
+                            \maya ->
+                                [ opensPhone "sam" link handheld <|
+                                    \sam ->
+                                        [ opensPhone "grandma" link handheld <|
+                                            \grandma ->
+                                                [ T.group (joins maya "Maya")
+                                                , T.group (joins sam "Sam")
+                                                , sees dillon "Needs 1 more person"
+                                                , hasNo dillon "start-game"
+                                                , T.group (joins grandma "Grandma")
+                                                , sees maya "We're playing Deep Down"
+                                                , T.group (steps dillon maya sam grandma link)
+                                                ]
+                                        ]
+                                ]
+                        ]
+                    )
+                ]
+        ]
+
+
+{-| Somebody hides on their own phone and says their clue out loud.
+-}
+hides : Phone -> Step
+hides phone =
+    T.group
+        [ tap phone "claim-hiding"
+        , sees phone "You're hiding here"
+        , tap phone "said-it"
+        ]
+
+
+{-| How deep somebody is hiding, which no other phone knows yet.
+-}
+withSecret : (Int -> List Step) -> Step
+withSecret steps =
+    T.andThen 100
+        (\data ->
+            Dict.values data.backend.rooms
+                |> List.concatMap
+                    (\room ->
+                        case room.phase of
+                            Game.PlayingDeep game ->
+                                steps game.state.at
+
+                            _ ->
+                                [ T.checkState 0 (\_ -> Err "Nobody is hiding") ]
+                    )
+        )
+
+
+{-| Drag to a depth, the way a finger does, with the sea as tall as it is drawn.
+-}
+drags : Phone -> List Int -> Step
+drags phone depths =
+    let
+        touch y =
+            Encode.object
+                [ ( "pageY", Encode.float (216 + 6 * toFloat y) )
+                , ( "timeStamp", Encode.float (toFloat y * 1000) )
+                , ( "currentTarget", Encode.object [ ( "offsetTop", Encode.float 0 ), ( "clientHeight", Encode.float 752 ) ] )
+                ]
+    in
+    T.group
+        (List.indexedMap
+            (\i y ->
+                phone.custom 60
+                    (Dom.id "depth")
+                    (if i == 0 then
+                        "pointerdown"
+
+                     else
+                        "pointermove"
+                    )
+                    (touch y)
+            )
+            depths
+            ++ [ phone.custom 60 (Dom.id "depth") "pointerup" (Encode.object []) ]
+        )
+
+
 {-| The cards are shuffled, so find the one with this answer first.
 -}
 opensAnswer : Phone -> String -> Step
@@ -1008,7 +1103,7 @@ tests =
             , waits 16
             , T.group (List.map (reads sam "awards") [ "Dillon", "Maya", "Sam", "Grandma" ])
             , T.group (List.map (doesNotSee sam) [ "Spare keys", "Batteries", "Coupons" ])
-            , tap dillon "switch-game"
+            , tap dillon "switch-fishbowl"
             , maya.checkView 200 (Query.findAll [ Selector.class "swimmer-title" ] >> Query.count (Expect.equal 4))
             , has dillon "words-form-1"
             , sees maya "Maya, write 3 words"
@@ -1273,7 +1368,7 @@ tests =
                     [ T.group (joins sam "Sam")
                     , tap dillon "host-button"
                     , tap dillon "tab-game"
-                    , tap dillon "host-switch-game"
+                    , tap dillon "host-switch-things"
                     , tap dillon "confirm-yes"
                     , sees maya "We're playing Things"
                     , sees dillon "3 people are in"
@@ -1323,6 +1418,137 @@ tests =
             , waits 2
             , hasPlayed dillon "tick" 5
             , hasPlayed dillon "timesUp" 1
+            ]
+        )
+    , deepNight "One team dives, the other shines the light"
+        (\dillon maya sam grandma _ ->
+            [ tap dillon "start-game"
+            , sees maya "Dillon hides first"
+            , has dillon "claim-hiding"
+
+            -- Only the phone they hide on finds out where.
+            , tap dillon "claim-hiding"
+            , withSecret
+                (\at ->
+                    [ reads dillon "depth-tag" (String.fromInt at ++ " m")
+                    , T.group (List.map (\phone -> hasNo phone "depth-tag") [ maya, sam, grandma ])
+                    , sees maya "Dillon is hiding"
+                    , tap dillon "said-it"
+                    , sees dillon "Keep a straight face"
+                    , sees sam "Where is Dillon hiding?"
+                    , sees maya "Coral is choosing a depth"
+                    , hasNo maya "dive"
+
+                    -- Everybody watches it move.
+                    , drags sam [ 20, 30, 55 ]
+                    , reads maya "depth-tag" "55 m"
+                    , reads dillon "depth-tag" "55 m"
+                    , tap sam "dive"
+                    , waits 2
+                    , sees sam "You're at 55 m"
+                    , hasNo sam "shine"
+                    , sees grandma "Which way is Dillon?"
+                    , waits 2
+                    , tap grandma "way-up"
+                    , tap grandma "shine"
+                    , sees sam "Lights out"
+                    , hasNo sam "next-clue"
+                    , waits 10
+                    , T.group (List.map (\phone -> sees phone ("Dillon was at " ++ String.fromInt at ++ " m")) [ dillon, maya, sam, grandma ])
+                    , tap maya "next-clue"
+                    , sees sam "Maya hides next"
+                    ]
+                )
+            ]
+        )
+    , deepNight "First to four wins, and everybody gets a title"
+        (\dillon maya sam grandma _ ->
+            [ T.group (List.repeat 6 (tap dillon "first-to-minus"))
+            , tap dillon "start-game"
+            , hides dillon
+            , withSecret
+                (\at ->
+                    [ drags sam [ at ]
+                    , tap sam "dive"
+                    , waits 2
+                    , tap maya "way-down"
+                    , tap maya "shine"
+                    , waits 8
+                    , sees grandma "Coral gets 4"
+                    , sees grandma "Lagoon gets 0"
+                    , reads sam "next-clue" "See who won"
+                    , tap sam "next-clue"
+                    , waits 4
+                    , sees maya "Coral wins"
+                    , waits 24
+                    , T.group (List.map (reads maya "awards") [ "Dillon", "Maya", "Sam", "Grandma", "Spot on" ])
+                    , tap dillon "play-again"
+                    , sees maya "Dillon hides first"
+                    ]
+                )
+            ]
+        )
+    , deepNight "The host can do anybody's job when a phone dies"
+        (\dillon maya sam grandma _ ->
+            [ tap dillon "start-game"
+            , tap dillon "host-button"
+            , tap dillon "hide-3"
+            , sees maya "Sam hides first"
+            , tap sam "claim-hiding"
+            , tap dillon "hide-here"
+            , sees dillon "You're hiding here"
+            , hasNo sam "said-it"
+            , tap dillon "said-it"
+            , tap dillon "put-away"
+            , hasNo dillon "put-away"
+            , sees dillon "Coral is choosing a depth"
+            , tap dillon "deeper"
+            , reads maya "depth-tag" "45 m"
+            , tap dillon "host-dive"
+            , sees dillon "Lagoon has the flashlight"
+            , tap dillon "dive-again"
+            , sees grandma "Coral is choosing a depth"
+            , tap dillon "host-dive"
+            , tap dillon "host-shine-up"
+            , waits 10
+            , sees maya "Sam was at"
+            , tap dillon "host-next-clue"
+            , tap dillon "skip-clue"
+            , sees sam "Dillon hides next"
+            ]
+        )
+    , deepNight "A phone that keeps still shows the score without the search"
+        (\dillon maya sam grandma _ ->
+            [ tap dillon "start-game"
+            , sam.portEvent 0 "fromPhone" (Encode.object [ ( "keepStill", Encode.bool True ) ])
+            , hides dillon
+            , sees sam "Where is Dillon hiding?"
+            , drags sam [ 60 ]
+            , tap sam "dive"
+            , waits 2
+            , tap maya "way-up"
+            , tap maya "shine"
+            , waits 0.5
+            , sees sam "Dillon was at"
+            , doesNotSee grandma "Dillon was at"
+            ]
+        )
+    , deepNight "A phone that was asleep goes straight to the score"
+        (\dillon maya sam grandma link ->
+            [ tap dillon "start-game"
+            , hides dillon
+            , sees sam "Where is Dillon hiding?"
+            , drags sam [ 60 ]
+            , tap sam "dive"
+            , waits 2
+            , tap maya "way-up"
+            , tap maya "shine"
+            , opensPhone "late" link handheld <|
+                \late ->
+                    [ tap late "watch"
+                    , sees late "Dillon was at"
+                    , tap grandma "my-creature-4"
+                    ]
             ]
         )
     ]
