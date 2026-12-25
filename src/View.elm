@@ -20,6 +20,8 @@ import Icon
 import Medal
 import QRCode
 import Race
+import Recap
+import RecapScreen
 import Rides exposing (Ride)
 import RoomView exposing (GameView, LastTurnView, Moment(..), Person, RoomView, TurnView)
 import Standing
@@ -1760,21 +1762,37 @@ hostSetup model room stillWriting =
 
 gameScreen : FrontendModel -> RoomView -> GameView -> Html FrontendMsg
 gameScreen model room game =
+    case ( model.recap, room.isHost || model.watching ) of
+        ( Just { from, about }, True ) ->
+            RecapScreen.screen { passed = model.now - from } room game about
+
+        ( Just { from, about }, False ) ->
+            steadyScreen model room game (Recap.momentAfter (model.now - from) room about /= Recap.WalkingUp)
+
+        ( Nothing, _ ) ->
+            steadyScreen model room game False
+
+
+{-| While the shared screen is still telling the score, the other phones don't
+give it away.
+-}
+steadyScreen : FrontendModel -> RoomView -> GameView -> Bool -> Html FrontendMsg
+steadyScreen model room game hush =
     case game.moment of
         Guessing turn ->
             displayScreen model room game turn
 
         BetweenTurns ->
-            betweenScreen room game Nothing
+            betweenScreen room game hush Nothing
 
         GettingReady turn ->
-            betweenScreen room game (Just turn)
+            betweenScreen room game hush (Just turn)
 
         BetweenRounds turn ->
-            betweenScreen room game (Just turn)
+            betweenScreen room game hush (Just turn)
 
         SettlingTheLastDare ->
-            lastDareScreen room game
+            lastDareScreen room game hush
 
         GameOver ->
             overScreen model room game
@@ -1886,8 +1904,8 @@ isPaused clock =
 
 {-| Made for a laptop across the room: who's up, the scores, and little else.
 -}
-betweenScreen : RoomView -> GameView -> Maybe TurnView -> Html FrontendMsg
-betweenScreen room game claimed =
+betweenScreen : RoomView -> GameView -> Bool -> Maybe TurnView -> Html FrontendMsg
+betweenScreen room game hush claimed =
     let
         player =
             case claimed of
@@ -1967,10 +1985,14 @@ betweenScreen room game claimed =
                 startTurn room player
             ]
         , div [ class "between-side" ]
-            [ race Nothing room game
+            [ raceUnless hush room game
             , case game.last of
                 Just last ->
-                    lastTurn room game last
+                    if hush && not last.canFix then
+                        text ""
+
+                    else
+                        lastTurn room game last
 
                 Nothing ->
                     text ""
@@ -1989,8 +2011,8 @@ betweenScreen room game claimed =
 
 {-| The last word is out, but the last dare isn't settled, so nobody has won yet.
 -}
-lastDareScreen : RoomView -> GameView -> Html FrontendMsg
-lastDareScreen room game =
+lastDareScreen : RoomView -> GameView -> Bool -> Html FrontendMsg
+lastDareScreen room game hush =
     div [ class "between turns" ]
         [ div [ class "up-next team-wait", id "last-dare" ]
             [ h1 [] [ text "The bowl's empty, but it isn't over" ]
@@ -2001,7 +2023,7 @@ lastDareScreen room game =
                 Nothing ->
                     text ""
             ]
-        , div [ class "between-side" ] [ race Nothing room game ]
+        , div [ class "between-side" ] [ raceUnless hush room game ]
         ]
 
 
@@ -2167,6 +2189,15 @@ startTurn room player =
 
         Nothing ->
             big "Start the turn"
+
+
+raceUnless : Bool -> RoomView -> GameView -> Html msg
+raceUnless hush room game =
+    if hush then
+        h2 [ class "headline", id "look-up" ] [ text "Look up. The race is on" ]
+
+    else
+        race Nothing room game
 
 
 race : Maybe Int -> RoomView -> GameView -> Html msg

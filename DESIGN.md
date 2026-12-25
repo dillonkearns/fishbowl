@@ -338,6 +338,15 @@ Below the lanes, one line says what the last turn got. A remarkable turn adds th
 
 One line above the lanes says what changed ("Lagoon takes the lead back") or what the team that's up needs ("Lagoon needs 4 to catch up", and near the end "Coral needs 3 of the last 5 to win"). It goes quiet about a gap that can't be closed any more. A white "+n" pill hops up beside the name of the team that just scored, and its total swells once. Before any points it says "Nobody's moved yet".
 
+### The race, told
+The race beside "who's up" shows the whole game, so one word moves a boat very little. Straight after a turn the shared screen shows only the stretch the boats are on, across the whole screen, with a buoy for every point.
+
+1. **The count.** "Dillon got…" for a second and a half, then a push through the water for each word. The point that puts a new team in front is held back nearly a second.
+2. **The news.** One line for what happened ("Lagoon takes the lead") and one for the gap ("2 ahead of Coral"). The water is always the color of the team in front, and a new leader floods in over the old one. The new leader's boat dances and the others rock in its wake.
+3. **The entrance.** The next person's creature, as big as the screen allows, their name, then something true about them, then where their team stands. It never gives away a word, and after a bad turn it says "Back for another go".
+
+It takes about ten seconds. `Recap.elm` has the timing and the words, `Intro.elm` has the facts, and `RecapScreen.elm` draws it.
+
 ### Dares
 A tank in the color of the team that's waiting, under the race. Their three dares are rounded blocks side by side. One tap makes the offer for 2 points, and then +1, +2 and +3 appear beside the heading. The chosen ones turn white with a navy border. The team that's up only sees the tank once there is an offer. On a narrow phone it comes before the race.
 
@@ -369,7 +378,7 @@ For the last ten seconds each new digit pulses as it appears. Movements that res
 
 Sounds belong to the room, so they come from the shared screen and not from everybody's phone. The one exception is the sound at the end of a turn, which also plays on the phone giving clues.
 
-- **Creature voices:** one for each regular, about a second long and in character (the librarian shushes, the commodore sounds a ship's horn). They play on joining, on being up next, on showing off, on getting a title, on stealing a hat, and in Things when an answer turns out to be theirs.
+- **Creature voices:** one for each regular, about a second long and in character (the librarian shushes, the commodore sounds a ship's horn). They play on joining, on walking up to give clues, on showing off, on getting a title, on stealing a hat, and in Things when an answer turns out to be theirs.
 - **Game sounds:** a pop for a guessed word, a tick for each of the last five seconds, four falling plops for time up (the last water going down the plughole), a splash when the bowl is emptied, and at the end rising bubbles, then one loose, warm chord on soft mallets.
 - **Deep Down:** a gulp and a trail of bubbles as the suit goes over the side, a click as the flashlight comes on, a low note for the wrong way, and two soft mallets when somebody is found, four for a perfect 4.
 - **Made on the spot:** everything is synthesised in `elm-pkg-js-includes.js`. Struck sounds ring away; sung or blown ones hold, then fade.

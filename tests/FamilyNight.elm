@@ -167,6 +167,7 @@ gameNight name steps =
                                 [ T.group (joins maya "Maya")
                                 , T.group (writes maya 2 [ "Karaoke" ])
                                 , tap dillon "start-game"
+                                , tap dillon "skip-recap"
                                 , T.group (steps dillon maya link)
                                 ]
                         ]
@@ -214,6 +215,7 @@ sleepsThroughTheGame name steps =
                                 , fallsAsleep "maya" maya
                                 , tap dillon "start-game"
                                 , tap dillon "confirm-yes"
+                                , tap dillon "skip-recap"
                                 , tap dillon "claim-clues"
                                 , T.group (List.repeat 3 [ tap dillon "start-clock", tap dillon "got-it", tap dillon "got-it" ] |> List.concat)
                                 , waits 3
@@ -816,6 +818,50 @@ tests =
             , has maya "word-2-0"
             ]
         )
+    , gameNight "After a turn the shared screen shows the race, then who's up, and phones don't give it away"
+        (\dillon maya _ ->
+            [ tap maya "claim-clues"
+            , tap maya "start-clock"
+            , waits 1
+            , tap maya "got-it"
+            , waits 61
+            , reads dillon "recap-headline" "Dillon got"
+            , hasNo dillon "scores"
+            , hasNo maya "scores"
+            , has maya "look-up"
+
+            -- Nothing holds up whoever wants to get going.
+            , has maya "claim-clues"
+            , waits 2
+            , reads dillon "recap-headline" "Coral takes the lead"
+            , reads dillon "recap-detail" "1 ahead of Lagoon"
+            , reads dillon "recap-total-0" "1"
+            , hasPlayed dillon "takesTheLead" 1
+            , hasPlayed maya "takesTheLead" 0
+            , waits 3
+            , reads dillon "walk-up" "Maya"
+            , reads dillon "walk-up-fact" "First turn. No mistakes so far"
+            , reads dillon "walk-up-stakes" "Lagoon: 1 behind Coral"
+            , has maya "scores"
+            , waits 5
+            , hasNo dillon "recap"
+            , has dillon "scores"
+            , reads dillon "total-0" "1"
+            ]
+        )
+    , gameNight "Starting the next turn cuts the show short"
+        (\dillon maya _ ->
+            [ tap maya "claim-clues"
+            , tap maya "start-clock"
+            , waits 62
+            , has dillon "recap"
+            , tap maya "claim-clues"
+            , hasNo dillon "recap"
+            , tap maya "start-clock"
+            , has dillon "seconds"
+            , seesOneWord maya
+            ]
+        )
     , gameNight "A dare: Lagoon names it, Dillon takes it, and the room decides"
         (\dillon maya _ ->
             [ has maya "dare-0"
@@ -833,8 +879,20 @@ tests =
             , tap dillon "got-it"
             , waits 62
             , reads maya "judge" "Did Dillon do it?"
+            , waits 8
             , reads maya "total-0" "1"
+
+            -- Nobody walks up until it's settled.
+            , hasNo dillon "recap"
+            , reads dillon "judge" "Did Dillon do it?"
             , tap maya "dare-broken"
+            , reads dillon "recap-headline" "Dillon slipped"
+            , reads dillon "recap-detail" "3 points to Lagoon"
+            , waits 5
+            , reads dillon "recap-headline" "Lagoon takes the lead"
+            , waits 4
+            , reads dillon "walk-up" "Maya"
+            , tap dillon "skip-recap"
             , reads dillon "total-1" "3"
             , reads dillon "dare-result" "Dillon slipped"
             , hasNo dillon "judge"
@@ -852,6 +910,7 @@ tests =
             , tap maya "got-it"
             , tap maya "got-it"
             , doesNotSee dillon "And the winner is"
+            , tap dillon "skip-recap"
             , reads dillon "judge" "Did Dillon do it?"
             , tap dillon "dare-kept"
             , sees dillon "And the winner is"
@@ -867,6 +926,7 @@ tests =
             , waits 58
             , seesOneWord maya
             , maya.checkView 2500 (Query.hasNot [ Selector.id "word" ])
+            , tap dillon "skip-recap"
             , has dillon "scores"
             , reads dillon "up-next" "Lagoon"
             , has maya "claim-clues"
@@ -987,6 +1047,7 @@ tests =
             , tap maya "start-clock"
             , waits 60
             , waits 2
+            , tap dillon "skip-recap"
             , reads dillon "total-0" "0"
             , tap dillon "host-button"
             , tap dillon "points-plus-0"
@@ -999,6 +1060,7 @@ tests =
             , seesOneWord maya
             , tap maya "got-it"
             , tap dillon "end-turn"
+            , tap dillon "skip-recap"
             , reads dillon "total-0" "1"
             , tap dillon "undo"
             , sees maya "Paused"
@@ -1300,6 +1362,7 @@ tests =
                                 , reads maya "ride-0" "Submarine"
                                 , tap maya "show-off-2"
                                 , tap dillon "start-game"
+                                , tap dillon "skip-recap"
                                 , reads dillon "lane-0" "Coral"
                                 , dillon.checkView 200 (Query.find [ Selector.id "lane-1" ] >> Query.has [ Selector.attribute (Html.Attributes.attribute "aria-label" "Couch") ])
                                 ]
@@ -1354,6 +1417,7 @@ tests =
                                                         , T.group (writes jo 4 [ "Kazoo" ])
                                                         , hasNo jo "captain-1"
                                                         , tap dillon "start-game"
+                                                        , tap dillon "skip-recap"
                                                         , reads dillon "lane-0" "The Night Shift"
                                                         ]
                                                 ]
@@ -1372,7 +1436,9 @@ tests =
             , tap dillon "got-it"
             , tap dillon "host-button"
             , tap dillon "end-turn"
+            , tap dillon "skip-recap"
             , dillon.checkView 200 (Query.find [ Selector.id "lane-0" ] >> Query.hasNot [ Selector.attribute (Html.Attributes.attribute "data-along" "0") ])
+            , waits 6
             , maya.checkView 200 (Query.find [ Selector.id "lane-1" ] >> Query.has [ Selector.attribute (Html.Attributes.attribute "data-along" "0") ])
             ]
         )
@@ -1383,6 +1449,7 @@ tests =
             , tap dillon "got-it"
             , tap dillon "host-button"
             , tap dillon "end-turn"
+            , waits 7
             , reads maya "standing" "Lagoon needs 1 to catch up"
             ]
         )
@@ -1393,6 +1460,8 @@ tests =
             , tap dillon "got-it"
             , tap dillon "host-button"
             , tap dillon "end-turn"
+            , tap dillon "skip-recap"
+            , waits 7
             , reads maya "last-turn" "Dillon got 1 word"
             , seesNoWords maya
             , hasNo maya "fix-words"

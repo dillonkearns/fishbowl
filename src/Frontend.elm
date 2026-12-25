@@ -17,6 +17,7 @@ import Finale
 import Game exposing (Action(..), Clock(..))
 import Lamdera
 import Ports
+import Recap
 import RoomView exposing (Moment(..), RoomView)
 import Sounds exposing (Sound(..))
 import Things
@@ -75,6 +76,7 @@ init url key =
       , arrivalFrom = 0
       , audience = []
       , finaleFrom = Nothing
+      , recap = Nothing
       , renaming = Nothing
       , aiming = Nothing
       , way = Nothing
@@ -116,7 +118,7 @@ subscriptions model =
             -- Things move across the whole screen, so every frame counts.
             Effect.Browser.Events.onAnimationFrame Ticked
 
-          else if View.runningUntil model /= Nothing || model.finaleFrom /= Nothing || not (List.isEmpty model.arrivals) || not (List.isEmpty model.audience) then
+          else if View.runningUntil model /= Nothing || model.finaleFrom /= Nothing || model.recap /= Nothing || not (List.isEmpty model.arrivals) || not (List.isEmpty model.audience) then
             Effect.Time.every (Duration.milliseconds 50) Ticked
 
           else
@@ -311,6 +313,9 @@ update msg model =
         PressedSkipTitles ->
             ( { model | finaleFrom = Nothing }, Command.none )
 
+        PressedSkipRecap ->
+            ( { model | recap = Nothing }, Command.none )
+
         GrabbedDepth { to, at } ->
             ( { model | aiming = Just { to = to, held = True, sent = at } }
             , ask (InDeep (Deep.Aim { to = to, grabbed = True })) model
@@ -394,6 +399,24 @@ moveTo now model =
                 _ ->
                     ( Nothing, [] )
 
+        ( recap, recapSounds ) =
+            case ( model.room, model.recap ) of
+                ( InRoom room, Just { from, about } ) ->
+                    ( if Recap.momentAfter (now - from) room about == Recap.Done then
+                        Nothing
+
+                      else
+                        model.recap
+                    , if isSharedScreen model && not model.muted then
+                        Recap.sounds { from = from, before = model.now, now = now } room about
+
+                      else
+                        []
+                    )
+
+                _ ->
+                    ( Nothing, [] )
+
         ( diveFrom, diveSounds ) =
             case ( model.room, model.diveFrom ) of
                 ( InRoom room, Just from ) ->
@@ -448,9 +471,10 @@ moveTo now model =
                         model.arrivalFrom
                 , audience = List.filter (\one -> now - one.from < audienceMs) model.audience
                 , finaleFrom = finaleFrom
+                , recap = recap
             }
     in
-    ( next, clockSounds model next ++ titleSounds ++ diveSounds )
+    ( next, clockSounds model next ++ titleSounds ++ recapSounds ++ diveSounds )
 
 
 {-| A tick for each of the last five seconds, then time up. Changing the clock
@@ -673,6 +697,17 @@ receive room now asItWas =
 
                     else
                         model.finaleFrom
+                , recap =
+                    case Maybe.andThen (\old -> Recap.begins old room) before of
+                        Just about ->
+                            Just { from = now, about = about }
+
+                        Nothing ->
+                            if Recap.goesOn room then
+                                model.recap
+
+                            else
+                                Nothing
                 , renaming =
                     if RoomView.inLobby room then
                         model.renaming

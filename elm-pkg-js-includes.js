@@ -170,6 +170,20 @@ exports.init = async function init(app) {
     found: (t, { perfect }) => perfect
       ? [262, 330, 392, 523].forEach((hz, i) => mallet(t, i * 0.09, hz, 0.24))
       : [330, 392].forEach((hz, i) => mallet(t, i * 0.12, hz, 0.24)),
+    // The race between turns: each point is a push through the water, a little
+    // higher than the one before.
+    surge: (t, { step }) => {
+      const hz = 230 * Math.pow(1.09, Math.min(step, 14));
+      hiss(t, 0, 0.22, [700, 1700], { loud: 0.3, attack: 0.02, sharp: 0.7 });
+      bloop(t, 0.02, hz, 0.42);
+    },
+    // A new team in front: a big wave, and both ships' horns.
+    takesTheLead: (t) => {
+      hiss(t, 0, 1.1, [400, 2400, 500], { loud: 0.6, attack: 0.18, sharp: 0.6 });
+      [[0.1, 0.2], [0.38, 0.75]].forEach(([d, l]) => [175, 262, 349].forEach((hz) => note(t, d, l, hz, { wave: "triangle", loud: 0.26, attack: 0.05 })));
+      [0.5, 0.62, 0.78].forEach((d, i) => bloop(t, d, 380 + i * 110, 0.26));
+    },
+    settles: (t) => { [262, 330].forEach((hz, i) => mallet(t, i * 0.12, hz, 0.24)); hiss(t, 0, 0.6, [900, 400], { loud: 0.2, attack: 0.1, sharp: 0.6 }); },
     // Bubbles rise faster and higher while the scores count up, then one loose,
     // warm chord and a plop. No tune and no brass. The count lasts as long as
     // lengthMs in Finale.elm.

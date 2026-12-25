@@ -24,6 +24,7 @@ import DeepView exposing (DeepView)
 import Dict
 import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), Taken, TeamId, Theft, Turn, WordId)
 import Hats exposing (Hat)
+import Intro
 import Rides exposing (Ride)
 import Set exposing (Set)
 import Story
@@ -122,6 +123,12 @@ type alias GameView =
     , suggested : Maybe PlayerId
     , nextTurnMs : Int
     , last : Maybe LastTurnView
+
+    -- What was just played, up to when time ran out or the bowl did.
+    , played : Maybe { player : Maybe PlayerId, team : TeamId, words : Int }
+
+    -- Something true about whoever is up next.
+    , intro : Maybe String
 
     -- Everybody's points after each turn, once the game is over.
     , history : List Story.Point
@@ -386,6 +393,29 @@ gameView session room game =
                 }
             )
             game.lastTurn
+    , played =
+        let
+            wordsIn turn round =
+                List.filter (\s -> s.turn == turn && s.round == round) game.solved |> List.length
+
+            played turn round =
+                Just { player = turn.player, team = turn.team, words = wordsIn turn.id round }
+        in
+        case ( game.stage, game.lastTurn, game.solved ) of
+            ( RoundBreak turn, _, _ ) ->
+                played turn (game.round - 1)
+
+            ( LastDare, _, final :: _ ) ->
+                Just { player = final.by, team = final.team, words = wordsIn final.turn final.round }
+
+            ( _, Just last, _ ) ->
+                played last.turn last.round
+
+            _ ->
+                Nothing
+    , intro =
+        Game.whoIsUp room game
+            |> Maybe.andThen (\id -> Dict.get id room.players |> Maybe.map (\player -> Intro.fact id player game))
     , history =
         if game.stage == Over then
             history

@@ -135,6 +135,13 @@ type alias GameView =
     , suggested : Maybe Evergreen.V12.Game.PlayerId
     , nextTurnMs : Int
     , last : Maybe LastTurnView
+    , played :
+        Maybe
+            { player : Maybe Evergreen.V12.Game.PlayerId
+            , team : Evergreen.V12.Game.TeamId
+            , words : Int
+            }
+    , intro : Maybe String
     , history : List Evergreen.V12.Story.Point
     , moment : Moment
     , dares : Maybe DareTable

@@ -6,6 +6,7 @@ import Effect.Browser.Navigation
 import Effect.Lamdera exposing (ClientId, SessionId)
 import Effect.Time
 import Game exposing (Action, PlayerId, Room, TeamId)
+import Recap exposing (Recap)
 import RoomView exposing (RoomView)
 import Url exposing (Url)
 
@@ -56,6 +57,9 @@ type alias FrontendModel =
     -- When this phone saw the game end, until it has counted
     -- up the scores and given everybody a title.
     , finaleFrom : Maybe Int
+
+    -- When this phone saw a turn end, and the score before it.
+    , recap : Maybe { from : Int, about : Recap }
     , renaming : Maybe { team : TeamId, name : String }
 
     -- Deep Down. The depth being chosen on this phone, until the server has it.
@@ -118,6 +122,7 @@ type FrontendMsg
     | Did Action
     | ChangedMind
     | PressedSkipTitles
+    | PressedSkipRecap
     | GrabbedDepth { to : Int, at : Float }
     | DraggedDepth { to : Int, at : Float }
     | LetGoOfDepth

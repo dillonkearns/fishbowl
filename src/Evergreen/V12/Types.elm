@@ -6,6 +6,7 @@ import Effect.Browser.Navigation
 import Effect.Lamdera
 import Effect.Time
 import Evergreen.V12.Game
+import Evergreen.V12.Recap
 import Evergreen.V12.RoomView
 import Url
 
@@ -56,6 +57,11 @@ type alias FrontendModel =
             , from : Int
             }
     , finaleFrom : Maybe Int
+    , recap :
+        Maybe
+            { from : Int
+            , about : Evergreen.V12.Recap.Recap
+            }
     , renaming :
         Maybe
             { team : Evergreen.V12.Game.TeamId
@@ -119,6 +125,7 @@ type FrontendMsg
     | Did Evergreen.V12.Game.Action
     | ChangedMind
     | PressedSkipTitles
+    | PressedSkipRecap
     | GrabbedDepth
         { to : Int
         , at : Float

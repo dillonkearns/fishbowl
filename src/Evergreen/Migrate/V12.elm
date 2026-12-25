@@ -1,7 +1,8 @@
 module Evergreen.Migrate.V12 exposing (..)
 
-{-| Teams can dare whoever gives clues in Fishbowl. Rooms carry on where they
-were. A game that's already going has no dares until its next turn ends.
+{-| Teams can dare whoever gives clues in Fishbowl, and the shared screen tells
+the score after each turn. Rooms carry on where they were. A game that's already
+going has no dares until its next turn ends.
 -}
 
 import Dict
@@ -98,6 +99,7 @@ migrate_Types_FrontendModel old =
     , arrivalFrom = old.arrivalFrom
     , audience = old.audience
     , finaleFrom = old.finaleFrom
+    , recap = Nothing
     , renaming = old.renaming
     , aiming = old.aiming
     , way = old.way
@@ -749,6 +751,8 @@ migrate_RoomView_GameView old =
     , suggested = old.suggested
     , nextTurnMs = old.nextTurnMs
     , last = old.last |> Maybe.map migrate_RoomView_LastTurnView
+    , played = Nothing
+    , intro = Nothing
     , history = old.history
     , moment = old.moment |> migrate_RoomView_Moment
     , dares = Nothing

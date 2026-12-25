@@ -334,6 +334,50 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .between-side { display: grid; gap: 26px; align-content: center; padding: 28px var(--safe-r) calc(var(--safe-b) + 12px) var(--safe-l); }
 .standing { display: grid; gap: 12px; }
 .headline { overflow-wrap: anywhere; font-size: 28px; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; }
+/* What just happened, for the whole room. The screen fills with the color of
+   whoever is in front, and one point is always far enough to see. */
+.recap { position: relative; height: 100dvh; overflow: hidden; display: grid; }
+.recap #skip-recap { position: absolute; z-index: 5; right: var(--safe-r); bottom: calc(var(--safe-b) - 4px); }
+.recap-race { position: relative; min-width: 0; min-height: 0; background: var(--team); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: min(2.6dvh, 22px); padding: calc(var(--safe-t) + 58px) var(--safe-r) calc(var(--safe-b) + 44px) var(--safe-l); }
+.flood { position: absolute; inset: -14% -10% 0; border-radius: 50% 50% 0 0 / 12% 12% 0 0; background: var(--team); animation: flood 1.1s cubic-bezier(.3, .1, .2, 1) backwards; }
+.recap-news { position: relative; display: grid; align-content: end; gap: 2px; min-height: 5.6em; font-size: 20px; }
+.recap-news h1 { font-size: 40px; line-height: 1; letter-spacing: -.03em; overflow-wrap: anywhere; text-wrap: balance; }
+.recap-news p { min-height: 1.2em; font-size: 24px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.recap-lanes { position: relative; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: min(1.8dvh, 14px); }
+.recap-lane { --start: 12px; --total: 76px; --tall: min(100cqh - 46px, 21cqw); --long: calc(var(--tall) * 1.2316); --room: calc(100cqw - var(--start) - var(--total) - var(--long)); position: relative; container-type: size; overflow: hidden; background: var(--team); border-radius: 48px 36px 52px 34px / 42px 50px 36px 52px; box-shadow: 0 0 0 5px var(--white); }
+.recap-lane h2 { position: absolute; left: 26px; top: 10px; font-size: 24px; font-weight: 800; }
+.recap-boat { position: absolute; left: var(--start); bottom: 6px; height: var(--tall); width: var(--long); transform: translateX(calc(var(--at) * var(--room))); transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); }
+.recap-boat .vessel { height: 100%; }
+.push { height: 100%; transform-origin: 40% 90%; }
+.push-0 { animation: push-0 .5s var(--out); }
+.push-1 { animation: push-1 .5s var(--out); }
+.spray { position: absolute; left: 6%; bottom: 8%; width: 0; height: 0; animation: none; }
+.spray span { position: absolute; width: .5em; height: .5em; border-radius: 50%; background: var(--white); opacity: 0; font-size: max(16px, 7cqh); }
+.spray.push-0 span { animation: spray-0 .55s ease-out; }
+.spray.push-1 span { animation: spray-1 .55s ease-out; }
+.spray span:nth-child(1) { --x: -2.6em; --y: -1.6em; }
+.spray span:nth-child(2) { --x: -1.5em; --y: -2.7em; width: .7em; height: .7em; }
+.spray span:nth-child(3) { --x: -3.4em; --y: -.6em; width: .36em; height: .36em; }
+.buoy { position: absolute; bottom: calc(20% - 7px); left: calc(var(--start) + var(--long) + var(--at) * var(--room) - 5px); width: 10px; height: 10px; border-radius: 50%; background: var(--white); border: 2.5px solid var(--ink); }
+.recap-sea { position: absolute; inset: auto 0 0 0; height: 18%; }
+.recap-total { position: absolute; right: 22px; top: 50%; translate: 0 -50%; font-size: min(62cqh, 64px); font-weight: 800; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.recap-total .landed { animation-delay: 0s; }
+.in-front .push { animation: party 1s ease-in-out infinite; }
+.in-front .spray { animation: none; }
+.rocked .push { animation: rocked 1.5s .25s ease-in-out; }
+
+/* The next person's entrance */
+.walk-up { min-width: 0; min-height: 0; background: var(--team); display: grid; align-content: safe center; padding: calc(var(--safe-t) + 58px) var(--safe-r) calc(var(--safe-b) + 44px) var(--safe-l); overflow: hidden; }
+.walk-up-body { display: grid; gap: 22px; justify-items: start; }
+.walk-up-creature { width: min(64cqi, 40dvh); animation: walk-up .9s .15s var(--out) backwards; }
+.walk-up-words { display: grid; gap: 8px; min-width: 0; }
+.walk-up-team { font-size: 24px; font-weight: 700; }
+.walk-up h1 { font-size: 60px; line-height: .95; letter-spacing: -.04em; overflow-wrap: anywhere; animation: name-lands .5s .5s var(--out) backwards; }
+.walk-up h1.name-medium { font-size: 46px; }
+.walk-up h1.name-long { font-size: 34px; }
+.walk-up-fact { font-size: 27px; font-weight: 700; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; animation: says .5s 1.3s var(--out) backwards; }
+.walk-up-stakes { font-size: 21px; font-weight: 600; overflow-wrap: anywhere; animation: says .5s 2.1s var(--out) backwards; }
+
 /* The race. Each lane is a container, so a boat can be as tall as its lane and
    go as far along it as there is room. */
 .race { display: grid; gap: 10px; }
@@ -528,6 +572,23 @@ button.swimmer { font-size: inherit; line-height: inherit; }
   .between-side { padding: calc(var(--safe-t) + 54px) var(--safe-r) var(--safe-b) 32px; overflow-y: auto; align-content: safe center; }
   .total { font-size: 88px; }
 
+  .recap-news { min-height: min(23dvh, 210px); }
+  .recap-race { padding-top: calc(var(--safe-t) + 12px); }
+  .recap-news h1 { font-size: min(7.2cqi, 12dvh); max-width: calc(100% - 210px); }
+  .recap-news p { font-size: min(3.6cqi, 6dvh); }
+  .recap-lane { --start: 2cqw; --total: 17cqw; --tall: min(76cqh, 25cqw); border-radius: 84px 64px 92px 60px / 72px 88px 64px 92px; }
+  .recap-lane h2 { left: 4cqw; top: 5cqh; font-size: max(18px, min(3.6cqw, 18cqh)); }
+  .recap-total { right: 4cqw; font-size: min(68cqh, 13cqw); }
+  .buoy { margin-left: -4px; width: 18px; height: 18px; border-width: 4px; }
+  .walk-up-body { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: min(5cqi, 64px); }
+  .walk-up-creature { width: min(38cqi, 66dvh); }
+  .walk-up-words { gap: min(1.8dvh, 16px); }
+  .walk-up-team { font-size: min(3cqi, 5dvh); }
+  .walk-up h1 { font-size: min(11cqi, 19dvh); }
+  .walk-up h1.name-medium { font-size: min(7cqi, 14dvh); }
+  .walk-up h1.name-long { font-size: min(5cqi, 10dvh); }
+  .walk-up-fact { font-size: min(3.9cqi, 6.4dvh); }
+  .walk-up-stakes { font-size: min(2.7cqi, 4.4dvh); }
   .turns { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); }
   .turns .up-next { gap: min(2.4dvh, 22px); }
   .turns .up-round h2 { font-size: min(3.6cqi, 5.6dvh); }
@@ -665,6 +726,15 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 @keyframes sail { from { transform: translateX(calc(var(--from-at) * var(--room))); } }
 @keyframes visit { 0% { transform: translate(-50%, 130%); animation-timing-function: cubic-bezier(.16, 1, .3, 1); } 24%, 84% { transform: translate(-50%, 0); animation-timing-function: cubic-bezier(.7, 0, .84, 0); } 100% { transform: translate(-50%, 150%); } }
 @keyframes peek { 0% { transform: translate(-50%, 110%); animation-timing-function: cubic-bezier(.16, 1, .3, 1); } 22%, 82% { transform: translate(-50%, 0); animation-timing-function: cubic-bezier(.7, 0, .84, 0); } 100% { transform: translate(-50%, 110%); } }
+@keyframes says { from { transform: translateY(20px); opacity: 0; } }
+@keyframes flood { from { transform: translateY(112%); } }
+@keyframes push-0 { 0% { transform: none; } 35% { transform: translateY(-9%) rotate(-7deg) scale(1.05); } 70% { transform: translateY(2%) rotate(2deg); } }
+@keyframes push-1 { 0% { transform: none; } 35% { transform: translateY(-9%) rotate(-7deg) scale(1.05); } 70% { transform: translateY(2%) rotate(2deg); } }
+@keyframes spray-0 { from { transform: none; opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(.5); opacity: 0; } }
+@keyframes spray-1 { from { transform: none; opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(.5); opacity: 0; } }
+@keyframes rocked { 0%, 100% { transform: none; } 15% { transform: rotate(9deg) translateY(4%); } 38% { transform: rotate(-8deg) translateY(-6%); } 60% { transform: rotate(5deg); } 80% { transform: rotate(-3deg); } }
+@keyframes walk-up { from { transform: translateY(80%) scale(.5) rotate(-12deg); } }
+@keyframes name-lands { from { transform: scale(1.7); opacity: 0; } }
 @keyframes hop { from { transform: translateY(90px) rotate(-14deg); } }
 @keyframes gained { from { transform: translateY(18px) scale(.4); } }
 @keyframes landed { 0% { transform: none; } 30% { transform: scale(1.22); } }
@@ -786,6 +856,6 @@ button.swimmer { font-size: inherit; line-height: inherit; }
   *, *::before, *::after { animation: none !important; }
   /* This one says when you can steal again. */
   .steal.resting { animation: rest 4s linear !important; }
-  .bubble, button, .lane-boat { transition: none; }
+  .bubble, button, .lane-boat, .recap-boat { transition: none; }
 }
 """

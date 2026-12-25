@@ -28,6 +28,11 @@ type Sound
       Click
     | Nope
     | Found { perfect : Bool }
+      -- A boat gets another point. The number is how many came before it.
+    | Surge Int
+      -- There is a new team in front.
+    | TakesTheLead
+    | Settles
 
 
 encode : Sound -> List ( String, Encode.Value )
@@ -69,6 +74,15 @@ encode sound =
 
         Found { perfect } ->
             named "found" [ ( "perfect", Encode.bool perfect ) ]
+
+        Surge step ->
+            named "surge" [ ( "step", Encode.int step ) ]
+
+        TakesTheLead ->
+            named "takesTheLead" []
+
+        Settles ->
+            named "settles" []
 
 
 {-| A screen that was away for a while hears only a few voices, not a crowd.
@@ -118,6 +132,8 @@ voice room wait player =
         |> List.map (\person -> Voice person.emblem wait)
 
 
+{-| Whoever is up after a turn is heard when they walk up, in `Recap.elm`.
+-}
 fishbowl : RoomView -> RoomView -> List Sound
 fishbowl before after =
     let
@@ -180,16 +196,8 @@ fishbowl before after =
 
               else
                 []
-            , if up after /= up before then
-                -- Let the buzzer or the splash finish first.
-                voice after
-                    (if guessing before then
-                        1300
-
-                     else
-                        0
-                    )
-                    (up after)
+            , if not (guessing before) && moment before /= Nothing && up after /= up before then
+                voice after 0 (up after)
 
               else
                 []

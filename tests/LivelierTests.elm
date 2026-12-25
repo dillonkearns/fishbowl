@@ -9,6 +9,7 @@ import Dict
 import Expect
 import Finale
 import Game exposing (Action(..), Mode(..), Phase(..), Room, Stage(..))
+import Recap
 import RoomView exposing (RoomView)
 import Set
 import Sounds exposing (Sound(..))
@@ -128,6 +129,19 @@ upTeam =
 heard : String -> Room -> Room -> List Sound
 heard session before after =
     Sounds.between { shared = session == host } (see session before) (see session after)
+
+
+{-| What is heard while somebody walks up to give clues.
+-}
+walksUp : Room -> Room -> List Sound
+walksUp before after =
+    case Recap.begins (see host before) (see host after) of
+        Just recap ->
+            List.range 1 400
+                |> List.concatMap (\i -> Recap.sounds { from = 0, before = (i - 1) * 50, now = i * 50 } (see host after) recap)
+
+        Nothing ->
+            []
 
 
 suite : Test
@@ -389,7 +403,7 @@ suite =
             , test "someone showing off" <|
                 \_ -> heard host lobby (lobby |> at 9000 "maya" (ShowOff 2)) |> Expect.equal [ Voice 1 0 ]
             , test "whoever is up first" <|
-                \_ -> heard host written started |> Expect.equal [ Voice 0 0 ]
+                \_ -> walksUp written started |> Expect.equal [ Voice 0 0 ]
             , test "a pop for each word" <|
                 \_ -> heard host (begin 0 host started) (begin 0 host started |> guess 1000 host) |> Expect.equal [ Pop ]
             , test "nothing for a skip or an undo" <|
@@ -416,7 +430,8 @@ suite =
                         playing =
                             begin 0 host started
                     in
-                    heard host playing (at 2000 host EndTurn playing) |> Expect.equal [ Voice 1 1300 ]
+                    ( heard host playing (at 2000 host EndTurn playing), walksUp playing (at 2000 host EndTurn playing) )
+                        |> Expect.equal ( [], [ Voice 1 0 ] )
             , test "the finale" <|
                 \_ -> heard host (finished |> at 44000 host Undo) finished |> Expect.equal [ Finale ]
             , test "a plop for each title, then the voice of whoever got it" <|
