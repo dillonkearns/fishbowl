@@ -1,6 +1,6 @@
 module Creature exposing (name, persona, placed, view, wearing)
 
-{-| The nineteen regulars. Each is an animal and a person at once, drawn in a
+{-| The twenty regulars. Each is an animal and a person at once, drawn in a
 120 by 120 box with a little room around it for hats and fins.
 
 Most of the time they only float. Every ten seconds or so each one does the
@@ -72,6 +72,9 @@ name index =
         17 ->
             "Monk seal"
 
+        19 ->
+            "Parrotfish"
+
         _ ->
             "Walrus"
 
@@ -134,6 +137,9 @@ persona index =
 
         17 ->
             "Peppermint. Too fast."
+
+        19 ->
+            "The pirate. Also the parrot."
 
         _ ->
             "Asked for the week off"
@@ -687,6 +693,32 @@ drawing look =
             , form "#9aa6b6" "M74 95c10-8 24-8 34 0 3 8-6 13-14 13-9 1-20-1-20-13z"
             ]
 
+        19 ->
+            -- Parrotfish. The eye under the patch is fine.
+            [ form "#ff7eb0" "M20 66C4 54-10 62-14 78c4 4 4 8 2 14 14 6 28 0 36-10z"
+            , limb "#14a08f" 12 "M100 84c12 2 18-2 20-12"
+            , moving "hook-hand"
+                [ limb "#dfe8ef" 6 "M122 58V44c0-6 4-8 8-10 8-6 4-20-7-19-6 1-9 5-9 10"
+                , form "#8f5a30" "M111 56h22l-3 17h-16z"
+                , line "#ffc933" 3 "M114 62h16"
+                ]
+            , body "#1fbfae" "M60 18c30 0 48 20 48 50 0 28-20 46-48 46S12 96 12 68c0-30 18-50 48-50z" "M25.5 101.5L30.0 105.2L35.1 108.3L40.7 110.8L46.7 112.5L53.2 113.6L60.0 114.0L66.8 113.6L73.3 112.5L79.3 110.8L84.9 108.3L90.0 105.2L94.5 101.5L98.5 97.2L101.8 92.4L104.4 87.0L106.4 81.1L107.6 74.8L108.0 68.0L107.6 60.7L106.5 53.9L104.7 47.5L102.2 41.7L99.1 36.4L95.2 31.8L90.8 27.7L88.2 25.9L91.1 29.4L94.2 34.7L96.7 40.5L98.5 46.9L99.6 53.7L100.0 61.0L99.6 67.8L98.4 74.1L96.4 80.0L93.8 85.4L90.5 90.2L86.5 94.5L82.0 98.2L76.9 101.3L71.3 103.8L65.3 105.5L58.8 106.6L52.0 107.0L45.2 106.6L38.7 105.5L32.7 103.8L27.1 101.3L23.0 98.8z"
+            , shape "#ffd23f" "M15 54C34 46 86 46 105 54l2 9C86 55 34 55 13 63z"
+            , shape "#ff7eb0" "M14 80c10-4 20 0 24 8 4 9 2 16-4 19C22 101 15 91 14 80zM106 80c-10-4-20 0-24 8-4 9-2 16 4 19 12-6 19-16 20-27z"
+            , line "#14a08f" 3 "M50 107c6 3 14 3 20 0"
+            , form "#e8731f" "M44 85c2 13 8 20 16 20s14-7 16-20z"
+            , form "#ffa043" "M38 84C38 72 47 65 60 65s22 7 22 19c-8-1-14 2-17 7-2 3-3 6-5 9-2-3-3-6-5-9-3-5-9-8-17-7z"
+            , line "#ffd9a3" 3.4 "M47 76q4-5 10-5"
+            , dot "#8a3f0c" 55 79 1.7
+            , dot "#8a3f0c" 65 79 1.7
+            , eye { x = 39, y = 56, size = 12, lid = "#17a596", top = 0.44, low = 0.1, tilt = 8, look = ( 3, 1 ), pupil = 0.46 }
+            , eye { x = 81, y = 56, size = 12, lid = "#17a596", top = 0, low = 0, tilt = 0, look = ( -3, 0 ), pupil = 0.46 }
+            , line ink 3.4 "M24 34L70 44M92 46L105 43"
+            , moving "patch" [ form ink "M66 43c10-4 21-4 31 0 2 16-5 28-15 28S65 59 66 43z", line "#35526f" 2.6 "M73 49q8-3 16-1" ]
+            , limb "#ffc933" 3.6 "M12 82a6.500 6.500 0 1 0 .1 0"
+            , hat
+            ]
+
         _ ->
             -- Walrus
             [ turned 9
@@ -837,6 +869,9 @@ headOf emblem =
         17 ->
             { x = 47.8, y = 25.6, width = 60.8, tilt = 0 }
 
+        19 ->
+            { x = 60, y = 36, width = 76, tilt = -5 }
+
         _ ->
             { x = 55, y = 35, width = 80, tilt = 0 }
 
@@ -867,6 +902,9 @@ bandOf hat =
 
         SantaHat ->
             { x = 55, y = 35, width = 80 }
+
+        PirateHat ->
+            { x = 60, y = 36, width = 76 }
 
 
 drawnHat : Hat -> List (Part msg)
@@ -919,6 +957,14 @@ drawnHat hat =
 
         SantaHat ->
             [ moving "santa" [ santaHat ] ]
+
+        PirateHat ->
+            [ form "#1c2f57" "M8 30C22 26 26 10 34-4 40-16 50-22 60-22s20 6 26 18c8 14 12 30 26 34 4 2 2 8-3 9-16 4-32 0-49 0s-33 4-49 0c-5-1-7-7-3-9z"
+            , line "#ffc933" 3.6 "M12 34C28 32 32 14 40 0 46-10 52-15 60-15S74-10 80 0c8 14 12 32 28 34"
+            , line "#ffffff" 3.6 "M46 14h24M52 8v12M59 7v14M42 8l5 6-5 6"
+            , shape "#ffffff" "M66 6c9-1 15 3 17 8-2 5-8 9-17 8z"
+            , dot "#1c2f57" 74 12 2.2
+            ]
 
 
 

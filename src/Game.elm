@@ -324,7 +324,7 @@ turnLengthMs =
 
 emblemCount : Int
 emblemCount =
-    19
+    20
 
 
 newRoom : { code : String, now : Int, session : Session } -> Room

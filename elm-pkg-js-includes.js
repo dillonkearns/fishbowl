@@ -146,6 +146,8 @@ exports.init = async function init(app) {
     (t) => { [0, 0.2].forEach((d) => note(t, d, 0.15, [300, 470, 260], { wave: "sawtooth", muffle: 1500, loud: 0.45 })); note(t, 0.44, 0.5, [430, 340], { wave: "triangle", loud: 0.35, wobble: 70, wobbleHz: 22 }); },
     // Walrus, asked for the week off: ho, ho, hooo
     (t) => [[0, 0.17], [0.23, 0.17], [0.46, 0.5]].forEach(([d, l]) => note(t, d, l, [215, 150], { wave: "sawtooth", muffle: 760, loud: 0.6, attack: 0.03 })),
+    // Parrotfish, the pirate and the parrot: two squawks, then arrr
+    (t) => { [0, 0.17].forEach((d) => note(t, d, 0.13, [900, 1500, 760], { wave: "sawtooth", muffle: 2800, loud: 0.32, wobble: 120, wobbleHz: 38 })); note(t, 0.4, 0.65, [170, 230, 140], { wave: "sawtooth", muffle: 900, loud: 0.55, attack: 0.05, wobble: 22, wobbleHz: 26 }); },
   ];
 
   const sounds = {

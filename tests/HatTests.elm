@@ -69,6 +69,14 @@ suite =
             \_ -> hats lobby |> Expect.equal asTheyCame
         , test "changing creature before any stealing changes the hat too" <|
             \_ -> lobby |> at 0 "maya" (SetEmblem 2 4) |> hatOf 2 |> Expect.equal (Just Stetson)
+        , test "the pirate turns up in a pirate hat, and somebody else can steal it" <|
+            \_ ->
+                let
+                    room =
+                        lobby |> at 0 "jo" (SetEmblem 4 19)
+                in
+                ( hatOf 4 room, room |> finishes "maya" 2 |> at 20000 "maya" (StealHat 2 4) |> hatOf 2 )
+                    |> Expect.equal ( Just PirateHat, Just PirateHat )
         , test "but a stolen hat stays on" <|
             \_ ->
                 lobby

@@ -11,13 +11,14 @@ type Ride
     | Canoe
     | Bathtub
     | Couch
+    | SantasSleigh
 
 
-{-| One more than the most teams there can be, so there is always a choice.
+{-| More than the most teams there can be, so there is always a choice.
 -}
 all : List Ride
 all =
-    [ PirateShip, Submarine, Canoe, Bathtub, Couch ]
+    [ PirateShip, Submarine, Canoe, Bathtub, Couch, SantasSleigh ]
 
 
 name : Ride -> String
@@ -38,6 +39,9 @@ name ride =
         Couch ->
             "Couch"
 
+        SantasSleigh ->
+            "Santa's sleigh"
+
 
 line : Ride -> String
 line ride =
@@ -56,6 +60,9 @@ line ride =
 
         Couch ->
             "Found it like this."
+
+        SantasSleigh ->
+            "The reindeer get seasick."
 
 
 {-| Ideas for what to call a team that rides in one. They are all one of a kind,
@@ -78,3 +85,6 @@ names ride =
 
         Couch ->
             [ "The Damp Cushion", "Nap Captain", "The Spare Room" ]
+
+        SantasSleigh ->
+            [ "The Naughty List", "Overnight Shipping", "The Regift" ]

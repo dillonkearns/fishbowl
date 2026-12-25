@@ -27,7 +27,7 @@ app while testing with other phones, or rooms will stop responding. Deployed app
 `lamdera live` doesn't load `elm-pkg-js-includes.js`, so there is no sound locally, the screen can go to
 sleep, and a phone set to reduce motion still sees the dive move. All of that works once deployed.
 
-To see all nineteen creatures and their movements, open `/creatures`.
+To see all twenty creatures and their movements, open `/creatures`.
 
 ## Test it
 

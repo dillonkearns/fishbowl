@@ -155,7 +155,7 @@ label { font-weight: 700; font-size: 21px; }
 @keyframes hat-lands-0 { 0% { transform: translateY(-44px) rotate(-16deg); } 60% { transform: translateY(3px); } }
 @keyframes hat-lands-1 { 0% { transform: translateY(-44px) rotate(-16deg); } 60% { transform: translateY(3px); } }
 .fittings { grid-column: 1 / -1; position: relative; z-index: 1; display: grid; gap: 10px; margin-top: -36px; padding-top: 48px; background: var(--glass); }
-.fitting { display: grid; grid-template-columns: repeat(8, minmax(0, 96px)); justify-content: space-between; gap: 10px; padding: 18px 24px; border-radius: 40px; background: #4289c9; }
+.fitting { display: grid; grid-template-columns: repeat(9, minmax(0, 96px)); justify-content: space-between; gap: 10px; padding: 18px 24px; border-radius: 40px; background: #4289c9; }
 
 /* Rides, and the water they are in */
 .vessel { display: block; width: 100%; height: auto; overflow: visible; }
@@ -187,7 +187,7 @@ button.sailor { font-size: inherit; }
 .captain-ride .sea { padding: 26px 24px 20px; text-align: center; }
 .captain-ride .sea h2 { font-size: 24px; font-weight: 800; }
 .captain-ride .sea p { font-weight: 600; }
-.rides { display: grid; grid-template-columns: repeat(5, minmax(0, 84px)); justify-content: space-between; gap: 8px; }
+.rides { display: grid; grid-template-columns: repeat(6, minmax(0, 84px)); justify-content: space-between; gap: 8px; }
 .rides .choice, .colors .choice { display: grid; place-items: center; padding: 5px; }
 .captain-name { padding: 14px 40px 0; text-align: center; font-weight: 800; font-size: 28px; line-height: 1.05; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .pick { display: grid; gap: 8px; }
@@ -198,10 +198,11 @@ button.sailor { font-size: inherit; }
 .commands .pick.labelled { grid-template-columns: 52px minmax(0, 1fr); align-items: center; }
 .commands .pick.labelled > * { grid-column: 2; }
 .commands .pick.labelled > h2 { grid-column: 1; font-size: 18px; }
-.commands .rides { grid-template-columns: repeat(5, minmax(0, 60px)); }
+.commands .rides { grid-template-columns: repeat(6, minmax(0, 60px)); }
 .commands .colors { grid-template-columns: repeat(6, minmax(0, 60px)); gap: 6px; }
 .commands .rides, .commands .colors { justify-content: start; }
 .commands .rides .choice { padding: 3px; }
+@media (max-width: 479px) { .commands .rides { grid-template-columns: repeat(3, minmax(0, 60px)); } }
 .commands .chips .chip { padding: 5px 14px; }
 .name-form { position: relative; }
 .name-form input { padding-right: 64px; }
@@ -769,8 +770,9 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .cast-16 { --every: 10s; --from: .42; }
 .cast-17 { --every: 12s; --from: .71; }
 .cast-18 { --every: 11s; --from: .07; }
+.cast-19 { --every: 12s; --from: .43; }
 .showing-off .creature, .showing-off .placed { --from: .78; }
-.blink, .glasses, .bowler, .puff, .paint, .bell, .trail, .stetson, .straw, .snooze, .bank, .scarf, .brows, .hook, .note, .aria, .arm-left, .arm-right, .jab, .cross, .hips, .quiff, .shades, .gills-left, .gills-right, .cap, .moustache, .shiver, .blower, .lure, .star, .uke, .strum, .brainfreeze, .hoho, .santa, .pompom { animation: var(--every) ease-in-out calc(var(--every) * var(--from) * -1) infinite; }
+.blink, .glasses, .bowler, .puff, .paint, .bell, .trail, .stetson, .straw, .snooze, .bank, .scarf, .brows, .hook, .note, .aria, .arm-left, .arm-right, .jab, .cross, .hips, .quiff, .shades, .gills-left, .gills-right, .cap, .moustache, .shiver, .blower, .lure, .star, .uke, .strum, .brainfreeze, .hoho, .santa, .pompom, .patch, .hook-hand { animation: var(--every) ease-in-out calc(var(--every) * var(--from) * -1) infinite; }
 .blink { opacity: 0; animation-name: blink; animation-duration: calc(var(--every) * .43); animation-timing-function: linear; }
 .cast-15 .blink { animation-name: flutter; animation-duration: var(--every); }
 @keyframes blink { 0%, 95.4% { opacity: 0; } 95.5%, 98.4% { opacity: 1; } 98.5%, 100% { opacity: 0; } }
@@ -848,6 +850,10 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 @keyframes hoho { 0%, 80%, 96%, 100% { transform: none; } 82%, 86%, 90% { transform: scale(1.03, .95); } 84%, 88%, 92% { transform: scale(.98, 1.03); } }
 @keyframes santa { 0%, 80%, 96%, 100% { transform: none; } 82%, 86%, 90% { transform: translateY(4px); } 84%, 88%, 92% { transform: translateY(-4px); } }
 @keyframes pompom { 0%, 80%, 100% { transform: none; } 83%, 87%, 91% { transform: rotate(-14deg); } 85%, 89%, 93% { transform: rotate(9deg); } }
+.patch { transform-origin: 70px 42px; animation-name: patch; }
+.hook-hand { transform-origin: 122px 72px; animation-name: hook-hand; }
+@keyframes patch { 0%, 80%, 96%, 100% { transform: none; } 84%, 92% { transform: translateY(-25px) rotate(-8deg); } }
+@keyframes hook-hand { 0%, 80%, 98%, 100% { transform: none; } 84%, 92% { transform: rotate(-14deg); } 88% { transform: rotate(-8deg); } }
 
 /* Small ones are for telling people apart, so they keep still. */
 .choice .creature *, .chip .creature *, .person-creature .creature * { animation: none; }

@@ -681,15 +681,16 @@ tests =
         [ opensPhone "dillon" "/creatures" duo <|
             \dillon ->
                 [ sees dillon "Meet the regulars"
-                , T.group (List.map (\i -> has dillon ("show-" ++ String.fromInt i)) (List.range 0 18))
+                , T.group (List.map (\i -> has dillon ("show-" ++ String.fromInt i)) (List.range 0 19))
                 , sees dillon "Humuhumu"
                 , sees dillon "Monk seal"
                 , sees dillon "Walrus"
+                , sees dillon "Parrotfish"
                 , notInTheBowl dillon [ 14 ]
                 , tap dillon "show-14"
                 , inTheBowl dillon [ 14 ]
-                , tap dillon "show-18"
-                , inTheBowl dillon [ 18 ]
+                , tap dillon "show-19"
+                , inTheBowl dillon [ 19 ]
                 , T.checkState 0
                     (\data ->
                         if Dict.isEmpty data.backend.rooms then
@@ -1358,8 +1359,8 @@ tests =
                                 , T.group (writes dillon 1 [ "Lighthouse" ])
                                 , has dillon "captain-0"
                                 , dillon.checkView 200 (Query.find [ Selector.id "pick-ride-0-Couch" ] >> Query.has [ Selector.disabled True ])
-                                , tap dillon "pick-ride-0-Submarine"
-                                , reads maya "ride-0" "Submarine"
+                                , tap dillon "pick-ride-0-Santa'ssleigh"
+                                , reads maya "ride-0" "Santa's sleigh"
                                 , tap maya "show-off-2"
                                 , tap dillon "start-game"
                                 , tap dillon "skip-recap"

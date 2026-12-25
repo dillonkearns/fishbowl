@@ -13,6 +13,7 @@ type Hat
     | Beanie
     | CaptainsCap
     | SantaHat
+    | PirateHat
 
 
 {-| A creature and what is on its head right now.
@@ -23,7 +24,7 @@ type alias Look =
 
 all : List Hat
 all =
-    [ Bowler, Beret, Stetson, FlatCap, Beanie, CaptainsCap, SantaHat ]
+    [ Bowler, Beret, Stetson, FlatCap, Beanie, CaptainsCap, SantaHat, PirateHat ]
 
 
 name : Hat -> String
@@ -49,6 +50,9 @@ name hat =
 
         SantaHat ->
             "Santa hat"
+
+        PirateHat ->
+            "pirate hat"
 
 
 {-| The hat a creature turns up in. The others have hair, a horn or something
@@ -83,6 +87,9 @@ homeOf emblem =
 
         18 ->
             Just SantaHat
+
+        19 ->
+            Just PirateHat
 
         _ ->
             Nothing
