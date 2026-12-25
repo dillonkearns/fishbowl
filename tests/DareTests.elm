@@ -292,6 +292,24 @@ suite =
                         |> Maybe.map .totals
                         |> Expect.equal (Just [ 4, 3 ])
             ]
+        , test "a game that was going before there were dares isn't asked to pick one until its next turn ends" <|
+            \_ ->
+                let
+                    asks room =
+                        seenBy host room |> Maybe.map (.dares >> (/=) Nothing)
+
+                    before =
+                        case started.phase of
+                            Playing g ->
+                                { started | phase = Playing { g | dares = [] } }
+
+                            _ ->
+                                started
+                in
+                ( asks before
+                , before |> at 0 host ClaimClues |> at 0 host StartClock |> Game.tick 61000 |> asks
+                )
+                    |> Expect.equal ( Just False, Just True )
         , test "ignoring dares altogether changes nothing" <|
             \_ ->
                 started

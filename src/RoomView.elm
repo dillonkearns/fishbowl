@@ -412,15 +412,19 @@ gameView session room game =
             Over ->
                 GameOver
     , dares =
-        case ( Game.daringTeam room game, game.stage ) of
-            ( Just team, Between ) ->
-                Just (dareTable team)
+        if List.isEmpty game.dares then
+            Nothing
 
-            ( Just team, Ready _ ) ->
-                Just (dareTable team)
+        else
+            case ( Game.daringTeam room game, game.stage ) of
+                ( Just team, Between ) ->
+                    Just (dareTable team)
 
-            _ ->
-                Nothing
+                ( Just team, Ready _ ) ->
+                    Just (dareTable team)
+
+                _ ->
+                    Nothing
     , dareInPlay =
         if guessing then
             List.filter (\dare -> dare.round == game.round && dare.kept == Nothing) thisTurn |> List.head |> Maybe.map dareView
