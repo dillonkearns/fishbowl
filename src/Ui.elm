@@ -67,8 +67,8 @@ confirmation : String -> String -> Action -> Html FrontendMsg
 confirmation question yes action =
     div [ class "confirm" ]
         [ p [] [ text question ]
-        , button [ class "primary", id "confirm-yes", onClick (Did action) ] [ text yes ]
-        , button [ class "quiet", id "confirm-no", onClick ChangedMind ] [ text "Never mind" ]
+        , button [ class "primary", id "confirm-yes", Attr.type_ "button", onClick (Did action) ] [ text yes ]
+        , button [ class "quiet", id "confirm-no", Attr.type_ "button", onClick ChangedMind ] [ text "Never mind" ]
         ]
 
 

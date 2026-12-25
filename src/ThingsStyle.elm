@@ -69,6 +69,7 @@ css =
 .answer-result { font-weight: 600; font-size: 16px; }
 .answer-pick { display: grid; gap: 12px; padding: 2px 20px 18px; }
 .answer-pick h2 { font-size: 18px; padding-left: 6px; }
+.answer-pick .answer-result { padding-left: 6px; }
 .answer-pick .quiet { justify-self: start; padding-inline: 6px; font-size: 17px; }
 .guessers { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px 4px; }
 .guesser { display: grid; align-content: start; justify-items: center; gap: 4px; min-width: 0; font-weight: 700; font-size: 16px; line-height: 1.1; overflow-wrap: anywhere; }

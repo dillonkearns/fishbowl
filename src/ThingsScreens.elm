@@ -70,7 +70,7 @@ screen model room things =
                     waitingScreen model room things writing
 
         ReadingAnswers reading ->
-            listeningScreen room things reading
+            listeningScreen model room things reading
 
         GameOver ->
             overScreen model room things
@@ -267,11 +267,23 @@ answerForm model room things writing mine =
 -}
 readEarly : FrontendModel -> Html FrontendMsg
 readEarly model =
-    if model.confirming == Just (InThings Things.StartReading) then
-        Ui.confirmation "Read only the answers that are in?" "Read them" (InThings Things.StartReading)
+    if askedHere model Things.StartReading then
+        confirmEarly
 
     else
         button [ class "quiet", id "read-early", onClick (Asked (InThings Things.StartReading)) ] [ text "Start reading without waiting" ]
+
+
+confirmEarly : Html FrontendMsg
+confirmEarly =
+    Ui.confirmation "Read only the answers that are in?" "Read them" (InThings Things.StartReading)
+
+
+{-| When the host controls are open, they are the ones asking.
+-}
+askedHere : FrontendModel -> Things.Action -> Bool
+askedHere model action =
+    model.confirming == Just (InThings action) && not model.hostOpen
 
 
 waitingScreen : FrontendModel -> RoomView -> ThingsView -> Writing -> Html FrontendMsg
@@ -352,29 +364,52 @@ readingScreen model room reading =
     div [ class "judge team-lagoon" ]
         [ div [ class "judge-side" ]
             [ h1 [ class (promptSize reading.prompt), id "prompt" ] [ text reading.prompt ]
-            , p [ class "lead" ]
+
+            -- This stays the same height, so that the cards never move while
+            -- somebody is tapping one.
+            , p [ class "lead" ] [ text "Read these out loud. If somebody guesses right, the writer owns up. Then tap that answer." ]
+            ]
+        , div [ class "judge-main" ]
+            [ div [ class "answers", id "answers" ] (List.map (answerCard model room) reading.answers)
+            , p [ class "lead", id "left-to-guess" ]
                 [ text
                     (if reading.left == 0 then
                         "That's all of them."
-
-                     else if reading.left == reading.total then
-                        "Read these out loud. When somebody guesses who wrote one, tap it."
 
                      else
                         String.fromInt reading.left ++ " left to guess"
                     )
                 ]
-            ]
-        , div [ class "judge-main" ]
-            [ div [ class "answers", id "answers" ] (List.map (answerCard model room) reading.answers)
-            , button
-                [ classList [ ( "primary", reading.left == 0 ), ( "secondary", reading.left > 0 ) ]
-                , id "next-prompt"
-                , onClick (do Things.NextPrompt)
-                ]
-                [ text "Next round" ]
+            , if askedHere model Things.NextPrompt then
+                confirmNext reading
+
+              else
+                button
+                    [ classList [ ( "primary", reading.left == 0 ), ( "secondary", reading.left > 0 ) ]
+                    , id "next-prompt"
+                    , nextRound reading
+                    ]
+                    [ text "Next round" ]
             ]
         ]
+
+
+{-| Moving on by accident would skip the answers nobody has guessed.
+-}
+nextRound : ReadingNow -> Html.Attribute FrontendMsg
+nextRound reading =
+    onClick
+        (if reading.left == 0 then
+            do Things.NextPrompt
+
+         else
+            Asked (InThings Things.NextPrompt)
+        )
+
+
+confirmNext : ReadingNow -> Html FrontendMsg
+confirmNext reading =
+    Ui.confirmation (Ui.plural reading.left "answer hasn't" "answers haven't" ++ " been guessed. Move on anyway?") "Next round" (InThings Things.NextPrompt)
 
 
 answerCard : FrontendModel -> RoomView -> AnswerView -> Html FrontendMsg
@@ -388,6 +423,22 @@ answerCard model room answer =
 
         name who =
             Ui.findPerson room who |> Maybe.map .name |> Maybe.withDefault "someone who left"
+
+        result =
+            case answer.guessedBy of
+                Just _ ->
+                    span [ class "answer-result" ]
+                        [ text
+                            (if answer.guessedBy == answer.writtenBy then
+                                name answer.writtenBy ++ " wrote this one. Tap to change who guessed it."
+
+                             else
+                                name answer.writtenBy ++ " wrote it, " ++ name answer.guessedBy ++ " got it"
+                            )
+                        ]
+
+                Nothing ->
+                    text ""
 
         pick person =
             button
@@ -413,32 +464,27 @@ answerCard model room answer =
             ]
             [ span [ class "answer-words" ]
                 [ span [ class "answer-text" ] [ text answer.text ]
-                , case answer.guessedBy of
-                    Just _ ->
-                        span [ class "answer-result" ]
-                            [ text
-                                (if answer.guessedBy == answer.writtenBy then
-                                    name answer.writtenBy ++ " wrote this one. Tap to change who guessed it."
+                , if open then
+                    text ""
 
-                                 else
-                                    name answer.writtenBy ++ " wrote it, " ++ name answer.guessedBy ++ " got it"
-                                )
-                            ]
-
-                    Nothing ->
-                        text ""
+                  else
+                    result
                 ]
-            , case Ui.findPerson room answer.guessedBy of
-                Just person ->
+            , case ( open, Ui.findPerson room answer.guessedBy ) of
+                ( False, Just person ) ->
                     span [ class "guesser-bubble small-bubble" ] [ Creature.wearing person ]
 
-                Nothing ->
+                _ ->
                     text ""
             ]
         , if open then
             div [ class "answer-pick" ]
-                [ h2 [] [ text "Who guessed it?" ]
+                [ h2 [] [ text "Who guessed right?" ]
+
+                -- The card stays open and the result goes underneath, so nothing
+                -- else slides under a finger that taps twice.
                 , div [ class "guessers" ] (List.map pick room.people)
+                , result
                 , if answer.guessedBy == Nothing then
                     text ""
 
@@ -451,9 +497,22 @@ answerCard model room answer =
         ]
 
 
-listeningScreen : RoomView -> ThingsView -> ReadingNow -> Html FrontendMsg
-listeningScreen room things reading =
+listeningScreen : FrontendModel -> RoomView -> ThingsView -> ReadingNow -> Html FrontendMsg
+listeningScreen model room things reading =
     let
+        -- What was still being typed on this phone when the reading started.
+        leftOut =
+            List.filter (\mine -> Dict.get mine.id model.answerDrafts |> Maybe.map (String.trim >> (/=) "") |> (==) (Just True)) room.mine
+                |> List.map .name
+
+        missed =
+            if List.isEmpty leftOut then
+                text ""
+
+            else
+                p [ class "lead", id "left-out" ]
+                    [ text ("They started without " ++ Ui.possessive (Ui.listNames leftOut) ++ " answer. It's still here if the host goes back.") ]
+
         count =
             div [ class "listening-count" ]
                 (if reading.left == 0 && reading.revealed /= Nothing then
@@ -486,6 +545,12 @@ listeningScreen room things reading =
                                 "Listen to " ++ judgeName room things ++ " and guess who wrote what"
                             )
                         ]
+                    , if reading.left == reading.total then
+                        p [ class "lead" ] [ text "If one is yours, own up when somebody gets it." ]
+
+                      else
+                        text ""
+                    , missed
                     , count
                     ]
         , div [ class "between-side" ] [ scores Nothing (Maybe.map .guessedBy reading.revealed) room things ]
@@ -628,17 +693,35 @@ overScreen model room things =
 -- HOST CONTROLS
 
 
-hostNow : RoomView -> ThingsView -> Html FrontendMsg
-hostNow room things =
+hostNow : FrontendModel -> RoomView -> ThingsView -> Html FrontendMsg
+hostNow model room things =
     div [ class "host-body" ]
         [ case things.moment of
             WritingAnswers writing ->
-                button
-                    [ class "secondary", id "host-start-reading", disabled (List.isEmpty writing.done), onClick (do Things.StartReading) ]
-                    [ text "Stop writing, start reading" ]
+                if model.confirming == Just (InThings Things.StartReading) then
+                    confirmEarly
 
-            ReadingAnswers _ ->
-                button [ class "secondary", id "host-next-prompt", onClick (do Things.NextPrompt) ] [ text "Go to the next round" ]
+                else
+                    button
+                        [ class "secondary"
+                        , id "host-start-reading"
+                        , disabled (List.isEmpty writing.done)
+                        , onClick
+                            (if List.isEmpty (stillWriting room writing) then
+                                do Things.StartReading
+
+                             else
+                                Asked (InThings Things.StartReading)
+                            )
+                        ]
+                        [ text "Stop writing, start reading" ]
+
+            ReadingAnswers reading ->
+                if model.confirming == Just (InThings Things.NextPrompt) then
+                    confirmNext reading
+
+                else
+                    button [ class "secondary", id "host-next-prompt", nextRound reading ] [ text "Go to the next round" ]
 
             _ ->
                 text ""
@@ -684,13 +767,29 @@ hostNow room things =
                     )
                     room.people
             )
-        , undoButton "undo" things
+        , undoButton "undo" model things
         ]
 
 
-undoButton : String -> ThingsView -> Html FrontendMsg
-undoButton key things =
-    button [ class "secondary", id key, disabled (not things.canUndo), onClick (Did Undo) ] [ Icon.back, text "Undo the last thing" ]
+undoButton : String -> FrontendModel -> ThingsView -> Html FrontendMsg
+undoButton key model things =
+    if things.undoLosesAnswers && model.confirming == Just (InThings Things.UndoPrompt) then
+        Ui.confirmation "Go back to picking a prompt? Everybody's answers are thrown away." "Go back" (InThings Things.UndoPrompt)
+
+    else
+        button
+            [ class "secondary"
+            , id key
+            , disabled (not things.canUndo)
+            , onClick
+                (if things.undoLosesAnswers then
+                    Asked (InThings Things.UndoPrompt)
+
+                 else
+                    Did Undo
+                )
+            ]
+            [ Icon.back, text "Undo the last thing" ]
 
 
 hostGame : FrontendModel -> ThingsView -> Html FrontendMsg
@@ -712,5 +811,5 @@ hostGame model things =
 
           else
             button [ class "secondary", id "host-finish", onClick (do Things.Finish) ] [ text "Finish the game now" ]
-        , undoButton "undo-game" things
+        , undoButton "undo-game" model things
         ]

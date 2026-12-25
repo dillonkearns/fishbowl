@@ -29,7 +29,7 @@ at session =
 
 atTime : Int -> String -> Game.Action -> Room -> Room
 atTime now session =
-    Game.apply { now = now, session = session, hostHere = True }
+    Game.apply { now = now, session = session, hostHere = True, here = [] }
 
 
 deep : String -> Deep.Action -> Room -> Room
@@ -202,6 +202,28 @@ suite =
                             ]
             , test "if they leave the room somebody else on the team hides" <|
                 \_ -> started |> at host (RemovePlayer 1) |> state |> Maybe.andThen .hider |> Expect.equal (Just 3)
+            ]
+        , describe "When people move about"
+            [ test "if the last of a team leaves, the next team is up" <|
+                \_ ->
+                    started
+                        |> at host (RemovePlayer 1)
+                        |> at host (RemovePlayer 3)
+                        |> state
+                        |> Maybe.map (\s -> ( s.team, s.hider ))
+                        |> Expect.equal (Just ( 1, Just 2 ))
+            , test "whoever is about to hide has to be on the team that's up" <|
+                \_ -> started |> at host (MovePlayer 1 1) |> state |> Maybe.map (\s -> ( s.team, s.hider )) |> Expect.equal (Just ( 0, Just 3 ))
+            , test "nobody else can dive while the team still has a diver" <|
+                \_ -> choosing |> deep "maya" (Dive 50) |> stage |> Expect.equal (stage choosing)
+            , test "with no diver left anybody but the hider can" <|
+                \_ ->
+                    let
+                        alone =
+                            choosing |> at host (RemovePlayer 3)
+                    in
+                    List.map (\phone -> see phone alone |> Maybe.map .mayDive) [ host, "maya", "rosa" ]
+                        |> Expect.equal [ Just False, Just True, Just True ]
             ]
         , describe "Choosing where to dive"
             [ test "everybody gets the words once the clue is said" <|

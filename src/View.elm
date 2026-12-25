@@ -606,6 +606,7 @@ joinScreen model room =
                 , Attr.attribute "enterkeyhint" "go"
                 ]
                 []
+            , carryOn model room
             ]
         , div [ class "join-pick" ]
             [ h2 [] [ text "Pick your creature" ]
@@ -620,6 +621,40 @@ joinScreen model room =
                 button [ class "quiet", id "watch", Attr.type_ "button", onClick PressedWatch ] [ text "Just use this as a screen" ]
             ]
         ]
+
+
+{-| For somebody whose phone has died. Only people whose phones have gone quiet
+are offered, so nobody can be pushed out of their own.
+-}
+carryOn : FrontendModel -> RoomView -> Html FrontendMsg
+carryOn model room =
+    let
+        away =
+            List.filter (not << .here) room.people
+
+        asked =
+            List.filter (\person -> model.confirming == Just (CarryOnAs person.id)) away
+    in
+    case ( away, asked ) of
+        ( [], _ ) ->
+            text ""
+
+        ( _, person :: _ ) ->
+            confirmation ("Carry on as " ++ person.name ++ "? This phone takes over from their old one.") "Carry on" (CarryOnAs person.id)
+
+        _ ->
+            div [ class "carry-on" ]
+                [ p [] [ text "Already playing, on another phone?" ]
+                , div [ class "chips" ]
+                    (List.map
+                        (\person ->
+                            button
+                                [ class "chip", id ("its-me-" ++ String.fromInt person.id), Attr.type_ "button", onClick (Asked (CarryOnAs person.id)) ]
+                                [ Creature.wearing person, text ("I'm " ++ person.name) ]
+                        )
+                        away
+                    )
+                ]
 
 
 
@@ -2643,7 +2678,7 @@ hostPanel model room =
                 div [ class "host-body" ] (hostGame room game :: startOver model room)
 
             ( NowTab, _, Just things ) ->
-                ThingsScreens.hostNow room things
+                ThingsScreens.hostNow model room things
 
             ( GameTab, _, Just things ) ->
                 div [ class "host-body" ] (ThingsScreens.hostGame model things :: startOver model room)
@@ -2882,8 +2917,22 @@ hostPeople model room =
 
           else
             div [ class "people" ] (List.map row room.people)
-        , if teams then
-            button [ class "secondary", id "host-shuffle", onClick (Did ShuffleTeams) ] [ text "Shuffle teams" ]
+        , if teams && model.confirming == Just ShuffleTeams then
+            confirmation "Shuffle the teams in the middle of a game? Undo can't put them back." "Shuffle" ShuffleTeams
+
+          else if teams then
+            button
+                [ class "secondary"
+                , id "host-shuffle"
+                , onClick
+                    (if inLobby then
+                        Did ShuffleTeams
+
+                     else
+                        Asked ShuffleTeams
+                    )
+                ]
+                [ text "Shuffle teams" ]
 
           else
             text ""

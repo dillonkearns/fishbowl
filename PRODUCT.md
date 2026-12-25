@@ -36,12 +36,16 @@ And it runs Deep Down, for teams: one person hides at a secret depth between two
 - After a turn, the shared screen can remark on it (a word at the buzzer, a record), without giving away a word.
 - Anyone can make their creature show off at any time, except while their own team is guessing.
 - Host controls work at any moment: pause, add or remove time, change points, undo, end a turn, move to any round, and hand host to another phone. No state may be terminal.
+- When a phone dies, its owner can carry on as themselves on another one, with their points and whatever job they were doing. Only people whose phones have gone quiet are offered.
+- Shuffling teams during a game asks first, because undo can't put them back.
 - The host picks the game in the lobby, before anyone writes, and can switch after a game with everyone still in the room.
 - Things needs three people. The judge rotates, anyone can take over before the prompt is picked, and a host can move judging to another phone at any time.
+- In Things the judge can't tell if a guess is right, so the writer owns up and then the judge taps the answer. Nothing moves under the judge's finger, and going on with answers left to guess asks first.
+- An answer still being typed when the reading starts stays on that phone, in case the host goes back. Undo asks before it throws answers away.
 - In Things, one point goes to whoever guessed, none to the writer, and the judge can guess too. There is no fixed length; the host ends it.
 - Things shows an answer, its writer and who got it to the whole room once it has been guessed.
 - Deep Down needs two people on every team. The clue is said, never typed, so the app doesn't know it.
-- In Deep Down, the hider's team drags the depth on any of its own phones and locks it with "Dive here". Then the other team picks up or down on any of its phones. The host can do either for them.
+- In Deep Down, the hider's team drags the depth on any of its own phones and locks it with "Dive here". Then the other team picks up or down on any of its phones. The host can do either for them. If the hider is the only one left on a team, anybody else can dive for them.
 - Depths run from 0 at the surface to 100 m on the sea floor. Nobody hides or dives above 15 or below 85, so the whole target always fits.
 - A dive is worth 4 within 3 m, 3 within 9 m, 2 within 15 m, and otherwise nothing. The right direction is worth 1, and nothing after a perfect 4. The zones and the points are always drawn in the color of the team that would get them.
 - Teams swap after every clue. With three or four teams, the next team in turn has the flashlight. The first to 10 points wins; the host can change that, even mid-game.

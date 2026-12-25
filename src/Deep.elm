@@ -10,9 +10,10 @@ module Deep exposing
     , canStart
     , deepest
     , divers
-    , forget
+    , hands
     , leaders
     , pointsFor
+    , regroup
     , shallowest
     , start
     , total
@@ -162,6 +163,27 @@ pointsFor miss =
         0
 
 
+{-| Everybody who can do a team's job: anybody on it but the hider. When that is
+nobody, because people have left, anybody else in the room can.
+-}
+hands : TeamId -> Maybe PlayerId -> Players p -> List PlayerId
+hands team hider players =
+    let
+        others =
+            Dict.remove (Maybe.withDefault -1 hider) players
+
+        teammates =
+            Dict.filter (\_ p -> p.team == team) others
+    in
+    Dict.keys
+        (if Dict.isEmpty teammates then
+            others
+
+         else
+            teammates
+        )
+
+
 {-| Somebody has to hide and somebody else has to look, so every team that has
 anybody on it needs two.
 -}
@@ -239,8 +261,11 @@ apply { now, session, isHost, players, firstTo } action game =
                 |> Dict.keys
                 |> List.head
 
+        owns id =
+            Maybe.map .session (Dict.get id players) == Just session
+
         asTeam team change =
-            if isHost || (mine team /= Nothing && state.hiderSession /= Just session) then
+            if isHost || (state.hiderSession /= Just session && List.any owns (hands team state.hider players)) then
                 change
 
             else
@@ -551,19 +576,46 @@ hideSomewhere game =
     { game | seed = seed, seen = Set.insert next.top game.seen, state = { state | pair = next, at = at } }
 
 
-{-| Someone was removed. If they were about to hide, ask somebody else.
+{-| People have left or changed teams. Whoever is about to hide has to be on the
+team that's up, and both jobs need a team with somebody on it.
 -}
-forget : PlayerId -> Players p -> Game -> Game
-forget id players game =
+regroup : Players p -> Game -> Game
+regroup players game =
     let
         state =
             game.state
+
+        hasAnybody one =
+            List.any (\p -> p.team == one) (Dict.values players)
+
+        team =
+            if state.stage == Hiding && not (hasAnybody state.team) then
+                nextTeam state.team players
+
+            else
+                state.team
+
+        light =
+            if state.light /= team && hasAnybody state.light then
+                state.light
+
+            else
+                nextTeam team players
+
+        hiderIsReady =
+            state.hider /= Nothing && (state.hider |> Maybe.andThen (\id -> Dict.get id players) |> Maybe.map .team) == Just team
+
+        next =
+            { state | team = team, light = light }
     in
-    if state.stage == Hiding && state.hider == Just id then
-        hideSomewhere { game | state = { state | hider = nextHider state.team players state.hid, hiderSession = Nothing } }
+    if state.stage == Found || state.stage == Over then
+        game
+
+    else if state.stage == Hiding && not hiderIsReady then
+        hideSomewhere { game | state = { next | hider = nextHider team players state.hid, hiderSession = Nothing } }
 
     else
-        game
+        { game | state = next }
 
 
 

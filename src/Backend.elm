@@ -51,7 +51,15 @@ subscriptions model =
 
 updateFromFrontend : SessionId -> ClientId -> ToBackend -> Model -> ( Model, Command BackendOnly ToFrontend BackendMsg )
 updateFromFrontend session client request model =
-    ( model, Effect.Task.perform (GotRequest session client request) Effect.Time.now )
+    -- Hearing from a phone is proof that it is connected.
+    ( { model
+        | phones =
+            Dict.update (Effect.Lamdera.clientIdToString client)
+                (Maybe.withDefault { session = Effect.Lamdera.sessionIdToString session, room = Nothing } >> Just)
+                model.phones
+      }
+    , Effect.Task.perform (GotRequest session client request) Effect.Time.now
+    )
 
 
 update : BackendMsg -> Model -> ( Model, Command BackendOnly ToFrontend BackendMsg )
@@ -144,6 +152,7 @@ handle now session client request model =
                                 { now = now
                                 , session = session
                                 , hostHere = not (Set.isEmpty (Set.intersect here room.hosts))
+                                , here = Set.toList here
                                 }
                                 action
                                 room
@@ -158,12 +167,16 @@ handle now session client request model =
                     ( model, Effect.Lamdera.sendToFrontend client (NoSuchRoom code) )
 
 
+{-| Only for a phone that is still connected. A request can be handled just after
+its phone has dropped, and putting it back would leave it in the room for good. If
+it was the host's, nobody could ever take over.
+-}
 enter : String -> ClientId -> String -> Model -> Model
 enter session client code model =
     { model
         | phones =
-            Dict.insert (Effect.Lamdera.clientIdToString client)
-                { session = session, room = Just code }
+            Dict.update (Effect.Lamdera.clientIdToString client)
+                (Maybe.map (\_ -> { session = session, room = Just code }))
                 model.phones
     }
 

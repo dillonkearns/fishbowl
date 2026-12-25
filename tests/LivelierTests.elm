@@ -26,7 +26,7 @@ host =
 
 at : Int -> String -> Action -> Room -> Room
 at now session =
-    Game.apply { now = now, session = session, hostHere = True }
+    Game.apply { now = now, session = session, hostHere = True, here = [] }
 
 
 {-| Dillon 1 and Sam 3 are Coral; Maya 2 and Jo 4 are Lagoon.

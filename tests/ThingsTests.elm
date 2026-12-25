@@ -18,7 +18,7 @@ host =
 
 at : String -> Game.Action -> Room -> Room
 at session =
-    Game.apply { now = 0, session = session, hostHere = True }
+    Game.apply { now = 0, session = session, hostHere = True, here = [] }
 
 
 things : String -> Things.Action -> Room -> Room

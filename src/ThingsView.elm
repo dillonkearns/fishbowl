@@ -16,6 +16,7 @@ type alias ThingsView =
     , judgeHere : Bool
     , points : Dict PlayerId Int
     , canUndo : Bool
+    , undoLosesAnswers : Bool
     , moment : Moment
     }
 
@@ -56,6 +57,7 @@ forPhone session players game =
     , judgeHere = judgeHere
     , points = state.points
     , canUndo = not (List.isEmpty game.history)
+    , undoLosesAnswers = Things.undoLosesAnswers game
     , moment =
         case state.stage of
             Choosing options ->

@@ -277,6 +277,7 @@ type Action
     | Finalize PlayerId
     | Unfinalize PlayerId
     | RemovePlayer PlayerId
+    | CarryOnAs PlayerId
     | MovePlayer PlayerId TeamId
     | ShuffleTeams
     | SetTeamCount Int
@@ -353,7 +354,7 @@ newRoom { code, now, session } =
 
 
 type alias Context =
-    { now : Int, session : Session, hostHere : Bool }
+    { now : Int, session : Session, hostHere : Bool, here : List Session }
 
 
 {-| Do what a phone asked, if it is allowed to. Anything not allowed, or that no
@@ -624,24 +625,36 @@ apply ctx action room =
                     in
                     forgetThefts id { r | players = players }
                         |> onThings (Things.forget id players)
-                        |> onDeep (Deep.forget id players)
+                        |> regroup
                 )
+
+        CarryOnAs id ->
+            case Dict.get id room.players of
+                Just player ->
+                    if List.member player.session (ctx.session :: ctx.here) then
+                        room
+
+                    else
+                        carryOn { id = id, from = player.session, to = ctx.session } room
+
+                Nothing ->
+                    room
 
         MovePlayer id team ->
             asHost
                 (\r ->
                     if team >= 0 && team < List.length r.teamNames then
-                        launch { r | players = Dict.update id (Maybe.map (\p -> { p | team = team })) r.players }
+                        launch { r | players = Dict.update id (Maybe.map (\p -> { p | team = team })) r.players } |> regroup
 
                     else
                         r
                 )
 
         ShuffleTeams ->
-            asHost (shuffleTeams >> launch)
+            asHost (shuffleTeams >> launch >> regroup)
 
         SetTeamCount count ->
-            asHost (setTeamCount (clamp 2 4 count) >> launch)
+            asHost (setTeamCount (clamp 2 4 count) >> launch >> regroup)
 
         RenameTeam team name ->
             let
@@ -1180,6 +1193,59 @@ onDeep change room =
 
         _ ->
             room
+
+
+{-| People have come, gone or changed teams.
+-}
+regroup : Room -> Room
+regroup room =
+    onDeep (Deep.regroup room.players) room
+
+
+{-| Somebody's phone died, so they pick up another one. Everything they had comes
+along, and so does the job their old phone was doing for them.
+-}
+carryOn : { id : PlayerId, from : Session, to : Session } -> Room -> Room
+carryOn { id, from, to } room =
+    let
+        handOver player session =
+            if player == Just id && session == Just from then
+                Just to
+
+            else
+                session
+
+        always change game =
+            { game | state = change game.state, history = List.map change game.history }
+    in
+    { room
+        | players = Dict.update id (Maybe.map (\p -> { p | session = to })) room.players
+        , hosts =
+            if Set.member from room.hosts then
+                Set.insert to room.hosts
+
+            else
+                room.hosts
+        , phase =
+            case room.phase of
+                Playing game ->
+                    Playing
+                        { game
+                            | stage =
+                                mapTurn
+                                    (\turn -> { turn | session = handOver turn.player (Just turn.session) |> Maybe.withDefault turn.session })
+                                    game.stage
+                        }
+
+                PlayingThings game ->
+                    PlayingThings (always (\state -> { state | judgeSession = handOver state.judge state.judgeSession }) game)
+
+                PlayingDeep game ->
+                    PlayingDeep (always (\state -> { state | hiderSession = handOver state.hider state.hiderSession }) game)
+
+                Lobby ->
+                    Lobby
+    }
 
 
 {-| Whoever is winning, once a game is over. Nobody is before that.

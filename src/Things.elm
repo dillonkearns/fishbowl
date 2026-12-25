@@ -8,11 +8,12 @@ module Things exposing
     , State
     , WrittenAnswer
     , apply
-    , forget
     , fewestPlayers
+    , forget
     , leader
     , start
     , undo
+    , undoLosesAnswers
     )
 
 {-| The rules of Things. A judge reads out a prompt, everybody writes an answer,
@@ -89,6 +90,7 @@ type Action
     | PickPrompt String
     | OtherPrompts
     | ChangePrompt
+    | UndoPrompt
     | WriteAnswer PlayerId String
     | EditAnswer PlayerId
     | StartReading
@@ -240,6 +242,13 @@ apply { session, isHost, players } action game =
 
                 _ ->
                     game
+
+        UndoPrompt ->
+            if undoLosesAnswers game then
+                asHost (stepBack game)
+
+            else
+                game
 
         WriteAnswer id raw ->
             if cleanText raw == "" then
@@ -502,11 +511,39 @@ remember game =
     { game | history = List.take 60 (game.state :: game.history) }
 
 
-{-| Step back once. Answers written since then are kept, and the answers stay
-with whichever phone is judging now.
+{-| The next step back is to before this prompt, which throws away everything
+people are writing.
+-}
+undoLosesAnswers : Game -> Bool
+undoLosesAnswers game =
+    case ( game.state.stage, List.map .stage game.history ) of
+        ( Writing _, (Writing _) :: _ ) ->
+            False
+
+        ( Writing _, _ :: _ ) ->
+            True
+
+        _ ->
+            False
+
+
+{-| Step back once, unless that loses answers. A second tap on undo can get here
+before the phone has been told what the first one did, so that takes `UndoPrompt`.
 -}
 undo : Game -> Game
 undo game =
+    if undoLosesAnswers game then
+        game
+
+    else
+        stepBack game
+
+
+{-| Answers written since then are kept, and the answers stay with whichever
+phone is judging now.
+-}
+stepBack : Game -> Game
+stepBack game =
     case game.history of
         [] ->
             game

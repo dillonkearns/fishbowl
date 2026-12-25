@@ -134,6 +134,7 @@ label { font-weight: 700; font-size: 21px; }
 .join-creature { width: 118px; }
 .join-kind { position: absolute; right: 18px; bottom: -14px; background: var(--white); font-weight: 700; padding: 6px 18px; border-radius: 999px; }
 .join-persona { font-weight: 600; font-size: 20px; }
+.carry-on { display: grid; gap: 8px; font-weight: 600; }
 .join-pick { display: grid; gap: 12px; }
 .choices { display: grid; grid-template-columns: repeat(4, minmax(0, 78px)); justify-content: space-between; gap: 8px; }
 .choice { aspect-ratio: 1; padding: 2px; border-radius: 50%; background: #eefbfc; border: 4px solid transparent; }

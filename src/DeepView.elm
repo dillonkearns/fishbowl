@@ -64,7 +64,7 @@ forPhone { session, teams, firstTo } players game =
 
         onTeam team =
             not hidingHere
-                && List.any (\( id, p ) -> p.session == session && p.team == team && Just id /= state.hider) (Dict.toList players)
+                && List.any (\id -> Maybe.map .session (Dict.get id players) == Just session) (Deep.hands team state.hider players)
 
         last =
             List.head state.log
