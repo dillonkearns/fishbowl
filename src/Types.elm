@@ -81,6 +81,42 @@ type RoomStatus
     | Missing String
     | InRoom RoomView
     | MeetingRegulars { inBowl : Int, times : Int }
+    | PlayingMoments Moments
+
+
+{-| The page at /moments: a room that exists only in this browser, with several
+phones in it. `Moments.elm` has the script.
+-}
+type alias Moments =
+    { moment : String
+
+    -- How many steps of the script have happened.
+    , beat : Int
+
+    -- Only the options that aren't at their usual setting.
+    , options : Dict String Int
+    , room : Room
+    , phones : List MomentPhone
+
+    -- The time in the room, which stands still while it's frozen, and the
+    -- browser's time when it last moved.
+    , now : Int
+    , heardAt : Maybe Int
+    , beatAt : Int
+    , autoplay : Bool
+    , frozen : Bool
+
+    -- Somebody has tapped a phone and done something else.
+    , offScript : Bool
+
+    -- The one phone to look at, if it isn't all of them.
+    , only : Maybe String
+    , window : { width : Int, height : Int }
+    }
+
+
+type alias MomentPhone =
+    { session : String, label : String, width : Int, height : Int, model : FrontendModel }
 
 
 type HostTab
@@ -129,6 +165,21 @@ type FrontendMsg
     | NudgedDepth Int
     | PointedFlashlight Bool
     | KeepsStill Bool
+    | InMoments MomentsMsg
+
+
+type MomentsMsg
+    = MeasuredWindow Int Int
+    | PressedNextBeat
+    | PressedBeat Int
+    | PressedAutoplay
+    | PressedFreeze
+      -- A slider that is still being dragged, and then let go of.
+    | TurnedOption String Int
+    | SettledOption
+    | ChoseOption String Int
+    | PressedOnly String
+    | OnPhone String FrontendMsg
 
 
 type ToBackend

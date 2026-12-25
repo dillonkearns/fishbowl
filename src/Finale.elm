@@ -1,4 +1,4 @@
-module Finale exposing (isDone, screen, shown, sounds, winsSoFar)
+module Finale exposing (Moment(..), isDone, momentNow, screen, shown, sounds, winsSoFar)
 
 {-| The end of a game, the same for every game. The scores count up together,
 then the winners surface, then everybody gets a title, one at a time.
@@ -85,6 +85,18 @@ momentAfter people passed =
         Done
 
 
+{-| Where this phone has got to in the ending.
+-}
+momentNow : FrontendModel -> RoomView -> Moment
+momentNow model room =
+    case model.finaleFrom of
+        Just from ->
+            momentAfter (List.length room.awards) (model.now - from)
+
+        Nothing ->
+            Done
+
+
 isDone : { from : Int, now : Int } -> RoomView -> Bool
 isDone { from, now } room =
     momentAfter (List.length room.awards) (now - from) == Done
@@ -150,12 +162,7 @@ screen :
 screen model room ending =
     let
         moment =
-            case model.finaleFrom of
-                Just from ->
-                    momentAfter (List.length room.awards) (model.now - from)
-
-                Nothing ->
-                    Done
+            momentNow model room
 
         winner after =
             div [ class "between over" ]

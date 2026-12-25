@@ -16,8 +16,11 @@ import Html exposing (Html, button, div, h1, h2, p, span, text)
 import Html.Attributes as Attr exposing (class, classList, disabled, id)
 import Html.Events exposing (onClick, onInput, onSubmit)
 import Html.Keyed
+import Html.Lazy
 import Icon
 import Medal
+import MomentsScreen
+import MomentsStyle
 import QRCode
 import Race
 import Recap
@@ -45,30 +48,46 @@ view model =
             InRoom room ->
                 "Yarrcade " ++ room.code
 
+            PlayingMoments _ ->
+                "Key moments - Yarrcade"
+
             _ ->
                 "Yarrcade"
     , body =
-        [ Html.node "style" [] [ text (Style.css ++ ThingsStyle.css ++ DeepStyle.css) ]
-        , case model.room of
-            NoRoom ->
-                homeScreen model Nothing
+        case model.room of
+            PlayingMoments moments ->
+                [ Html.Lazy.lazy MomentsStyle.view (), MomentsScreen.view onePhone moments ]
 
-            Opening _ ->
-                div [ class "app center" ]
-                    [ div [ class "loading" ] [ Bowl.view { level = 0.6, bubbles = 5, mostBubbles = 5, creatures = [ Hats.own 0 ] } ]
-                    , p [ class "lead" ] [ text "Finding the room" ]
-                    ]
-
-            Missing code ->
-                homeScreen model (Just code)
-
-            InRoom room ->
-                roomScreen model room
-
-            MeetingRegulars showing ->
-                regularsScreen showing
-        ]
+            _ ->
+                [ Html.node "style" [] [ text (Style.css ++ ThingsStyle.css ++ DeepStyle.css) ], onePhone model ]
     }
+
+
+{-| Everything on one phone.
+-}
+onePhone : FrontendModel -> Html FrontendMsg
+onePhone model =
+    case model.room of
+        NoRoom ->
+            homeScreen model Nothing
+
+        Opening _ ->
+            div [ class "app center" ]
+                [ div [ class "loading" ] [ Bowl.view { level = 0.6, bubbles = 5, mostBubbles = 5, creatures = [ Hats.own 0 ] } ]
+                , p [ class "lead" ] [ text "Finding the room" ]
+                ]
+
+        Missing code ->
+            homeScreen model (Just code)
+
+        InRoom room ->
+            roomScreen model room
+
+        MeetingRegulars showing ->
+            regularsScreen showing
+
+        PlayingMoments moments ->
+            MomentsScreen.view onePhone moments
 
 
 

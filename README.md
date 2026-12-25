@@ -29,6 +29,12 @@ sleep, and a phone set to reduce motion still sees the dive move. All of that wo
 
 To see all twenty creatures and their movements, open `/creatures`.
 
+To play through the key moments of each game, open `/moments`. Each one is a real room with several real phones on the page, all running in your browser. Press the yellow button for the next step, tap the phones yourself, or change the options to see longer names, more teams, a tie, or any title. The link always has the step and the options in it, so you can go straight to something:
+
+- `/moments/pulls-ahead?beat=3`: a team takes the lead
+- `/moments/found-them?beat=6&off-by=0`: a perfect dive in Deep Down
+- `/moments/titles?beat=3&title=evil-genius&names=longest`: a title, with names that barely fit
+
 ## Test it
 
 ```bash
@@ -71,4 +77,5 @@ preview app instead. Deploying reloads everybody's phone, so do it between games
 - `src/Rides.elm`: the vessels a captain can pick, and name ideas to go with them. `src/Vessel.elm` draws them with their crew. `src/Race.elm` says how far along each boat is.
 - `src/Standing.elm`, `src/Story.elm`, `src/Graph.elm`: how close it is, how the game went for the teams, and the graph of it.
 - `src/Sounds.elm`: which sound goes with which change in the room. `elm-pkg-js-includes.js` makes the sounds.
+- `src/Moments.elm`: the key moments at `/moments`, each with a room, a script and options. Add a new one to `scenarios`. `src/MomentsScreen.elm`, `src/MomentsStyle.elm` are the page around the phones.
 - `src/Finale.elm`, `src/Awards.elm`: the ending and its awards. `src/Standing.elm` is the line above the scores.

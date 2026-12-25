@@ -395,6 +395,7 @@ Sounds belong to the room, so they come from the shared screen and not from ever
 - **Do** keep controls at least 44px high, and much larger during a turn.
 - **Do** draw new creatures with `Ink.elm`: animal first, one prop, an expression nobody else has. Check them at 34px and on blue water at `/creatures`.
 - **Do** draw an object for each new title in `Medal.elm`, the same way. Check it at 34px, at the bottom of `/creatures`.
+- **Do** play through `/moments` after changing a screen, with long names, more teams and other shared screens.
 - **Do** look at every hat on a new creature, and every creature in a new hat, at the bottom of `/creatures`.
 - **Do** try the longest names (20 wide letters) wherever a team or person is named.
 - **Do** check new screens on a narrow phone, a short folded phone and a wide one, with the host panel open.

@@ -74,6 +74,40 @@ handheld =
     { width = 402, height = 874 }
 
 
+laptop : { width : Int, height : Int }
+laptop =
+    { width = 1440, height = 900 }
+
+
+{-| Open a moment with some options, go through this many steps, and look for
+words on any of its phones. Then go through the rest of it, to see that every
+step has something to do. None of it may touch the server.
+-}
+momentPlays : String -> String -> Int -> List String -> String -> EndToEnd
+momentPlays slug options steps wanted lastStep =
+    evening ("Key moment: " ++ slug ++ " " ++ options)
+        [ opensPhone "dillon" ("/moments/" ++ slug ++ "?" ++ options) laptop <|
+            \dillon ->
+                [ has dillon "next-beat"
+                , T.group (List.repeat steps (tap dillon "next-beat"))
+                , T.group (List.map (sees dillon) wanted)
+                , if lastStep == "" then
+                    T.group []
+
+                  else
+                    sees dillon lastStep
+                , T.checkState 0
+                    (\data ->
+                        if Dict.isEmpty data.backend.rooms then
+                            Ok ()
+
+                        else
+                            Err "A key moment should not open a room"
+                    )
+                ]
+        ]
+
+
 opensPhone : String -> String -> { width : Int, height : Int } -> (Phone -> List Step) -> Step
 opensPhone session path size =
     T.connectFrontend 100 (Effect.Lamdera.sessionIdFromString session) path size
@@ -699,6 +733,51 @@ tests =
                         else
                             Err "Looking at the creatures should not open a room"
                     )
+                ]
+        ]
+    , momentPlays "pulls-ahead" "" 3 [ "Coral takes the lead" ] "The boats land"
+    , momentPlays "pulls-ahead" "was-first=0&was-second=9&words=2" 3 [ "Coral closes in", "7 behind Lagoon" ] "The boats land"
+    , momentPlays "steal-a-hat" "" 4 [ "Sam took Maya's" ] "Sam steals"
+    , momentPlays "first-word" "words=endless" 2 [ "Got it" ] "Dillon sees the first word"
+    , momentPlays "first-word" "" 7 [ "Time" ] ""
+    , momentPlays "dare" "went=slipped&points=3" 6 [ "Dillon slipped", "3 points to Lagoon" ] ""
+    , momentPlays "empties-bowl" "" 2 [ "You emptied the bowl!", "Dillon keeps going" ] ""
+    , momentPlays "who-wrote-it" "" 4 [ "wrote it" ] ""
+    , momentPlays "found-them" "off-by=0" 7 [ "4 points" ] ""
+    , momentPlays "titles" "title=evil-genius&count=42&word=long" 3 [ "Evil genius", "42 seconds in all" ] ""
+    , momentPlays "titles" "game=things" 1 [] ""
+    , momentPlays "titles" "game=deep-down&went=tie" 1 [] ""
+    , momentPlays "titles" "went=tie&teams=4&people=8" 2 [ "It's a tie" ] ""
+    , evening "A phone in a key moment really works, and doing the next step by hand moves the script along"
+        [ opensPhone "dillon" "/moments/first-word?beat=1" laptop <|
+            \dillon ->
+                [ tap dillon "start-clock"
+                , has dillon "got-it"
+                , dillon.checkView 100 (Query.find [ Selector.id "beat-2" ] >> Query.has [ Selector.attribute (Html.Attributes.attribute "aria-current" "step") ])
+                , doesNotSee dillon "off the script"
+                , tap dillon "pause"
+                , sees dillon "off the script"
+                , tap dillon "restart"
+                , doesNotSee dillon "off the script"
+                ]
+        ]
+    , evening "A title that was asked for stays up until the next step"
+        [ opensPhone "dillon" "/moments/titles?beat=3&title=evil-genius&count=42" laptop <|
+            \dillon ->
+                [ waits 12
+                , sees dillon "42 seconds in all"
+                ]
+        ]
+    , evening "A key moment plays by itself, and freezes"
+        [ opensPhone "dillon" "/moments/first-word" laptop <|
+            \dillon ->
+                [ tap dillon "autoplay"
+                , waits 9
+                , has dillon "got-it"
+                , tap dillon "freeze"
+                , tap dillon "restart"
+                , waits 9
+                , hasNo dillon "got-it"
                 ]
         ]
     , evening "Everyone picks a different sea creature"

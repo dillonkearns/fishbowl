@@ -400,14 +400,14 @@ steering held aim =
         -- How far down a finger is, in metres.
         spot msg =
             Decode.map4
-                (\y top tall time ->
+                (\y { top, scale } tall time ->
                     msg
-                        { to = clamp Deep.shallowest Deep.deepest (round (((y - top) / max 1 tall * DeepScene.height - Dive.surface) / Dive.metre))
+                        { to = clamp Deep.shallowest Deep.deepest (round (((y - top) / scale / max 1 tall * DeepScene.height - Dive.surface) / Dive.metre))
                         , at = time
                         }
                 )
                 (Decode.field "pageY" Decode.float)
-                (Decode.at [ "currentTarget", "offsetTop" ] Decode.float)
+                (Decode.field "currentTarget" place)
                 (Decode.at [ "currentTarget", "clientHeight" ] Decode.float)
                 (Decode.field "timeStamp" Decode.float)
 
@@ -454,6 +454,39 @@ steering held aim =
             else
                 []
            )
+
+
+{-| How far down the page something is, and how big it is drawn. Phones on a page
+at /moments are drawn smaller, and say so in `data-scale`.
+-}
+place : Decode.Decoder { top : Float, scale : Float }
+place =
+    let
+        parent =
+            Decode.oneOf
+                [ Decode.field "offsetParent" (Decode.nullable (Decode.lazy (\_ -> place)))
+                , Decode.succeed Nothing
+                ]
+
+        own =
+            Decode.oneOf
+                [ Decode.at [ "dataset", "scale" ] Decode.string
+                    |> Decode.map (String.toFloat >> Maybe.withDefault 1)
+                , Decode.succeed 1
+                ]
+    in
+    Decode.map3
+        (\outer top scale ->
+            case outer of
+                Just around ->
+                    { top = around.top + around.scale * top, scale = around.scale * scale }
+
+                Nothing ->
+                    { top = top, scale = scale }
+        )
+        parent
+        (Decode.field "offsetTop" Decode.float)
+        own
 
 
 

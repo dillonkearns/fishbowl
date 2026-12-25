@@ -6,6 +6,7 @@ import DeepView
 import Dict
 import Dive
 import Duration
+import Effect.Browser.Dom
 import Effect.Browser.Events
 import Effect.Browser.Navigation as Navigation
 import Effect.Command as Command exposing (Command, FrontendOnly)
@@ -16,6 +17,7 @@ import Effect.Time
 import Finale
 import Game exposing (Action(..), Clock(..))
 import Lamdera
+import Moments
 import Ports
 import Recap
 import RoomView exposing (Moment(..), RoomView)
@@ -49,42 +51,47 @@ app_ =
 init : Url -> Navigation.Key -> ( Model, Command FrontendOnly ToBackend FrontendMsg )
 init url key =
     let
-        ( room, open ) =
-            openFromUrl url
+        ( model, effects ) =
+            openUrl url (newPhone key (Url.toString { url | path = "", query = Nothing, fragment = Nothing }))
     in
-    ( { key = key
-      , origin = Url.toString { url | path = "", query = Nothing, fragment = Nothing }
-      , room = room
-      , now = 0
-      , serverAhead = 0
-      , nameDraft = ""
-      , creature = 0
-      , codeDraft = ""
-      , adding = False
-      , watching = False
-      , drafts = Dict.empty
-      , answerDrafts = Dict.empty
-      , promptDraft = ""
-      , openAnswer = Nothing
-      , hostOpen = False
-      , hostTab = NowTab
-      , editing = Nothing
-      , confirming = Nothing
-      , shared = False
-      , muted = False
-      , arrivals = []
-      , arrivalFrom = 0
-      , audience = []
-      , finaleFrom = Nothing
-      , recap = Nothing
-      , renaming = Nothing
-      , aiming = Nothing
-      , way = Nothing
-      , diveFrom = Nothing
-      , keepStill = False
-      }
-    , Command.batch [ open, Effect.Task.perform Started Effect.Time.now ]
+    ( model
+    , Command.batch [ performAll key effects, Effect.Task.perform Started Effect.Time.now ]
     )
+
+
+newPhone : Navigation.Key -> String -> Model
+newPhone key origin =
+    { key = key
+    , origin = origin
+    , room = NoRoom
+    , now = 0
+    , serverAhead = 0
+    , nameDraft = ""
+    , creature = 0
+    , codeDraft = ""
+    , adding = False
+    , watching = False
+    , drafts = Dict.empty
+    , answerDrafts = Dict.empty
+    , promptDraft = ""
+    , openAnswer = Nothing
+    , hostOpen = False
+    , hostTab = NowTab
+    , editing = Nothing
+    , confirming = Nothing
+    , shared = False
+    , muted = False
+    , arrivals = []
+    , arrivalFrom = 0
+    , audience = []
+    , finaleFrom = Nothing
+    , recap = Nothing
+    , renaming = Nothing
+    , aiming = Nothing
+    , way = Nothing
+    , diveFrom = Nothing
+    , keepStill = False
+    }
 
 
 codeIn : Url -> Maybe String
@@ -97,102 +104,314 @@ codeIn url =
             Nothing
 
 
-openFromUrl : Url -> ( RoomStatus, Command FrontendOnly ToBackend FrontendMsg )
+openFromUrl : Url -> ( RoomStatus, List Effect )
 openFromUrl url =
     case codeIn url of
         Just "CREATURES" ->
-            ( MeetingRegulars { inBowl = 12, times = 0 }, Command.none )
+            ( MeetingRegulars { inBowl = 12, times = 0 }, [] )
 
         Just code ->
-            ( Opening code, Effect.Lamdera.sendToBackend (OpenRoom code) )
+            ( Opening code, [ Send (OpenRoom code) ] )
 
         Nothing ->
-            ( NoRoom, Command.none )
+            ( NoRoom, [] )
+
+
+openUrl : Url -> Model -> ( Model, List Effect )
+openUrl url model =
+    case String.split "/" url.path |> List.filter ((/=) "") of
+        "moments" :: slug ->
+            ( { model | room = PlayingMoments (Moments.open simulated model (Moments.fromQuery (String.concat slug) (Maybe.withDefault "" url.query))) }
+            , [ MeasureWindow ]
+            )
+
+        _ ->
+            let
+                ( room, effects ) =
+                    openFromUrl url
+            in
+            ( { model | room = room }, effects )
+
+
+
+-- WHAT A PHONE ASKS FOR
+
+
+{-| Things a phone wants done outside itself. They are plain data so that the
+phones at /moments, which aren't real, can do the same things as real ones.
+-}
+type Effect
+    = Send ToBackend
+    | Play (List Sound)
+    | KeepAwake Bool
+    | Share String
+    | GoTo String
+    | Leave String
+    | ShowLink String
+    | MeasureWindow
+
+
+performAll : Navigation.Key -> List Effect -> Command FrontendOnly ToBackend FrontendMsg
+performAll key =
+    List.map (perform key) >> Command.batch
+
+
+perform : Navigation.Key -> Effect -> Command FrontendOnly ToBackend FrontendMsg
+perform key effect =
+    case effect of
+        Send request ->
+            Effect.Lamdera.sendToBackend request
+
+        Play sounds ->
+            Ports.play sounds
+
+        KeepAwake on ->
+            Ports.keepAwake on
+
+        Share url ->
+            Ports.share url
+
+        GoTo url ->
+            Navigation.pushUrl key url
+
+        Leave url ->
+            Navigation.load url
+
+        ShowLink url ->
+            Navigation.replaceUrl key url
+
+        MeasureWindow ->
+            Effect.Browser.Dom.getViewport
+                |> Effect.Task.perform (\{ viewport } -> InMoments (MeasuredWindow (round viewport.width) (round viewport.height)))
+
+
+{-| How the phones at /moments work: like this one, except that `Moments.elm` is
+their server.
+-}
+simulated : Moments.App
+simulated =
+    let
+        only ( model, effects ) =
+            { model = model
+            , actions =
+                List.filterMap
+                    (\effect ->
+                        case effect of
+                            Send (Do _ action) ->
+                                Just action
+
+                            _ ->
+                                Nothing
+                    )
+                    effects
+            , sounds =
+                List.concatMap
+                    (\effect ->
+                        case effect of
+                            Play sounds ->
+                                sounds
+
+                            _ ->
+                                []
+                    )
+                    effects
+            }
+    in
+    { newPhone = \model -> newPhone model.key model.origin
+    , update = \msg model -> only (step msg model)
+    , receive = \room now model -> only (receive room now model)
+    }
 
 
 subscriptions : Model -> Subscription FrontendOnly FrontendMsg
 subscriptions model =
     Subscription.batch
         [ Ports.keepsStill KeepsStill
-        , if model.diveFrom /= Nothing then
-            -- Things move across the whole screen, so every frame counts.
-            Effect.Browser.Events.onAnimationFrame Ticked
+        , case model.room of
+            PlayingMoments moments ->
+                Subscription.batch
+                    [ Effect.Browser.Events.onResize (\width height -> InMoments (MeasuredWindow width height))
+                    , if moments.frozen then
+                        Subscription.none
 
-          else if View.runningUntil model /= Nothing || model.finaleFrom /= Nothing || model.recap /= Nothing || not (List.isEmpty model.arrivals) || not (List.isEmpty model.audience) then
-            Effect.Time.every (Duration.milliseconds 50) Ticked
+                      else
+                        -- Time always passes here, since the script waits for it.
+                        List.filterMap (.model >> pace) moments.phones
+                            |> List.minimum
+                            |> Maybe.withDefault 200
+                            |> ticks
+                    ]
 
-          else
-            Subscription.none
+            _ ->
+                Maybe.map ticks (pace model) |> Maybe.withDefault Subscription.none
         ]
+
+
+{-| How many milliseconds there can be between redraws, if anything is moving.
+-}
+pace : Model -> Maybe Float
+pace model =
+    if model.diveFrom /= Nothing then
+        -- Things move across the whole screen, so every frame counts.
+        Just 0
+
+    else if View.runningUntil model /= Nothing || model.finaleFrom /= Nothing || model.recap /= Nothing || not (List.isEmpty model.arrivals) || not (List.isEmpty model.audience) then
+        Just 50
+
+    else
+        Nothing
+
+
+ticks : Float -> Subscription FrontendOnly FrontendMsg
+ticks ms =
+    if ms == 0 then
+        Effect.Browser.Events.onAnimationFrame Ticked
+
+    else
+        Effect.Time.every (Duration.milliseconds ms) Ticked
 
 
 update : FrontendMsg -> Model -> ( Model, Command FrontendOnly ToBackend FrontendMsg )
 update msg model =
+    let
+        ( next, effects ) =
+            case model.room of
+                PlayingMoments moments ->
+                    inMoments msg moments model
+
+                _ ->
+                    step msg model
+    in
+    ( next, performAll model.key effects )
+
+
+inMoments : FrontendMsg -> Moments -> Model -> ( Model, List Effect )
+inMoments msg moments model =
+    let
+        become ( next, sounds ) =
+            ( { model | room = PlayingMoments next }
+            , (if List.isEmpty sounds then
+                []
+
+               else
+                [ Play (once sounds) ]
+              )
+                ++ (if Moments.toLink next == Moments.toLink moments || isTurning then
+                        []
+
+                    else
+                        [ ShowLink (Moments.toLink next) ]
+                   )
+            )
+
+        -- Every phone here makes the same sound at once, and one is plenty.
+        once =
+            List.foldr
+                (\sound others ->
+                    if List.member sound others then
+                        others
+
+                    else
+                        sound :: others
+                )
+                []
+
+        -- Browsers allow only so many new links at once, so wait until a slider is let go.
+        isTurning =
+            case msg of
+                InMoments (TurnedOption _ _) ->
+                    True
+
+                _ ->
+                    False
+    in
+    case msg of
+        InMoments SettledOption ->
+            ( model, [ ShowLink (Moments.toLink moments) ] )
+
+        InMoments change ->
+            become (Moments.update simulated model change moments)
+
+        Ticked time ->
+            become (Moments.tick simulated (Effect.Time.posixToMillis time) moments)
+
+        UrlChanged url ->
+            if url.path ++ (Maybe.map ((++) "?") url.query |> Maybe.withDefault "") == Moments.toLink moments then
+                ( model, [] )
+
+            else
+                openUrl url model
+
+        KeepsStill still ->
+            ( { model | keepStill = still, room = PlayingMoments (Moments.keepStill still moments) }, [] )
+
+        _ ->
+            step msg model
+
+
+step : FrontendMsg -> Model -> ( Model, List Effect )
+step msg model =
     case msg of
         UrlClicked (Internal url) ->
-            ( model, Navigation.pushUrl model.key (Url.toString url) )
+            ( model, [ GoTo (Url.toString url) ] )
 
         UrlClicked (External url) ->
-            ( model, Navigation.load url )
+            ( model, [ Leave url ] )
 
         UrlChanged url ->
             if codeIn url == currentCode model then
-                ( model, Command.none )
+                ( model, [] )
 
             else
-                let
-                    ( room, open ) =
-                        openFromUrl url
-                in
-                ( { model | room = room, hostOpen = False, adding = False, watching = False, drafts = Dict.empty, answerDrafts = Dict.empty, promptDraft = "", openAnswer = Nothing }, open )
+                openUrl url { model | hostOpen = False, adding = False, watching = False, drafts = Dict.empty, answerDrafts = Dict.empty, promptDraft = "", openAnswer = Nothing }
 
         Started time ->
             let
                 now =
                     Effect.Time.posixToMillis time
             in
-            ( { model | now = now, creature = modBy Game.emblemCount (now // 7) }, Command.none )
+            ( { model | now = now, creature = modBy Game.emblemCount (now // 7) }, [] )
 
         Ticked time ->
             let
                 ( next, sounds ) =
                     moveTo (Effect.Time.posixToMillis time) model
             in
-            ( next, Ports.play sounds )
+            ( next, [ Play sounds ] )
 
         Received room time ->
             receive room (Effect.Time.posixToMillis time) model
 
         PressedCreateRoom ->
-            ( model, Effect.Lamdera.sendToBackend CreateRoom )
+            ( model, [ Send CreateRoom ] )
 
         TypedCode code ->
-            ( { model | codeDraft = String.filter Char.isAlpha code |> String.toUpper |> String.left 4 }, Command.none )
+            ( { model | codeDraft = String.filter Char.isAlpha code |> String.toUpper |> String.left 4 }, [] )
 
         PressedOpenCode ->
             if String.length model.codeDraft == 4 then
-                ( model, Navigation.pushUrl model.key ("/" ++ model.codeDraft) )
+                ( model, [ GoTo ("/" ++ model.codeDraft) ] )
 
             else
-                ( model, Command.none )
+                ( model, [] )
 
         TypedName name ->
-            ( { model | nameDraft = String.left 20 name }, Command.none )
+            ( { model | nameDraft = String.left 20 name }, [] )
 
         ShowedOff creature ->
             case model.room of
                 MeetingRegulars { times } ->
-                    ( { model | room = MeetingRegulars { inBowl = creature, times = times + 1 } }, Command.none )
+                    ( { model | room = MeetingRegulars { inBowl = creature, times = times + 1 } }, [] )
 
                 _ ->
-                    ( model, Command.none )
+                    ( model, [] )
 
         PickedCreature creature ->
-            ( { model | creature = creature }, Command.none )
+            ( { model | creature = creature }, [] )
 
         PressedJoin ->
             if String.trim model.nameDraft == "" then
-                ( model, Command.none )
+                ( model, [] )
 
             else
                 -- The form stays up until the server answers, so it keeps what was
@@ -202,13 +421,13 @@ update msg model =
                 )
 
         PressedWatch ->
-            ( { model | watching = True }, Ports.keepAwake True )
+            ( { model | watching = True }, [ KeepAwake True ] )
 
         PressedAddPerson ->
-            ( { model | adding = True, watching = False }, Command.none )
+            ( { model | adding = True, watching = False }, [] )
 
         PressedCancelAdd ->
-            ( { model | adding = False }, Command.none )
+            ( { model | adding = False }, [] )
 
         TypedWord player index text ->
             ( { model | drafts = Dict.insert player (View.wordsFor player model |> List.indexedMap (replaceAt index text)) model.drafts }
@@ -216,10 +435,10 @@ update msg model =
             )
 
         TypedPrompt text ->
-            ( { model | promptDraft = text }, Command.none )
+            ( { model | promptDraft = text }, [] )
 
         TypedAnswer player text ->
-            ( { model | answerDrafts = Dict.insert player text model.answerDrafts }, Command.none )
+            ( { model | answerDrafts = Dict.insert player text model.answerDrafts }, [] )
 
         PressedAnswer player ->
             case Dict.get player model.answerDrafts |> orElse (savedAnswer player model) of
@@ -229,7 +448,7 @@ update msg model =
                     ( model, ask (InThings (Things.WriteAnswer player answer)) model )
 
                 Nothing ->
-                    ( model, Command.none )
+                    ( model, [] )
 
         PressedAnswerCard card ->
             ( { model
@@ -240,26 +459,26 @@ update msg model =
                     else
                         Just card
               }
-            , Command.none
+            , []
             )
 
         PressedShare url ->
-            ( { model | shared = True }, Ports.share url )
+            ( { model | shared = True }, [ Share url ] )
 
         PressedMute ->
             ( { model | muted = not model.muted }
             , if model.muted then
-                Ports.play [ Pop ]
+                [ Play [ Pop ] ]
 
               else
-                Command.none
+                []
             )
 
         PressedRenameTeam team name ->
-            ( { model | renaming = Just { team = team, name = name } }, Command.none )
+            ( { model | renaming = Just { team = team, name = name } }, [] )
 
         TypedTeamName name ->
-            ( { model | renaming = Maybe.map (\r -> { r | name = String.left 20 name }) model.renaming }, Command.none )
+            ( { model | renaming = Maybe.map (\r -> { r | name = String.left 20 name }) model.renaming }, [] )
 
         PressedSaveTeamName ->
             ( { model | renaming = Nothing }
@@ -268,14 +487,14 @@ update msg model =
                     ask (RenameTeam team name) model
 
                 Nothing ->
-                    Command.none
+                    []
             )
 
         PressedHost ->
-            ( { model | hostOpen = not model.hostOpen, confirming = Nothing, editing = Nothing }, Command.none )
+            ( { model | hostOpen = not model.hostOpen, confirming = Nothing, editing = Nothing }, [] )
 
         PickedHostTab tab ->
-            ( { model | hostTab = tab, confirming = Nothing, editing = Nothing }, Command.none )
+            ( { model | hostTab = tab, confirming = Nothing, editing = Nothing }, [] )
 
         PressedPerson player ->
             ( { model
@@ -287,11 +506,11 @@ update msg model =
                     else
                         Just player
               }
-            , Command.none
+            , []
             )
 
         Asked action ->
-            ( { model | confirming = Just action }, Command.none )
+            ( { model | confirming = Just action }, [] )
 
         Did action ->
             ( { model
@@ -308,13 +527,13 @@ update msg model =
             )
 
         ChangedMind ->
-            ( { model | confirming = Nothing }, Command.none )
+            ( { model | confirming = Nothing }, [] )
 
         PressedSkipTitles ->
-            ( { model | finaleFrom = Nothing }, Command.none )
+            ( { model | finaleFrom = Nothing }, [] )
 
         PressedSkipRecap ->
-            ( { model | recap = Nothing }, Command.none )
+            ( { model | recap = Nothing }, [] )
 
         GrabbedDepth { to, at } ->
             ( { model | aiming = Just { to = to, held = True, sent = at } }
@@ -325,11 +544,11 @@ update msg model =
             case model.aiming of
                 Just aiming ->
                     if not aiming.held || aiming.to == to then
-                        ( model, Command.none )
+                        ( model, [] )
 
                     else if at - aiming.sent < aimEveryMs then
                         -- The other phones hear about it soon enough.
-                        ( { model | aiming = Just { aiming | to = to } }, Command.none )
+                        ( { model | aiming = Just { aiming | to = to } }, [] )
 
                     else
                         ( { model | aiming = Just { aiming | to = to, sent = at } }
@@ -337,7 +556,7 @@ update msg model =
                         )
 
                 Nothing ->
-                    ( model, Command.none )
+                    ( model, [] )
 
         LetGoOfDepth ->
             case model.aiming of
@@ -348,10 +567,10 @@ update msg model =
                         )
 
                     else
-                        ( model, Command.none )
+                        ( model, [] )
 
                 Nothing ->
-                    ( model, Command.none )
+                    ( model, [] )
 
         NudgedDepth to ->
             ( { model | aiming = Just { to = to, held = False, sent = 0 } }
@@ -359,10 +578,13 @@ update msg model =
             )
 
         PointedFlashlight up ->
-            ( { model | way = Just up }, Command.none )
+            ( { model | way = Just up }, [] )
 
         KeepsStill still ->
-            ( { model | keepStill = still }, Command.none )
+            ( { model | keepStill = still }, [] )
+
+        InMoments _ ->
+            ( model, [] )
 
 
 {-| Often enough for a finger dragging on one phone to look alive on the others.
@@ -535,7 +757,7 @@ clockChangedMs =
     5000
 
 
-receive : RoomView -> Int -> Model -> ( Model, Command FrontendOnly ToBackend FrontendMsg )
+receive : RoomView -> Int -> Model -> ( Model, List Effect )
 receive room now asItWas =
     let
         -- Time that passed before this message still gets its sounds.
@@ -745,12 +967,12 @@ receive room now asItWas =
             }
     in
     ( next
-    , Command.batch
-        [ Ports.play (soundsSoFar ++ clockSounds model next)
-        , Ports.keepAwake (shouldStayAwake model.watching room)
+    , List.concat
+        [ [ Play (soundsSoFar ++ clockSounds model next) ]
+        , [ KeepAwake (shouldStayAwake model.watching room) ]
         , case ( before, model.muted ) of
             ( Just old, False ) ->
-                Ports.play
+                [ Play
                     (Sounds.between { shared = shared } old room
                         ++ (case ( shared && moves && model.keepStill, Maybe.map .moment room.deep, Maybe.andThen .last room.deep ) of
                                 ( True, Just DeepView.Revealed, Just last ) ->
@@ -760,14 +982,15 @@ receive room now asItWas =
                                     []
                            )
                     )
+                ]
 
             _ ->
-                Command.none
+                []
         , if currentCode model == Just room.code && model.room /= NoRoom then
-            Command.none
+            []
 
           else
-            Navigation.pushUrl model.key ("/" ++ room.code)
+            [ GoTo ("/" ++ room.code) ]
         ]
     )
 
@@ -887,15 +1110,18 @@ currentCode model =
         MeetingRegulars _ ->
             Nothing
 
+        PlayingMoments _ ->
+            Nothing
 
-ask : Action -> Model -> Command FrontendOnly ToBackend FrontendMsg
+
+ask : Action -> Model -> List Effect
 ask action model =
     case model.room of
         InRoom room ->
-            Effect.Lamdera.sendToBackend (Do room.code action)
+            [ Send (Do room.code action) ]
 
         _ ->
-            Command.none
+            []
 
 
 {-| Screens that people look at stay on. Everyone else's phone can sleep.
