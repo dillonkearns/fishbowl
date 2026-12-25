@@ -291,10 +291,20 @@ Big, soft and easy to hit without looking.
 A pill with a round minus button, a value in heavy digits with its label, and a round plus button. Team points use the same parts on a team-coloured pill.
 
 ### Game switch
-Two equal pills in a white track at the top of the host's lobby, with one line saying how the chosen game works. It uses the same navy chosen state as Tabs.
+Three pills in a white track at the top of the host's lobby, with one line saying how the chosen game works. It uses the same navy chosen state as Tabs.
 
 ### Answer card (Things)
 A white rounded block with one answer. Tapping it opens a row of creatures inside the card to choose who guessed it. Once guessed, it turns translucent, says who wrote it and who got it, and shows the guesser's creature. It can always be opened again to fix a mistake.
+
+### The sea (Deep Down)
+One picture runs through the whole game: a sky, neutral water, a sand floor, and a gauge on the right, from 0 at the surface to 100 m on the sea floor. The top word is at the surface and the bottom word is on the sand. The sky takes the color of whoever's turn it is; the water never does.
+- **Hiding:** navy, and only on the hider's phone. The yellow button says the clue is out.
+- **Aiming:** a target, not a dive. Bands of the team's color marked 2 3 4 3 2 cross the water, and only that team's phones have the handle. The suit is still on the ride.
+- **Pointing:** the flashlight faces out with two dotted outlines, each worth 1. It isn't on until the button is pressed.
+- **Searching:** lights out, the view moves in, and the beam travels until it lands on somebody. The wrong way ends in "Nope." and a turn. Eyes blink just ahead of the light. The flashlight only goes sideways for a perfect 4.
+- **The score:** each team's points sit in a badge of that team's color, beside what earned them, and again as words in the headline. Badges never cover the opposites or the numbers.
+- **Buttons:** navy on the sand, where yellow would vanish.
+- With reduced motion there is no drop and no search. The screen goes straight to where everybody ended up.
 
 ### Creature in a tank
 A creature in a pale circle with a small white glint, the player's name below, and a navy tick once their words are in. Until then the circle is only a ring and the creature is faded. New arrivals swim up into place in 0.7s. In Fishbowl, once their words are in they leave the circle and climb aboard the team's ride. In the lobby, tapping your own creature plays its habit and its voice, at most once every three seconds. Wins from earlier games sit under the name.
@@ -343,7 +353,7 @@ Dares live in `Dares.elm`. Each one has to work with a phone in one hand and bot
 In Fishbowl the points for each team sit beside all of this as a graph: one line per team, in team colour with a navy outline, ending in a circle with its score. It draws itself once, in 2.4 seconds. Under it are up to three facts about the teams, such as a comeback or how often the lead changed hands. They follow the same rules as titles. In the last list they go below the titles.
 
 ### Titles
-Everybody gets one at the end of both games. The drawing and the title come up on Foam with "goes to", and 1.4 seconds later the tank fills with colour, the creature surfaces and says its line, and one plain sentence says why. The best are saved for last. Each takes 2.8 to 4 seconds, and "Show them all" skips to the end. In the next lobby the drawing is pinned to the creature's circle and the title sits under the name.
+Everybody gets one at the end of every game. The drawing and the title come up on Foam with "goes to", and 1.4 seconds later the tank fills with colour, the creature surfaces and says its line, and one plain sentence says why. The best are saved for last. Each takes 2.8 to 4 seconds, and "Show them all" skips to the end. In the next lobby the drawing is pinned to the creature's circle and the title sits under the name.
 
 Titles are deadpan. They may tease, but each is a true fact about the game, none says who was worst, and none gives away an answer. A title may name its word, because by then Fishbowl is over. What gets said between turns never does. They are never worth points. Two are about dares: Daredevil for keeping one up, and Worth a shot for slipping. Both say which dare it was. Turning one down is never mentioned.
 
@@ -361,6 +371,7 @@ Sounds belong to the room, so they come from the shared screen and not from ever
 
 - **Creature voices:** one for each regular, about a second long and in character (the librarian shushes, the commodore sounds a ship's horn). They play on joining, on being up next, on showing off, on getting a title, on stealing a hat, and in Things when an answer turns out to be theirs.
 - **Game sounds:** a pop for a guessed word, a tick for each of the last five seconds, four falling plops for time up (the last water going down the plughole), a splash when the bowl is emptied, and at the end rising bubbles, then one loose, warm chord on soft mallets.
+- **Deep Down:** a gulp and a trail of bubbles as the suit goes over the side, a click as the flashlight comes on, a low note for the wrong way, and two soft mallets when somebody is found, four for a perfect 4.
 - **Made on the spot:** everything is synthesised in `elm-pkg-js-includes.js`. Struck sounds ring away; sung or blown ones hold, then fade.
 - **Soft and round.** The plop for a guessed word sets the level. Nothing is harsher or much louder than it, so no buzzers, alarms, fanfares or video game jingles. It should suit a living room with everybody's mom in it.
 - **No background music.** The room makes its own noise.

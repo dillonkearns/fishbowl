@@ -11,6 +11,7 @@ module RoomView exposing
     , Score
     , TurnView
     , forPhone
+    , inLobby
     )
 
 {-| What one phone gets to know about the room. The word in play goes only to
@@ -19,6 +20,7 @@ can leak to another screen.
 -}
 
 import Awards exposing (Award, Title)
+import DeepView exposing (DeepView)
 import Dict
 import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), Taken, TeamId, Theft, Turn, WordId)
 import Hats exposing (Hat)
@@ -55,6 +57,10 @@ type alias RoomView =
     , awards : List Award
     , game : Maybe GameView
     , things : Maybe ThingsView
+    , deep : Maybe DeepView
+
+    -- How many points win a game of Deep Down.
+    , firstTo : Int
     }
 
 
@@ -268,6 +274,14 @@ forPhone { now, session, here } room =
 
             _ ->
                 Nothing
+    , deep =
+        case room.phase of
+            PlayingDeep game ->
+                Just (DeepView.forPhone { session = session, teams = List.length room.teamNames, firstTo = room.firstTo } room.players game)
+
+            _ ->
+                Nothing
+    , firstTo = room.firstTo
     }
 
 
@@ -463,3 +477,10 @@ turnView session room game turn =
 wordView : Game.Game -> WordId -> Maybe { id : WordId, text : String }
 wordView game id =
     Dict.get id game.words |> Maybe.map (\word -> { id = id, text = word.text })
+
+
+{-| Nothing has started yet, whichever game it will be.
+-}
+inLobby : RoomView -> Bool
+inLobby room =
+    room.game == Nothing && room.things == Nothing && room.deep == Nothing

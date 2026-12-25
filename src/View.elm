@@ -5,6 +5,8 @@ import Bowl
 import Browser
 import Creature
 import Dares
+import DeepScreens
+import DeepStyle
 import Dict
 import Finale
 import Game exposing (Action(..), Clock(..), Job(..), Mode(..), PlayerId, TeamId)
@@ -28,8 +30,9 @@ import Things
 import ThingsScreens
 import ThingsStyle
 import Titles
+import Turns
 import Types exposing (..)
-import Ui exposing (confirmation, findPerson, listNames, plural, possessive, teamClass)
+import Ui exposing (confirmation, findPerson, listNames, plural, possessive, stepper, teamClass, teamName)
 import Vessel
 
 
@@ -43,7 +46,7 @@ view model =
             _ ->
                 "Yarrcade"
     , body =
-        [ Html.node "style" [] [ text (Style.css ++ ThingsStyle.css) ]
+        [ Html.node "style" [] [ text (Style.css ++ ThingsStyle.css ++ DeepStyle.css) ]
         , case model.room of
             NoRoom ->
                 homeScreen model Nothing
@@ -234,11 +237,6 @@ wordsFor player model =
             []
 
 
-teamName : RoomView -> TeamId -> String
-teamName room team =
-    List.drop team room.teamNames |> List.head |> Maybe.withDefault "Team"
-
-
 roundTitle : Int -> String
 roundTitle round =
     case round of
@@ -339,6 +337,9 @@ roomScreen model room =
         judging =
             room.things |> Maybe.andThen (ThingsScreens.judgeScreen model room)
 
+        hiding =
+            room.deep |> Maybe.andThen (DeepScreens.hidingScreen room)
+
         onlyMine turn screen =
             if turn.mine then
                 Just screen
@@ -348,32 +349,35 @@ roomScreen model room =
     in
     div [ classList [ ( "app room", True ), ( "with-host", model.hostOpen && room.isHost ) ] ]
         [ div [ class "stage" ]
-            [ case ( clueTurn, judging ) of
-                ( Just screen, _ ) ->
+            [ case List.filterMap identity [ clueTurn, judging, hiding ] of
+                screen :: _ ->
                     screen
 
-                ( Nothing, Just screen ) ->
-                    screen
-
-                ( Nothing, Nothing ) ->
+                [] ->
                     if needsName then
                         joinScreen model room
 
                     else
-                        case ( room.game, room.things ) of
-                            ( Just game, _ ) ->
+                        case ( room.game, room.things, room.deep ) of
+                            ( Just game, _, _ ) ->
                                 gameScreen model room game
 
-                            ( Nothing, Just things ) ->
+                            ( _, Just things, _ ) ->
                                 ThingsScreens.screen model room things
 
-                            ( Nothing, Nothing ) ->
+                            ( _, _, Just deep ) ->
+                                DeepScreens.screen model room deep
+
+                            _ ->
                                 case room.mode of
                                     Fishbowl ->
                                         lobbyScreen model room
 
                                     Things ->
                                         thingsLobby model room
+
+                                    DeepDown ->
+                                        deepLobby model room
             , corner model room
             , entrance model room
             ]
@@ -477,7 +481,7 @@ myCreatures model room =
                 ]
                 [ Creature.wearing mine ]
     in
-    if (room.game == Nothing && room.things == Nothing) || givingCluesHere then
+    if RoomView.inLobby room || givingCluesHere then
         []
 
     else
@@ -729,7 +733,7 @@ lobbyScreen model room =
               else
                 div [ class "commands" ] (List.map (teamPicks model room { bigPicture = False }) commands)
             , div [ class "tanks", Attr.attribute "data-count" (String.fromInt (List.length room.teamNames)) ]
-                (List.indexedMap (\team -> tank model room { namedAbove = List.any (\boat -> boat.team == team && List.any (Tuple.first >> (==) PicksName) (jobsHere room boat)) commands } team) room.teamNames)
+                (List.indexedMap (\team -> tank model room { words = True, namedAbove = List.any (\boat -> boat.team == team && List.any (Tuple.first >> (==) PicksName) (jobsHere room boat)) commands } team) room.teamNames)
             , showOffHint canSteal room
             , if guestDone then
                 doneWriting
@@ -785,7 +789,7 @@ gameSwitch room =
     if room.isHost then
         div [ class "games" ]
             [ div [ class "tabs", Attr.attribute "role" "group", Attr.attribute "aria-label" "Which game" ]
-                [ choice "mode-fishbowl" "Fishbowl" Fishbowl, choice "mode-things" "Things" Things ]
+                (List.map (\mode -> choice ("mode-" ++ Ui.gameKey mode) (Ui.gameName mode) mode) Ui.games)
             , p [] [ text (gameSummary room.mode) ]
             ]
 
@@ -801,6 +805,9 @@ gameSummary mode =
 
         Things ->
             "Everyone answers a prompt. Guess who wrote what."
+
+        DeepDown ->
+            "One of you hides. One team dives. The other team shines the light."
 
 
 {-| Nothing to write ahead of time and no teams, so people only need to get in.
@@ -858,6 +865,89 @@ thingsLobby model room =
                     shoal { waitsForWords = False } room room.people
                 ]
             , showOffHint False room
+            , if guestIn then
+                invite model room
+
+              else
+                text ""
+            ]
+        ]
+
+
+{-| Teams, but nothing to write, so people only need to get in.
+-}
+deepLobby : FrontendModel -> RoomView -> Html FrontendMsg
+deepLobby model room =
+    let
+        people =
+            List.length room.people
+
+        ready =
+            Game.canStartDeep room.people
+
+        guestIn =
+            not room.isHost && not (List.isEmpty room.mine)
+
+        size team =
+            List.length (List.filter (\person -> person.team == team) room.people)
+
+        alone =
+            List.indexedMap (\team name -> ( size team, name )) room.teamNames
+                |> List.filter (Tuple.first >> (==) 1)
+                |> List.map Tuple.second
+
+        status =
+            if people == 0 then
+                "Nobody's in yet"
+
+            else if ready then
+                String.fromInt people ++ " people are in"
+
+            else if people < 4 then
+                "Needs " ++ plural (4 - people) "more person" "more people"
+
+            else
+                case alone of
+                    name :: _ ->
+                        name ++ " needs one more"
+
+                    [] ->
+                        "Everybody's on one team"
+    in
+    div [ classList [ ( "lobby", True ), ( "hosting", room.isHost && people > 0 ) ] ]
+        [ gameSwitch room
+        , div [ class "lobby-me" ]
+            [ if guestIn then
+                div [ class "phone-away" ]
+                    [ div [ class "away-bowl" ] [ Bowl.view { level = 0.85, bubbles = 6, mostBubbles = 6, creatures = List.map Ui.look room.mine } ]
+                    , h1 [] [ text "You're in" ]
+                    , p [ class "lead" ] [ text ("We're playing Deep Down. " ++ gameSummary DeepDown) ]
+                    , p [ class "lead" ] [ text "Keep your phone nearby. Your team will dive from it." ]
+                    ]
+
+              else
+                invite model room
+            , addPerson room
+            ]
+        , div [ class "lobby-room" ]
+            [ h2 [ class "status", id "status", Attr.attribute "aria-live" "polite" ] [ text status ]
+            , if room.isHost && ready then
+                button [ class "primary start", id "start-game", onClick (Did StartGame) ] [ text "Start Deep Down" ]
+
+              else
+                text ""
+            , div [ class "tanks", Attr.attribute "data-count" (String.fromInt (List.length room.teamNames)) ]
+                (List.indexedMap (tank model room { words = False, namedAbove = False }) room.teamNames)
+            , showOffHint False room
+            , if room.isHost then
+                div [ class "setup" ]
+                    [ stepper "first-to" "Points to win" room.firstTo ( 4, 30 ) SetFirstTo
+                    , stepper "teams" "Teams" (List.length room.teamNames) ( 2, 4 ) SetTeamCount
+                    , button [ class "secondary", id "shuffle-teams", onClick (Did ShuffleTeams) ] [ text "Shuffle teams" ]
+                    ]
+
+              else
+                text ""
             , if guestIn then
                 invite model room
 
@@ -1352,9 +1442,10 @@ robbery room mine advice =
 
 
 {-| With `namedAbove`, this phone is already being asked for the team's name.
+Without `words` there is nothing to write, so nobody is waited for.
 -}
-tank : FrontendModel -> RoomView -> { namedAbove : Bool } -> Int -> String -> Html FrontendMsg
-tank model room { namedAbove } team name =
+tank : FrontendModel -> RoomView -> { words : Bool, namedAbove : Bool } -> Int -> String -> Html FrontendMsg
+tank model room { words, namedAbove } team name =
     let
         mayRename =
             not namedAbove && (room.isHost || List.any (\person -> isMine room person) people)
@@ -1422,11 +1513,14 @@ tank model room { namedAbove } team name =
     in
     div [ class ("tank " ++ teamClass room team), id ("tank-" ++ key) ]
         (heading
-            :: (case ( people, boat |> Maybe.andThen .ride ) of
-                    ( [], _ ) ->
+            :: (case ( people, words, boat |> Maybe.andThen .ride ) of
+                    ( [], _, _ ) ->
                         [ p [] [ text "Nobody yet" ] ]
 
-                    ( _, Just ride ) ->
+                    ( _, False, _ ) ->
+                        [ shoal { waitsForWords = False } room people ]
+
+                    ( _, True, Just ride ) ->
                         [ div [ class "tank-ride" ]
                             -- A new key launches the new one.
                             [ Html.Keyed.node "div" [ class "launching" ] [ ( Rides.name ride, Vessel.view ride (List.map (lobbySeat room) aboard) ) ] ]
@@ -1445,7 +1539,7 @@ tank model room { namedAbove } team name =
                             ]
                         ]
 
-                    ( _, Nothing ) ->
+                    ( _, True, Nothing ) ->
                         [ shoal { waitsForWords = True } room people
                         , dare "First one"
                         ]
@@ -1660,15 +1754,6 @@ hostSetup model room stillWriting =
         ]
 
 
-stepper : String -> String -> Int -> ( Int, Int ) -> (Int -> Action) -> Html FrontendMsg
-stepper key label value ( least, most ) change =
-    div [ class "stepper" ]
-        [ button [ class "round", id (key ++ "-minus"), disabled (value <= least), onClick (Did (change (value - 1))), Attr.attribute "aria-label" ("Fewer: " ++ label) ] [ Icon.minus ]
-        , div [ class "stepper-words" ] [ span [ class "stepper-value" ] [ text (String.fromInt value) ], span [] [ text label ] ]
-        , button [ class "round", id (key ++ "-plus"), disabled (value >= most), onClick (Did (change (value + 1))), Attr.attribute "aria-label" ("More: " ++ label) ] [ Icon.plus ]
-        ]
-
-
 
 -- GAME, ON EVERY PHONE THAT ISN'T GIVING CLUES
 
@@ -1845,8 +1930,8 @@ betweenScreen room game claimed =
                   else
                     text ""
                 ]
-            , roster room game.upTeam player (claimed == Nothing)
-            , h1 [ class ("up-name " ++ nameSize name), id "up-name" ]
+            , Turns.roster room { label = "Who's giving clues", pick = PickClueGiver, open = claimed == Nothing } game.upTeam player
+            , h1 [ class ("up-name " ++ Turns.nameSize name), id "up-name" ]
                 [ text
                     (if keepsGoing then
                         name ++ " keeps going"
@@ -2084,68 +2169,6 @@ startTurn room player =
             big "Start the turn"
 
 
-{-| Everybody on the team that's up, with whoever is giving clues out in front.
-Tapping somebody else swaps them in.
--}
-roster : RoomView -> TeamId -> Maybe Person -> Bool -> Html FrontendMsg
-roster room team player open =
-    let
-        up person =
-            Maybe.map .id player == Just person.id
-
-        teammates =
-            List.filter (\person -> person.team == team) room.people
-
-        one person =
-            button
-                [ classList [ ( "mate", True ), ( "up", up person ) ]
-                , id ("pick-" ++ String.fromInt person.id)
-                , onClick (Did (PickClueGiver person.id))
-                , disabled (not open)
-                , Ui.pressed (up person)
-                ]
-                [ span [ class "mate-bubble" ] [ span [ class "bob" ] [ Creature.wearing person ] ]
-                , span [ class "mate-name" ] [ text person.name ]
-                ]
-    in
-    div [ class "roster-holder" ]
-        [ Html.Keyed.node "div"
-            [ class "roster", Attr.attribute "role" "group", Attr.attribute "aria-label" "Who's giving clues" ]
-            (case List.partition up teammates of
-                ( front, others ) ->
-                    List.map (\person -> ( String.fromInt person.id, one person )) front
-                        ++ (if List.isEmpty others then
-                                []
-
-                            else
-                                [ ( "mates", div [ class "mates" ] (List.map one others) ) ]
-                           )
-            )
-        , if open && List.length teammates > 1 then
-            p [ class "roster-hint" ] [ text "Tap a teammate to swap" ]
-
-          else
-            text ""
-        ]
-
-
-{-| So that "is up" stays on the same line for most names.
--}
-nameSize : String -> String
-nameSize name =
-    if String.length name <= 7 then
-        "name-short"
-
-    else if String.length name <= 12 then
-        "name-medium"
-
-    else
-        "name-long"
-
-
-{-| The score, as a race. While it is being counted up, `counted` is how far
-that has got.
--}
 race : Maybe Int -> RoomView -> GameView -> Html msg
 race counted room game =
     let
@@ -2156,61 +2179,20 @@ race counted room game =
         isOver =
             game.moment == GameOver
 
-        along =
-            Race.along { points = 3 * game.wordsTotal, teams = List.length game.scores }
+        headline =
+            if isOver then
+                Nothing
 
-        lane score =
-            let
-                total =
-                    Finale.shown counted score.total
+            else
+                case ( standing, Race.quietLine (List.map .total game.scores) ) of
+                    ( Just line, _ ) ->
+                        Just (h2 [ class "headline", id "standing" ] [ text line ])
 
-                landed =
-                    score.gained > 0 && not isOver
+                    ( Nothing, Just line ) ->
+                        Just (h2 [ class "headline" ] [ text line ])
 
-                before =
-                    if isOver then
-                        total
-
-                    else
-                        score.total - score.gained
-
-                place name value =
-                    name ++ ": " ++ String.fromFloat value ++ ";"
-            in
-            div
-                [ class ("lane " ++ teamClass room score.team)
-                , id ("lane-" ++ String.fromInt score.team)
-                , Attr.attribute "data-along" (String.fromFloat (along total))
-                , Attr.attribute "style" (place "--at" (along total) ++ place "--from-at" (along before) ++ place "--finish" Race.finish)
-                ]
-                [ div [ class "lane-finish" ] []
-                , case List.filter (\boat -> boat.team == score.team) room.fleet |> List.head |> Maybe.andThen .ride of
-                    Just ride ->
-                        div [ class "lane-boat" ]
-                            [ Vessel.view ride (List.filter (\person -> person.team == score.team) room.people |> List.map (Ui.look >> Vessel.seat)) ]
-
-                    Nothing ->
-                        text ""
-                , div [ class "sea" ] [ Vessel.wave ]
-                , div [ class "lane-name" ]
-                    [ div [ class "score-title" ]
-                        [ h2 [] [ text (teamName room score.team) ]
-                        , if landed then
-                            span [ class "gained" ] [ text ("+" ++ String.fromInt score.gained) ]
-
-                          else
-                            text ""
-                        ]
-                    ]
-                , if isOver then
-                    p [ classList [ ( "lane-rounds", True ), ( "unread", counted /= Nothing ) ] ]
-                        (List.map (\part -> span [ class "round-points" ] [ text part ]) (breakdown score))
-
-                  else
-                    text ""
-                , div [ classList [ ( "total", True ), ( "landed", landed ) ], id ("total-" ++ String.fromInt score.team) ]
-                    [ text (String.fromInt total) ]
-                ]
+                    ( Nothing, Nothing ) ->
+                        Nothing
 
         breakdown score =
             List.indexedMap (\i points -> "Round " ++ String.fromInt (i + 1) ++ ": " ++ String.fromInt points) (List.take game.round score.rounds)
@@ -2230,28 +2212,14 @@ race counted room game =
                         [ "Fixes: " ++ String.fromInt score.corrections ]
                    )
     in
-    div [ class "standing" ]
-        [ case ( standing, isOver ) of
-            ( _, True ) ->
-                text ""
-
-            ( Just line, False ) ->
-                h2 [ class "headline", id "standing" ] [ text line ]
-
-            ( Nothing, False ) ->
-                case Race.quietLine (List.map .total game.scores) of
-                    Just line ->
-                        h2 [ class "headline" ] [ text line ]
-
-                    Nothing ->
-                        text ""
-        , div
-            [ classList [ ( "race", True ), ( "many", List.length game.scores > 2 ), ( "told", isOver ), ( "counting-up", counted /= Nothing ) ]
-            , id "scores"
-            , Attr.attribute "data-count" (String.fromInt (List.length game.scores))
-            ]
-            (List.map lane game.scores)
-        ]
+    Turns.race
+        { counted = counted
+        , isOver = isOver
+        , along = Race.along { points = 3 * game.wordsTotal, teams = List.length game.scores }
+        , headline = headline
+        }
+        room
+        (List.map (\score -> { team = score.team, total = score.total, gained = score.gained, notes = breakdown score }) game.scores)
 
 
 {-| How the points went, and what was worth saying about it.
@@ -2388,9 +2356,8 @@ overScreen model room game =
         , creatures = creatures
         , next =
             if room.isHost then
-                [ button [ class "primary", id "play-again", onClick (Did PlayAgain) ] [ text "Play again with new words" ]
-                , button [ class "secondary", id "switch-game", onClick (Did SwitchGame) ] [ text "Switch to Things" ]
-                ]
+                button [ class "primary", id "play-again", onClick (Did PlayAgain) ] [ text "Play again with new words" ]
+                    :: Ui.switchButtons room
 
             else
                 []
@@ -2418,7 +2385,7 @@ readyScreen room game turn =
             , p [ class "lead" ] [ text (roundRule game.round) ]
             ]
         , div [ class "ready-who" ]
-            [ roster room turn.team player True
+            [ Turns.roster room { label = "Who's giving clues", pick = PickClueGiver, open = True } turn.team player
             , h1 [ class "ready-name" ] [ text ((Maybe.map .name player |> Maybe.withDefault (teamName room turn.team)) ++ ", you're up") ]
             ]
         , div [ class "ready-go" ]
@@ -2618,7 +2585,7 @@ hostPanel model room =
                 [ text label ]
 
         inLobby =
-            room.game == Nothing && room.things == Nothing
+            RoomView.inLobby room
 
         shown =
             if inLobby then
@@ -2651,7 +2618,15 @@ hostPanel model room =
                 div [ class "host-body" ] (ThingsScreens.hostGame model things :: startOver model room)
 
             _ ->
-                hostPeople model room
+                case ( shown, room.deep ) of
+                    ( NowTab, Just deep ) ->
+                        DeepScreens.hostNow model room deep
+
+                    ( GameTab, Just deep ) ->
+                        div [ class "host-body" ] (DeepScreens.hostGame room deep :: startOver model room)
+
+                    _ ->
+                        hostPeople model room
         ]
 
 
@@ -2782,10 +2757,10 @@ hostPeople : FrontendModel -> RoomView -> Html FrontendMsg
 hostPeople model room =
     let
         inLobby =
-            room.game == Nothing && room.things == Nothing
+            RoomView.inLobby room
 
         teams =
-            room.mode == Fishbowl
+            room.mode /= Things
 
         row person =
             let
@@ -2826,7 +2801,7 @@ hostPeople model room =
                              else if not teams then
                                 ""
 
-                             else if inLobby && not person.finalized then
+                             else if inLobby && room.mode == Fishbowl && not person.finalized then
                                 "Writing"
 
                              else
@@ -2926,18 +2901,19 @@ startOver model room =
                     , lobbyQuestion = "Go back to the lobby? Words stay, scores are cleared."
                     , againButton = "New game, new words"
                     , againQuestion = "Start a new game? Words and scores are cleared."
-                    , switchButton = "Switch to Things"
-                    , switchQuestion = "Switch to Things? This game ends, and its words and scores are cleared."
+                    , switchCost = "its words and scores are cleared."
                     }
 
-                Things ->
+                _ ->
                     { lobbyButton = "Back to the lobby"
                     , lobbyQuestion = "Go back to the lobby? Points are cleared."
-                    , againButton = "New game of Things"
+                    , againButton = "New game of " ++ Ui.gameName room.mode
                     , againQuestion = "Start a new game? Points are cleared."
-                    , switchButton = "Switch to Fishbowl"
-                    , switchQuestion = "Switch to Fishbowl? This game ends, and its points are cleared."
+                    , switchCost = "its points are cleared."
                     }
+
+        others =
+            Ui.otherGames room
     in
     [ div [ class "host-group" ]
         [ h2 [] [ text "Start over" ]
@@ -2947,15 +2923,17 @@ startOver model room =
           else if model.confirming == Just PlayAgain then
             confirmation words.againQuestion "New game" PlayAgain
 
-          else if model.confirming == Just SwitchGame then
-            confirmation words.switchQuestion "Switch" SwitchGame
-
           else
-            div [ class "host-group" ]
-                [ ask "back-to-lobby" words.lobbyButton BackToLobby
-                , ask "new-game" words.againButton PlayAgain
-                , ask "host-switch-game" words.switchButton SwitchGame
-                ]
+            case List.filter (\mode -> model.confirming == Just (SwitchTo mode)) others of
+                mode :: _ ->
+                    confirmation ("Switch to " ++ Ui.gameName mode ++ "? This game ends, and " ++ words.switchCost) "Switch" (SwitchTo mode)
+
+                [] ->
+                    div [ class "host-group" ]
+                        (ask "back-to-lobby" words.lobbyButton BackToLobby
+                            :: ask "new-game" words.againButton PlayAgain
+                            :: List.map (\mode -> ask ("host-switch-" ++ Ui.gameKey mode) ("Switch to " ++ Ui.gameName mode) (SwitchTo mode)) others
+                        )
         ]
     , div [ class "host-group" ]
         [ h2 [] [ text ("Room " ++ room.code) ]

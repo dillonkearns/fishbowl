@@ -1,4 +1,4 @@
-module Icon exposing (back, check, close, minus, pause, pencil, play, plus, share, skip, soundOff, soundOn, tools)
+module Icon exposing (back, check, close, down, minus, pause, pencil, play, plus, share, skip, soundOff, soundOn, tools, up)
 
 import Html exposing (Html)
 import Svg
@@ -75,3 +75,13 @@ skip =
 tools : Html msg
 tools =
     icon "M4 7h9M18 7h2M4 17h2M11 17h9M15.5 4.5v5M8.5 14.5v5"
+
+
+up : Html msg
+up =
+    icon "M12 19V5M6 11l6-6 6 6"
+
+
+down : Html msg
+down =
+    icon "M12 5v14M6 13l6 6 6-6"

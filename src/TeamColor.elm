@@ -1,4 +1,4 @@
-module TeamColor exposing (TeamColor(..), all, class, line, name)
+module TeamColor exposing (TeamColor(..), all, class, line, name, paint)
 
 {-| What a team's tank is painted. The colors themselves are in `Style.elm`,
 picked so that people who can't tell red from green can still tell teams apart.
@@ -73,3 +73,15 @@ line color =
 class : TeamColor -> String
 class color =
     "team-" ++ String.toLower (name color)
+
+
+{-| The color itself, for drawings that need two teams' colors at once.
+-}
+paint : TeamColor -> String
+paint color =
+    case color of
+        Moonlight ->
+            "var(--moon)"
+
+        _ ->
+            "var(--" ++ String.toLower (name color) ++ ")"

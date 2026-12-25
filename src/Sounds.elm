@@ -5,6 +5,7 @@ that a room full of phones doesn't all pop at once. The sounds themselves are in
 elm-pkg-js-includes.js.
 -}
 
+import DeepView
 import Game exposing (PlayerId)
 import Json.Encode as Encode
 import RoomView exposing (Moment(..), RoomView)
@@ -21,6 +22,12 @@ type Sound
     | Tick
     | TimesUp
     | Finale
+    | -- Somebody in a diving suit goes over the side.
+      Plunge
+    | -- The flashlight.
+      Click
+    | Nope
+    | Found { perfect : Bool }
 
 
 encode : Sound -> List ( String, Encode.Value )
@@ -51,13 +58,25 @@ encode sound =
         Finale ->
             named "finale" []
 
+        Plunge ->
+            named "plunge" []
+
+        Click ->
+            named "click" []
+
+        Nope ->
+            named "nope" []
+
+        Found { perfect } ->
+            named "found" [ ( "perfect", Encode.bool perfect ) ]
+
 
 {-| A screen that was away for a while hears only a few voices, not a crowd.
 -}
 between : { shared : Bool } -> RoomView -> RoomView -> List Sound
 between { shared } before after =
     if shared && before.code == after.code then
-        List.concat [ people before after, hats before after, fishbowl before after, things before after ]
+        List.concat [ people before after, hats before after, fishbowl before after, things before after, deep before after ]
 
     else
         []
@@ -225,3 +244,28 @@ things before after =
                 Nothing ->
                     []
             ]
+
+
+{-| The dive and the search have their own, in `Dive.elm`.
+-}
+deep : RoomView -> RoomView -> List Sound
+deep before after =
+    let
+        moment =
+            .deep >> Maybe.map .moment
+
+        next room =
+            if moment room == Just DeepView.NextUp then
+                room.deep |> Maybe.andThen .hider
+
+            else
+                Nothing
+    in
+    if moment after == Just DeepView.GameOver && moment before /= Just DeepView.GameOver then
+        [ Finale ]
+
+    else if next after /= next before then
+        voice after 0 (next after)
+
+    else
+        []

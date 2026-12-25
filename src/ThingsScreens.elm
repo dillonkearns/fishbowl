@@ -614,9 +614,8 @@ overScreen model room things =
         , creatures = List.map (.person >> Ui.look) winners |> List.take 5
         , next =
             if room.isHost then
-                [ button [ class "primary", id "play-again", onClick (Did PlayAgain) ] [ text "Play Things again" ]
-                , button [ class "secondary", id "switch-game", onClick (Did SwitchGame) ] [ text "Switch to Fishbowl" ]
-                ]
+                button [ class "primary", id "play-again", onClick (Did PlayAgain) ] [ text "Play Things again" ]
+                    :: Ui.switchButtons room
 
             else
                 []
