@@ -229,7 +229,7 @@ deed { count, other, word } title =
             "took a dare" ++ naming (\it -> ", " ++ it) "" ++ ". It didn't last"
 
         PokerFace ->
-            "was the last one caught" ++ andAgain ++ naming (\it -> ". " ++ it ++ " held out to the end") ""
+            "was the last one caught" ++ andAgain ++ naming (\it -> ". " ++ it ++ " nearly got away") ""
 
         Ghost ->
             if count == 1 then

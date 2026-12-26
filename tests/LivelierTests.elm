@@ -454,36 +454,34 @@ suite =
                 \_ -> revealed "jo" reading |> Expect.equal (Just Nothing)
             , test "then every phone sees the answer, its writer and who got it" <|
                 \_ ->
-                    revealed "jo" (awarded (Just 3))
+                    revealed "jo" awarded
                         |> Expect.equal (Just (Just { text = "string", writtenBy = 1, guessedBy = 3 }))
-            , test "taking the point back hides it again" <|
+            , test "a wrong guess clears it for the next person" <|
                 \_ ->
-                    awarded (Just 3)
-                        |> at 0 "maya" (InThings (Things.Award cardByDillon Nothing))
+                    awarded
+                        |> at 0 "maya" (InThings (Things.GuessedWrong 4))
                         |> revealed "jo"
                         |> Expect.equal (Just Nothing)
             , test "Things remembers the order people were caught in" <|
                 \_ ->
-                    case (awarded (Just 3) |> at 0 "maya" (InThings (Things.Award cardByDillon (Just 4)))).phase of
+                    case awarded.phase of
                         PlayingThings game ->
-                            List.filter (\read -> read.by == 1) game.state.log |> List.map (\read -> ( read.guessedBy, read.place )) |> Expect.equal [ ( Just 4, 1 ) ]
+                            List.filter (\read -> read.by == 1) game.state.log |> List.map (\read -> ( read.guessedBy, read.place )) |> Expect.equal [ ( Just 3, 1 ) ]
 
                         _ ->
                             Expect.fail "no game"
             , test "and undo forgets it" <|
                 \_ ->
-                    case (awarded (Just 3) |> at 0 host Undo).phase of
+                    case (awarded |> at 0 host Undo).phase of
                         PlayingThings game ->
-                            List.map .place game.state.log |> Expect.equal [ 0, 0 ]
+                            List.map .place game.state.log |> Expect.equal [ 0, 0, 0 ]
 
                         _ ->
                             Expect.fail "no game"
             , test "undo hides it too" <|
-                \_ -> awarded (Just 3) |> at 0 host Undo |> revealed "jo" |> Expect.equal (Just Nothing)
+                \_ -> awarded |> at 0 host Undo |> revealed "jo" |> Expect.equal (Just Nothing)
             , test "the shared screen hears the writer's creature" <|
-                \_ -> heard host reading (awarded (Just 3)) |> Expect.equal [ Reveal 0 ]
-            , test "correcting who guessed doesn't play it twice" <|
-                \_ -> heard host (awarded (Just 3)) (awarded (Just 3) |> at 0 "maya" (InThings (Things.Award cardByDillon (Just 4)))) |> Expect.equal []
+                \_ -> heard host reading awarded |> Expect.equal [ Reveal 0 ]
             ]
         ]
 
@@ -502,6 +500,7 @@ reading =
         |> at 0 "maya" (InThings (Things.PickPrompt "Things in a drawer"))
         |> at 0 host (InThings (Things.WriteAnswer 1 "string"))
         |> at 0 "maya" (InThings (Things.WriteAnswer 2 "keys"))
+        |> at 0 "sam" (InThings (Things.WriteAnswer 3 "batteries"))
         |> at 0 "maya" (InThings Things.StartReading)
 
 
@@ -520,9 +519,11 @@ cardByDillon =
             -1
 
 
-awarded : Maybe Int -> Room
-awarded who =
-    reading |> at 0 "maya" (InThings (Things.Award cardByDillon who))
+{-| Sam is up first after Maya, and guesses Dillon.
+-}
+awarded : Room
+awarded =
+    reading |> at 0 "maya" (InThings (Things.GuessedRight cardByDillon 3))
 
 
 revealed : String -> Room -> Maybe (Maybe { text : String, writtenBy : Int, guessedBy : Int })

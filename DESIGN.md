@@ -194,7 +194,7 @@ These appear only inside the bowl drawing.
 - **Bubble White** (#effcfd): the air in the bowl and the circles behind creatures in a tank.
 
 ### Named Rules
-**The Yellow Means Go Rule.** Use Sun Yellow for the next action. Do not use it for decoration or for a team.
+**The Yellow Means Go Rule.** Use Sun Yellow for the next action. Do not use it for decoration or for a team. The one exception is whoever is up in the order of play in Things, which says whose go it is.
 
 **The Whole Tank Rule.** Team colour fills an area. Do not reduce it to a stripe, a dot or coloured text.
 
@@ -293,8 +293,26 @@ A pill with a round minus button, a value in heavy digits with its label, and a 
 ### Game switch
 Three pills in a white track at the top of the host's lobby, with one line saying how the chosen game works. It uses the same navy chosen state as Tabs.
 
-### Answer card (Things)
-A white rounded block with one answer. Tapping it opens a row of creatures inside the card to choose who guessed it. Once guessed, it turns translucent, says who wrote it and who got it, and shows the guesser's creature. It can always be opened again to fix a mistake.
+### The card
+How the game says that somebody wrote something. "The Card" in PRODUCT.md has the grammar, `Card.elm` draws it, and every length is a multiple of `--u`, so it is one drawing at every size.
+- **Unsigned:** a white block with uneven corners and only the words.
+- **Signed:** the writer's creature peeks over the top left edge, holding on with two paws in its own color. Its name is on a navy tag, a little crooked, stuck to the edge beside it. The words are the biggest thing on the card.
+- **Seal:** a scalloped green sticker, white-edged with a navy line, over the bottom right corner. It has the guesser's creature, a check and the guesser's name. The card grows at the bottom to make room, so the seal never covers a word.
+- **Signing (2 seconds):** the words surface, the creature pops up from behind, the paws grab and the card dips, the creature leans over as its name is slapped on, and the seal comes down last. The name and the seal each land with a thump. The judge's phone plays it in about half the time. With reduced motion the finished card is simply there.
+
+### Answers on the judge's phone (Things)
+Each open answer is an unsigned card with a round green check. The judge's own looks exactly like the others. The check has no words, because the turn bar already says who is guessing; a screen reader hears "Joe got this right". Once guessed, the card moves to a "Guessed" pile below, latest first, signed and sealed. Taps do nothing for 0.6 seconds after a card leaves, because the next one has just moved under the finger. When the round is over the rest are signed without a seal, under "Unguessed".
+
+### Turn bar (Things)
+A navy bar across the whole bottom edge of the judge's phone, always in reach of a thumb. It holds only the turn: whoever is up, who is next, and one big red button. The button says what happens in big words and why in small ones: "Next turn", "Joe guessed wrong". With nobody else left to guess it says "Try again". The button ignores taps for 0.6 seconds after the turn passes, so a double tap can't skip somebody. If the judge marks an answer that can't have been guessed, a line on top says so (it never says which). When the round is over the bar says where the last points went, and the yellow "Next round" takes the red button's place. Right (Kelp green) and wrong (red, #ff5a4d) are the only buttons in those colors. Right is always a check and wrong is always in words, so color is never the only sign.
+
+### Taking back a turn (Things)
+Undo is a quiet button beside the "Answers" heading, away from the turn bar. It is only there when there is something to take back, and it says what: "Undo Joe's point" or "Back to Joe's turn". The heading keeps its height either way, so the answers never jump.
+
+### Who is in and out (Things)
+A row with everybody's creature, in the order they will guess. Whoever is up comes first, twice as big, on a yellow circle with a navy ring. The next guesser is beside them in a navy ring, and the row moves along when the turn does. Whoever is out comes after everybody still in, and the judge is last. Faded in a dashed ring with the name struck through is out. On the judge's phone, tapping somebody who is in makes it their turn.
+
+Every other screen has the same order as a list with the points, so nobody is listed twice. Whoever is up has a tall yellow row on top. When the round is over the list goes back to plain scores, best first.
 
 ### The sea (Deep Down)
 One picture runs through the whole game: a sky, neutral water, a sand floor, and a gauge on the right, from 0 at the surface to 100 m on the sea floor. The top word is at the surface and the bottom word is on the sand. The sky takes the color of whoever's turn it is; the water never does.
@@ -362,7 +380,7 @@ Dares live in `Dares.elm`. Each one has to work with a phone in one hand and bot
 In Fishbowl the points for each team sit beside all of this as a graph: one line per team, in team colour with a navy outline, ending in a circle with its score. It draws itself once, in 2.4 seconds. Under it are up to three facts about the teams, such as a comeback or how often the lead changed hands. They follow the same rules as titles. In the last list they go below the titles.
 
 ### A guessed answer in Things
-The shared screen shows the answer, the creature who wrote it and who got it. About a second later one true line about the two of them slides in, when there is something worth saying: "Grandma gets Dillon back", "3 in a row for Grandma", "Grandma takes the lead". The most dramatic fact wins, and an ordinary guess gets none, so a line always means something. The room is already looking up and laughing, so it adds to that moment and never asks for a tap. The count of answers left stays small beside it. `Caught.elm` has the facts.
+Before a guess, whoever is up fills the shared screen. After a right one the card is signed and sealed there, bigger than anywhere else. From the second one in a turn, everybody they have caught lines up below, until the turn passes. Once the seal has landed, one true line about the two of them slides in, when there is something worth saying: "Grandma gets Dillon back", "3 in a row for Grandma", "Grandma takes the lead". The most dramatic fact wins, and an ordinary guess gets none, so a line always means something. The room is already looking up and laughing, so it adds to that moment and never asks for a tap. The last line says if they get another guess, or where the points went at the end of the round. `Caught.elm` has the facts.
 
 ### Titles
 Everybody gets one at the end of every game. The drawing and the title come up on Foam with "goes to", and 1.4 seconds later the tank fills with colour, the creature surfaces and says its line, and one plain sentence says why. The best are saved for last. Each takes 2.8 to 4 seconds, and "Show them all" skips to the end. In the next lobby the drawing is pinned to the creature's circle and the title sits under the name.

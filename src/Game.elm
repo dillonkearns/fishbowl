@@ -1125,7 +1125,7 @@ apply ctx action room =
                             undo ctx.now game r
 
                         PlayingThings _ ->
-                            onThings Things.undo r
+                            onThings (Things.undo r.players) r
 
                         PlayingDeep _ ->
                             onDeep Deep.undo r

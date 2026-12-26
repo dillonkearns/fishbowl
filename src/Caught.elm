@@ -63,6 +63,8 @@ fact people { round, points, log } card =
                     List.any
                         (\read ->
                             (read.by == now.writer && read.round < round)
+                                -- Nobody could guess the judge.
+                                && not read.judge
                                 -- A round nobody guessed in was skipped.
                                 && List.any (\guess -> guess.round == read.round) earlier
                         )
@@ -75,9 +77,6 @@ fact people { round, points, log } card =
                         |> List.map (\one -> List.filter (\guess -> guess.round == one) earlier |> List.sortBy .place |> List.head |> Maybe.map .writer)
                         |> countWhile ((==) (Just now.writer))
                         |> (+) 1
-
-                thisRound =
-                    List.filter (\read -> read.round == round) log
             in
             [ ( rival >= 1 && Dict.get now.by points == Just (rival + 1), guesser ++ " takes the lead" )
             , ( times == 1 && not (List.isEmpty (timesBefore now.writer now.by)), guesser ++ " gets " ++ writer ++ " back" )
@@ -86,7 +85,6 @@ fact people { round, points, log } card =
             , ( times >= 3, "That's " ++ String.fromInt times ++ " times " ++ guesser ++ " has caught " ++ writer )
             , ( List.any (\guess -> guess.round == round - 1) (timesBefore now.by now.writer), guesser ++ " caught " ++ writer ++ " last round too" )
             , ( firsts >= 2 && not (List.any (\guess -> guess.round == round) earlier), "First one caught, " ++ String.fromInt firsts ++ " rounds running" )
-            , ( List.length thisRound >= 3 && List.all (\read -> read.guessedBy /= Nothing && read.place <= now.place) thisRound, "Last one standing" )
             ]
                 |> List.filter Tuple.first
                 |> List.head

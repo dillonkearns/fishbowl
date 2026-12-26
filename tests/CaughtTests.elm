@@ -40,10 +40,10 @@ reads round =
     List.indexedMap
         (\i ( by, guesser ) ->
             if guesser == 0 then
-                { round = round + 1, card = i + 1, by = by, guessedBy = Nothing, place = 0, text = Nothing }
+                { round = round + 1, card = i + 1, by = by, guessedBy = Nothing, place = 0, text = Nothing, judge = False }
 
             else
-                { round = round + 1, card = i + 1, by = by, guessedBy = Just guesser, place = i + 1, text = Nothing }
+                { round = round + 1, card = i + 1, by = by, guessedBy = Just guesser, place = i + 1, text = Nothing, judge = False }
         )
 
 
@@ -84,8 +84,20 @@ suite =
             \_ -> noScores [ [ ( 1, 4 ), ( 3, 0 ) ], [ ( 1, 2 ), ( 3, 4 ), ( 2, 0 ) ] ] |> Expect.equal (Just "First time anybody has caught Sam")
         , test "caught first two rounds running" <|
             \_ -> noScores [ [ ( 1, 4 ), ( 2, 3 ) ], [ ( 1, 2 ), ( 2, 0 ) ] ] |> Expect.equal (Just "First one caught, 2 rounds running")
-        , test "the last one left" <|
-            \_ -> noScores [ [ ( 1, 4 ), ( 2, 1 ), ( 3, 2 ) ] ] |> Expect.equal (Just "Last one standing")
+        , test "judging isn't getting away with it" <|
+            \_ ->
+                let
+                    judged read =
+                        { read | judge = read.round == 1 && read.by == 3 }
+                in
+                Caught.fact
+                    (Dict.fromList [ ( 1, { name = "Dillon" } ), ( 2, { name = "Maya" } ), ( 3, { name = "Sam" } ), ( 4, { name = "Grandma" } ) ])
+                    { round = 2
+                    , points = Dict.empty
+                    , log = List.map judged (reads 0 [ ( 1, 4 ), ( 3, 0 ) ] ++ reads 1 [ ( 1, 2 ), ( 3, 4 ), ( 2, 0 ) ])
+                    }
+                    2
+                    |> Expect.equal Nothing
         , test "nothing when the judge taps the writer by mistake" <|
             \_ -> noScores [ [ ( 1, 4 ), ( 2, 3 ), ( 3, 3 ) ] ] |> Expect.equal Nothing
         , test "nothing about somebody who has left" <|

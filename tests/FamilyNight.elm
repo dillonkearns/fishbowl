@@ -370,10 +370,36 @@ drags phone depths =
         )
 
 
+{-| A card that has been signed, and maybe has a sticker from whoever guessed it.
+-}
+isCard : { words : String, owner : String, sticker : Maybe String } -> Phone -> Step
+isCard { words, owner, sticker } phone =
+    let
+        card =
+            Query.find [ Selector.class "sign", Selector.containing [ Selector.text words ] ]
+    in
+    phone.checkView 200
+        (Expect.all
+            [ card >> Query.find [ Selector.class "sign-name" ] >> Query.has [ Selector.text owner ]
+            , case sticker of
+                Just name ->
+                    card >> Query.find [ Selector.class "seal" ] >> Query.has [ Selector.text name ]
+
+                Nothing ->
+                    card >> Query.hasNot [ Selector.class "seal" ]
+            ]
+        )
+
+
+labelled : String -> Selector.Selector
+labelled words =
+    Selector.attribute (Html.Attributes.attribute "aria-label" words)
+
+
 {-| The cards are shuffled, so find the one with this answer first.
 -}
-opensAnswer : Phone -> String -> Step
-opensAnswer phone text =
+guessedRight : Phone -> String -> Step
+guessedRight phone text =
     T.andThen 100
         (\data ->
             let
@@ -397,7 +423,7 @@ opensAnswer phone text =
             in
             case card of
                 Just answer ->
-                    [ tap phone ("answer-card-" ++ String.fromInt answer.id) ]
+                    [ tap phone ("right-" ++ String.fromInt answer.id) ]
 
                 Nothing ->
                     [ T.checkState 0 (\_ -> Err ("No answer says " ++ text)) ]
@@ -1182,34 +1208,88 @@ tests =
             , T.group (List.map (sees maya) [ "Old string", "Spare keys", "Batteries", "Coupons" ])
             , T.group (List.map (doesNotSee dillon) [ "Old string", "Spare keys", "Batteries", "Coupons" ])
             , T.group (List.map (doesNotSee sam) [ "Old string", "Spare keys", "Batteries", "Coupons" ])
-            , reads dillon "answers-left" "4"
-            , opensAnswer maya "Old string"
-            , tap maya "guesser-3"
-            , sees maya "Dillon wrote it, Sam got it"
-            , reads dillon "reveal" "Old string"
-            , reads dillon "reveal" "Dillon wrote it"
-            , reads sam "reveal" "Sam got it"
-            , T.group (List.map (doesNotSee sam) [ "Spare keys", "Batteries", "Coupons" ])
-            , reads dillon "answers-left" "3"
-            , reads dillon "points-3" "1"
-            , tap maya "guesser-4"
+            , sees dillon "Sam is guessing"
+            , sees sam "Sam, it's your turn to guess"
+            , reads maya "turn-bar" "Sam is up"
+            , reads maya "turn-bar" "Grandma is next"
+            , sees maya "Nobody can guess the judge's answer"
+            , hasNo maya "take-back"
+
+            -- The one guessing and everybody else are told different things.
+            , sees sam "Listen to Maya and say who wrote what"
+            , sees dillon "If Sam guesses yours, own up"
+            , doesNotSee dillon "say who wrote what"
+
+            -- Somebody peeking at the judge's phone can't tell which one is Maya's.
+            , maya.checkView 200 (Query.findAll [ Selector.class "verdict-right" ] >> Query.count (Expect.equal 4))
+            , guessedRight maya "Spare keys"
+            , reads maya "slip" "That one's yours"
+            , maya.checkView 200 (Query.findAll [ Selector.class "verdict-right" ] >> Query.count (Expect.equal 4))
             , reads dillon "points-3" "0"
+            , sees dillon "Sam is guessing"
+            , tap maya "wrong-guess"
+            , sees dillon "Grandma is guessing"
+            , maya.checkView 200 (Query.find [ Selector.id "open-answers" ] >> Query.has [ labelled "Grandma got this right" ])
+            , reads maya "wrong-guess" "Next turn"
+            , maya.checkView 200 (Query.find [ Selector.id "wrong-guess" ] >> Query.hasNot [ Selector.tag "svg" ])
+            , reads maya "wrong-guess" "Grandma guessed wrong"
+
+            -- Undo is away from the turn, and says what it takes back.
+            , reads maya "take-back" "Back to Sam's turn"
+            , maya.checkView 200 (Query.find [ Selector.id "turn-bar" ] >> Query.hasNot [ Selector.id "take-back" ])
+            , guessedRight maya "Old string"
+            , hasNo maya "slip"
+            , reads maya "guessed" "Old string"
+            , maya.checkView 200 (Query.find [ Selector.id "open-answers" ] >> Query.hasNot [ Selector.text "Old string" ])
+
+            -- The card is the same everywhere: it belongs to Dillon, and Grandma
+            -- is a sticker on it. An open one has nobody on it.
+            , T.group (List.map (isCard { words = "Old string", owner = "Dillon", sticker = Just "Grandma" }) [ maya, dillon, sam ])
+            , maya.checkView 200 (Query.find [ Selector.id "open-answers" ] >> Query.hasNot [ Selector.class "creature" ])
+            , T.group (List.map (\phone -> doesNotSee phone "Dillon wrote it") [ maya, dillon, sam ])
+            , reads sam "turn-now" "Grandma gets another guess"
+            , T.group (List.map (doesNotSee sam) [ "Spare keys", "Batteries", "Coupons" ])
+            , reads dillon "spot-1" "out"
+            , reads dillon "spot-2" "judge"
+            , reads dillon "spot-3" "next"
+            , reads dillon "spot-4" "up now"
+            , reads dillon "spot-4" "1"
+            , hasNo dillon "roster"
             , reads dillon "points-4" "1"
             , tap maya "next-prompt"
-            , sees maya "3 answers haven't been guessed"
+            , sees maya "2 people are still in"
             , tap maya "confirm-yes"
             , sees dillon "Dillon, you're the judge"
             , reads maya "points-4" "1"
+            , reads maya "points-2" "1"
+            , tap dillon "claim-judge"
+            , tap dillon "prompt-0"
+            , everyoneAnswers dillon maya sam
+            , tap dillon "start-reading"
+            , sees sam "Maya is guessing"
+            , guessedRight dillon "Batteries"
+            , guessedRight dillon "Coupons"
+            , sees dillon "Round over"
+            , sees dillon "Unguessed"
+            , doesNotSee dillon "Read them all out loud"
+
+            -- Nobody can guess the judge, so Dillon's card is signed without a sticker.
+            , isCard { words = "Old string", owner = "Dillon", sticker = Nothing } dillon
+            , reads sam "turn-now" "Maya also gets a point for Dillon's answer. Dillon gets one for judging."
+            , reads sam "points-2" "4"
+            , reads sam "points-1" "1"
+            , tap dillon "next-prompt"
+            , sees sam "Sam, you're the judge"
             , tap dillon "finish-things"
-            , doesNotSee sam "Grandma wins"
+            , doesNotSee sam "Maya wins"
             , sees sam "And the winner is"
             , waits 3
-            , sees sam "Grandma wins"
+            , sees sam "Maya wins"
             , waits 4
             , has sam "title-reveal"
             , waits 16
             , T.group (List.map (reads sam "awards") [ "Dillon", "Maya", "Sam", "Grandma" ])
-            , T.group (List.map (doesNotSee sam) [ "Spare keys", "Batteries", "Coupons" ])
+            , doesNotSee sam "Spare keys"
             , tap dillon "switch-fishbowl"
             , maya.checkView 200 (Query.findAll [ Selector.class "swimmer-title" ] >> Query.count (Expect.equal 4))
             , has dillon "words-form-1"
@@ -1219,8 +1299,8 @@ tests =
     , thingsNight "Things: the big screen says what is going on between people, and the titles quote what they wrote"
         (\dillon maya sam _ ->
             let
-                guessed answer who =
-                    T.group [ opensAnswer maya answer, tap maya ("guesser-" ++ String.fromInt who) ]
+                guessed =
+                    guessedRight maya
 
                 nobodySays words =
                     T.group (List.map (\phone -> doesNotSee phone words) [ dillon, sam ])
@@ -1230,26 +1310,26 @@ tests =
             , submits maya "own-prompt-form"
             , everyoneAnswers dillon maya sam
             , tap maya "start-reading"
-            , guessed "Old string" 4
-            , reads dillon "reveal" "Grandma got it"
+            , guessed "Old string"
+            , isCard { words = "Old string", owner = "Dillon", sticker = Just "Sam" } dillon
             , hasNo dillon "reveal-fact"
-            , guessed "Batteries" 1
-            , guessed "Coupons" 2
-            , guessed "Spare keys" 3
-            , reads dillon "reveal-fact" "Last one standing"
-            , reads sam "reveal-fact" "Last one standing"
+            , hasNo dillon "haul"
+            , tap maya "wrong-guess"
+            , guessed "Batteries"
+            , isCard { words = "Batteries", owner = "Sam", sticker = Just "Grandma" } dillon
+            , reads dillon "turn-now" "Round over"
             , tap maya "next-prompt"
             , tap maya "claim-judge"
             , types maya "own-prompt" "Things you shouldn't say at a wedding"
             , submits maya "own-prompt-form"
             , T.group [ answers dillon 1 "Is there a refund?", answers maya 2 "Speak now", answers sam 3 "Which one is it?", answers sam 4 "Nice try" ]
             , tap maya "start-reading"
-            , guessed "Is there a refund?" 4
-            , reads dillon "reveal-fact" "Grandma takes the lead"
+            , guessed "Nice try"
+            , reads dillon "reveal-fact" "Sam gets Grandma back"
             , nobodySays "Speak now"
-            , guessed "Nice try" 1
-            , guessed "Which one is it?" 2
-            , guessed "Speak now" 3
+            , guessed "Is there a refund?"
+            , has dillon "haul"
+            , nobodySays "Speak now"
             , tap maya "next-prompt"
             , tap dillon "finish-things"
             , waits 40
@@ -1308,7 +1388,7 @@ tests =
             , tap dillon "confirm-yes"
             , sees dillon "Spare keys"
             , doesNotSee sam "Sam's answer"
-            , sees sam "guess who wrote what"
+            , sees sam "say who wrote what"
             ]
         )
     , thingsNight "Things: a host rescues the answers when the judge's phone dies, and can undo"
@@ -1731,28 +1811,26 @@ tests =
             , sees maya "Dillon is picking a prompt"
             ]
         )
-    , thingsNight "Things: a double tap on who guessed it can't skip the round"
+    , thingsNight "Things: a double tap can't count twice, skip somebody or skip the round"
         (\dillon maya sam _ ->
             [ tap dillon "claim-judge"
             , tap dillon "prompt-0"
             , everyoneAnswers dillon maya sam
             , tap dillon "start-reading"
-            , opensAnswer dillon "Spare keys"
-            , tap dillon "guesser-3"
+            , dillon.click 200 (Dom.id "wrong-guess")
+            , dillon.click 10 (Dom.id "wrong-guess")
+            , sees sam "Sam, it's your turn to guess"
+            , guessedRight dillon "Spare keys"
 
-            -- Nothing has moved, so the second tap lands on the same person.
-            , has dillon "guesser-3"
-            , sees dillon "Maya wrote it, Sam got it"
-            , sees dillon "If somebody guesses right"
-            , reads dillon "left-to-guess" "3 left to guess"
-            , tap dillon "guesser-3"
+            -- It has gone to the pile of guessed ones, so there is nothing to tap twice.
+            , isCard { words = "Spare keys", owner = "Maya", sticker = Just "Sam" } dillon
             , reads sam "points-3" "1"
             , tap dillon "next-prompt"
-            , sees dillon "3 answers haven't been guessed"
-            , sees sam "left to guess"
+            , sees dillon "2 people are still in"
+            , sees sam "Sam gets another guess"
             , tap dillon "confirm-no"
-            , T.group (List.concatMap (\text -> [ opensAnswer dillon text, tap dillon "guesser-2" ]) [ "Old string", "Batteries", "Coupons" ])
-            , sees dillon "That's all of them"
+            , guessedRight dillon "Coupons"
+            , sees dillon "Round over"
             , tap dillon "next-prompt"
             , sees sam "is the judge"
             ]
@@ -1764,9 +1842,38 @@ tests =
             , everyoneAnswers dillon maya sam
             , tap dillon "start-reading"
             , sees dillon "the writer owns up"
-            , sees maya "own up"
-            , opensAnswer dillon "Spare keys"
-            , sees dillon "Who guessed right?"
+            , sees sam "If Maya guesses yours, own up"
+            , sees maya "say who wrote what"
+            , doesNotSee maya "own up"
+            , dillon.checkView 200 (Query.find [ Selector.id "open-answers" ] >> Query.has [ labelled "Maya got this right" ])
+            ]
+        )
+    , thingsNight "Things: the judge can fix a wrong tap, or say that somebody else is up"
+        (\dillon maya sam _ ->
+            [ tap maya "claim-judge"
+            , tap maya "prompt-0"
+            , everyoneAnswers dillon maya sam
+            , tap maya "start-reading"
+            , guessedRight maya "Old string"
+            , reads dillon "points-3" "1"
+            , reads maya "take-back" "Undo Sam's point"
+            , tap maya "take-back"
+            , hasNo maya "take-back"
+            , reads dillon "points-3" "0"
+            , hasNo dillon "reveal"
+            , doesNotSee dillon "Old string"
+            , tap maya "wrong-guess"
+            , sees dillon "Grandma is guessing"
+            , tap maya "take-back"
+            , sees dillon "Sam is guessing"
+            , tap maya "spot-1"
+            , sees dillon "Dillon, it's your turn to guess"
+
+            -- Dillon can't have guessed Dillon.
+            , guessedRight maya "Old string"
+            , reads maya "slip" "Dillon wrote that one"
+            , hasNo dillon "reveal"
+            , reads dillon "points-1" "0"
             ]
         )
     , thingsNight "Things: an answer still being typed survives when reading starts without it"
@@ -1798,7 +1905,7 @@ tests =
             , sees dillon "Read only the answers that are in?"
             , has maya "answer-form-2"
             , tap dillon "confirm-yes"
-            , sees maya "guess who wrote what"
+            , sees maya "Round over"
             ]
         )
     , thingsNight "A new phone carries on as whoever's phone died, points and all"
@@ -1807,8 +1914,7 @@ tests =
             , tap maya "prompt-0"
             , everyoneAnswers dillon maya sam
             , tap maya "start-reading"
-            , opensAnswer maya "Old string"
-            , tap maya "guesser-2"
+            , guessedRight maya "Old string"
             , fallsAsleep "maya" maya
             , opensPhone "spare" link handheld <|
                 \spare ->
@@ -1820,10 +1926,10 @@ tests =
 
                     -- Maya was judging, so the answers come along.
                     , sees spare "Spare keys"
-                    , opensAnswer spare "Spare keys"
-                    , tap spare "guesser-3"
+                    , reads spare "turn-bar" "Sam is up"
+                    , guessedRight spare "Coupons"
                     , reads dillon "points-2" "1"
-                    , reads dillon "points-3" "1"
+                    , reads dillon "points-3" "3"
                     , dillon.checkView 200 (Query.findAll [ Selector.class "tally" ] >> Query.count (Expect.equal 4))
                     , wakesUp "maya" maya
                     , has maya "join-form"

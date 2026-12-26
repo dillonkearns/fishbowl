@@ -67,7 +67,7 @@ canHave title awards =
 
 
 type alias Read =
-    { round : Int, by : Int, guessedBy : Maybe Int, place : Int, text : Maybe String }
+    { round : Int, by : Int, guessedBy : Maybe Int, place : Int, text : Maybe String, judge : Bool }
 
 
 {-| A round of Things: who wrote each answer and who caught them, in the order
@@ -78,10 +78,10 @@ reads round caught =
     List.indexedMap
         (\i ( by, guesser ) ->
             if guesser == 0 then
-                { round = round, by = by, guessedBy = Nothing, place = 0, text = Just (answerBy round by) }
+                { round = round, by = by, guessedBy = Nothing, place = 0, text = Just (answerBy round by), judge = False }
 
             else
-                { round = round, by = by, guessedBy = Just guesser, place = i + 1, text = Just (answerBy round by) }
+                { round = round, by = by, guessedBy = Just guesser, place = i + 1, text = Just (answerBy round by), judge = False }
         )
         caught
 
@@ -205,6 +205,18 @@ thingsRules =
     in
     [ rule "Open book: caught first" OpenBook (Just ( 3, 2 )) (played 3 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 4 ), ( 4, 3 ) ], [ ( 3, 1 ), ( 1, 2 ), ( 2, 4 ), ( 4, 1 ) ] ])
     , rule "Poker face: caught last" PokerFace (Just ( 4, 2 )) (played 3 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 4 ), ( 4, 3 ) ], [ ( 3, 1 ), ( 1, 2 ), ( 2, 4 ), ( 4, 1 ) ] ])
+    , rule "Poker face: caught last, with one person left standing" PokerFace (Just ( 2, 1 )) (played 2 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 0 ) ] ])
+    , rule "No poker face when the round was cut short" PokerFace Nothing (played 2 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 0 ), ( 4, 0 ) ] ])
+    , rule "Ghost: the last round counts if it was finished" Ghost (Just ( 1, 1 )) (played 1 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 0 ) ] ])
+    , test "The judge's answer can't be guessed, so it isn't a ghost" <|
+        \_ ->
+            let
+                game =
+                    played 2 [ [ ( 3, 1 ), ( 2, 1 ), ( 4, 0 ) ] ]
+            in
+            Awards.thingsOptions (people 4) { game | log = List.map (\read -> { read | judge = read.by == 4 }) game.log }
+                |> canHave Ghost
+                |> Expect.equal Nothing
     , rule "Ghost: never caught" Ghost (Just ( 4, 1 )) (played 2 [ [ ( 3, 1 ), ( 2, 1 ), ( 1, 3 ), ( 4, 0 ) ] ])
     , rule "No ghost when the last round was cut short" Ghost Nothing (played 1 [ [ ( 3, 1 ), ( 2, 0 ), ( 1, 0 ), ( 4, 0 ) ] ])
     , rule "Bloodhound: most right guesses" Bloodhound (Just ( 1, 3 )) (played 2 [ [ ( 3, 1 ), ( 2, 1 ), ( 4, 1 ), ( 1, 2 ) ] ])
@@ -243,7 +255,7 @@ thingsRules =
         \_ ->
             List.map (\( title, count ) -> Titles.deed { count = count, other = "Sam", word = Just "Old string" } title) [ ( PokerFace, 1 ), ( OpenBook, 2 ), ( QuickDraw, 1 ), ( Bloodhound, 3 ), ( KnowsTooMuch, 2 ) ]
                 |> Expect.equal
-                    [ "was the last one caught. “Old string” held out to the end"
+                    [ "was the last one caught. “Old string” nearly got away"
                     , "was the first one caught, twice. “Old string” gave it away"
                     , "got the first guess of the round. Saw right through “Old string”"
                     , "sniffed out 3 answers, including “Old string”"

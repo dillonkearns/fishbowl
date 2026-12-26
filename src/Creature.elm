@@ -1,4 +1,4 @@
-module Creature exposing (name, persona, placed, view, wearing)
+module Creature exposing (name, paws, persona, placed, view, wearing)
 
 {-| The twenty regulars. Each is an animal and a person at once, drawn in a
 120 by 120 box with a little room around it for hats and fins.
@@ -143,6 +143,72 @@ persona index =
 
         _ ->
             "Asked for the week off"
+
+
+{-| The colour of whatever they hold things with: fins, flippers, arms or claws.
+-}
+paws : Int -> String
+paws index =
+    case index of
+        0 ->
+            "#ff8a2f"
+
+        1 ->
+            "#f7be2d"
+
+        2 ->
+            "#8a60de"
+
+        3 ->
+            "#f7629f"
+
+        4 ->
+            "#f7a92b"
+
+        5 ->
+            "#5fcf80"
+
+        6 ->
+            "#5f8fd6"
+
+        7 ->
+            "#4688b8"
+
+        8 ->
+            "#1d4378"
+
+        9 ->
+            "#f2543d"
+
+        10 ->
+            "#ff7a59"
+
+        11 ->
+            "#ffb7cc"
+
+        12 ->
+            "#93603f"
+
+        13 ->
+            "#24508f"
+
+        14 ->
+            "#94c1e6"
+
+        15 ->
+            "#1d8088"
+
+        16 ->
+            "#f3dba6"
+
+        17 ->
+            "#c3ccd8"
+
+        19 ->
+            "#1fbfae"
+
+        _ ->
+            "#b8714f"
 
 
 {-| The way they normally look.

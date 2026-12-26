@@ -5,11 +5,12 @@ all the others show the prompt and the points, and can be put down.
 -}
 
 import Bowl
+import Card
 import Creature
 import Dict
 import Finale
 import Game exposing (Action(..), PlayerId)
-import Html exposing (Html, button, div, h1, h2, p, span, text)
+import Html exposing (Html, button, div, h1, h2, p, span, strong, text)
 import Html.Attributes as Attr exposing (class, classList, disabled, id)
 import Html.Events exposing (onClick, onInput, onSubmit)
 import Html.Keyed
@@ -17,7 +18,7 @@ import Icon
 import Medal
 import RoomView exposing (Person, RoomView)
 import Things
-import ThingsView exposing (AnswerView, Mine, Moment(..), Revealed, ThingsView)
+import ThingsView exposing (AnswerView, Mine, Moment(..), Revealed, Round, ThingsView)
 import Titles
 import Types exposing (..)
 import Ui
@@ -49,7 +50,7 @@ judgeScreen model room things =
             Just (promptScreen model room things options)
 
         ( True, ReadingAnswers reading ) ->
-            Just (readingScreen model room reading)
+            Just (readingScreen model room things reading)
 
         _ ->
             Nothing
@@ -355,51 +356,236 @@ waitingScreen model room things writing =
 -- READING
 
 
-type alias ReadingNow =
-    { prompt : String, total : Int, left : Int, answers : List AnswerView, revealed : Maybe Revealed }
-
-
-readingScreen : FrontendModel -> RoomView -> ReadingNow -> Html FrontendMsg
-readingScreen model room reading =
-    div [ class "judge team-lagoon" ]
+readingScreen : FrontendModel -> RoomView -> ThingsView -> Round -> Html FrontendMsg
+readingScreen model room things reading =
+    div [ class "judge reading team-lagoon" ]
         [ div [ class "judge-side" ]
-            [ h1 [ class (promptSize reading.prompt), id "prompt" ] [ text reading.prompt ]
+            [ h1 [ class "reading-prompt", id "prompt" ] [ text reading.prompt ]
+            , if reading.turn == Nothing then
+                text ""
 
-            -- This stays the same height, so that the cards never move while
-            -- somebody is tapping one.
-            , p [ class "lead" ] [ text "Read these out loud. If somebody guesses right, the writer owns up. Then tap that answer." ]
+              else
+                p [] [ text "Read them all out loud. When a guess is right, the writer owns up and you tap the check. Nobody can guess the judge's answer." ]
+            , roster room things reading
             ]
         , div [ class "judge-main" ]
-            [ div [ class "answers", id "answers" ] (List.map (answerCard model room) reading.answers)
-            , p [ class "lead", id "left-to-guess" ]
-                [ text
-                    (if reading.left == 0 then
-                        "That's all of them."
+            [ answerPiles room things reading
+            , if reading.turn == Nothing then
+                text ""
 
-                     else
-                        String.fromInt reading.left ++ " left to guess"
-                    )
-                ]
-            , if askedHere model Things.NextPrompt then
+              else if askedHere model Things.NextPrompt then
                 confirmNext reading
 
               else
-                button
-                    [ classList [ ( "primary", reading.left == 0 ), ( "secondary", reading.left > 0 ) ]
-                    , id "next-prompt"
-                    , nextRound reading
-                    ]
-                    [ text "Next round" ]
+                button [ class "secondary", id "next-prompt", nextRound reading ] [ text "End round early" ]
             ]
+        , turnBar room things reading
         ]
 
 
-{-| Moving on by accident would skip the answers nobody has guessed.
+{-| Who is guessing, and the way to say they got it wrong, along the bottom of the
+judge's phone. The button says what happens next, and under it why.
 -}
-nextRound : ReadingNow -> Html.Attribute FrontendMsg
+turnBar : RoomView -> ThingsView -> Round -> Html FrontendMsg
+turnBar room things reading =
+    let
+        slipped words =
+            p [ class "slip", id "slip", Attr.attribute "role" "alert" ] [ text words ]
+
+        bar faces title doing more action =
+            div [ class "turn-bar", id "turn-bar" ]
+                [ case reading.slip of
+                    Just ThingsView.TheJudges ->
+                        slipped "That one's yours, so it doesn't count. Nobody can guess the judge."
+
+                    Just ThingsView.TheirOwn ->
+                        slipped (title ++ " wrote that one, so somebody else must have guessed it. Tap whoever it was at the top.")
+
+                    Nothing ->
+                        text ""
+                , div [ class "turn-bar-now" ]
+                    [ faces
+                    , div [ class "turn-bar-words", Attr.attribute "aria-live" "polite" ] [ strong [] [ text (title ++ doing) ], span [] [ text more ] ]
+                    ]
+
+                -- The next person's button is in the same place, so it settles
+                -- first. Otherwise a double tap would skip them.
+                , Html.Keyed.node "div"
+                    []
+                    [ ( Maybe.map String.fromInt reading.turn |> Maybe.withDefault "over", div [ class "settling" ] [ action ] ) ]
+                ]
+    in
+    case Ui.findPerson room reading.turn of
+        Just person ->
+            bar (face person)
+                person.name
+                " is up"
+                (case Ui.findPerson room reading.next of
+                    Just next ->
+                        if next.id == person.id then
+                            "Nobody else is left to guess"
+
+                        else
+                            next.name ++ " is next"
+
+                    Nothing ->
+                        ""
+                )
+                (button [ class "primary verdict-wrong", id "wrong-guess", onClick (do (Things.GuessedWrong person.id)) ]
+                    [ strong []
+                        [ text
+                            (if reading.next == Just person.id then
+                                "Try again"
+
+                             else
+                                "Next turn"
+                            )
+                        ]
+                    , span [] [ text (person.name ++ " guessed wrong") ]
+                    ]
+                )
+
+        Nothing ->
+            bar (text "")
+                "Round over"
+                ""
+                (roundOver room things reading)
+                (button [ class "primary", id "next-prompt", nextRound reading ] [ text "Next round" ])
+
+
+face : Person -> Html msg
+face person =
+    span [ class "guesser-bubble small-bubble" ] [ Creature.wearing person ]
+
+
+{-| Everybody whoever is up has caught since their turn began.
+-}
+caughtThisTurn : RoomView -> Round -> Html msg
+caughtThisTurn room reading =
+    let
+        caught =
+            List.filterMap (\who -> Ui.findPerson room (Just who)) reading.haul
+    in
+    if List.isEmpty caught then
+        span [ class "haul" ] []
+
+    else
+        div [ class "haul", id "haul", Attr.attribute "aria-label" ("Caught this turn: " ++ Ui.listNames (List.map .name caught)), Attr.attribute "role" "img" ]
+            (span [] [ text "Caught" ] :: List.map face caught)
+
+
+{-| Where the points at the end of a round came from.
+-}
+roundOver : RoomView -> ThingsView -> Round -> String
+roundOver room things reading =
+    case Ui.findPerson room reading.bonus of
+        Just person ->
+            person.name ++ " also gets a point for " ++ Ui.possessive (judgeName room things) ++ " answer. " ++ judgeName room things ++ " gets one for judging."
+
+        Nothing ->
+            judgeName room things ++ " gets a point for judging."
+
+
+type alias Seat =
+    { person : Person, note : String, class : String }
+
+
+{-| The order of play. Whoever is up comes first, then everybody still in, in
+the order they will guess, then whoever is out, and the judge last.
+-}
+seats : RoomView -> ThingsView -> Round -> List Seat
+seats room things reading =
+    let
+        isIn person =
+            List.member person.id reading.stillIn
+
+        isJudge person =
+            Just person.id == things.judge
+
+        seat person =
+            if isJudge person then
+                Seat person "judge" ""
+
+            else if reading.turn == Just person.id then
+                Seat person "up now" "up"
+
+            else if reading.turn /= Nothing && reading.next == Just person.id then
+                Seat person "next" "next"
+
+            else if isIn person then
+                Seat person "in" ""
+
+            else
+                Seat person "out" "out"
+    in
+    List.map seat
+        (List.filterMap (\id -> Ui.findPerson room (Just id)) reading.stillIn
+            ++ List.filter (\person -> not (isIn person || isJudge person)) room.people
+            ++ List.filter isJudge room.people
+        )
+
+
+{-| The order of play on the judge's phone, with whoever is up the biggest.
+Tapping somebody who is in makes it their turn.
+-}
+roster : RoomView -> ThingsView -> Round -> Html FrontendMsg
+roster room things reading =
+    let
+        spot { person, note, class } =
+            let
+                looks =
+                    [ Attr.class ("spot " ++ class), id ("spot-" ++ String.fromInt person.id) ]
+
+                inside =
+                    [ face person, span [ Attr.class "spot-name" ] [ text person.name ], span [ Attr.class "spot-note" ] [ text note ] ]
+            in
+            ( String.fromInt person.id
+            , if List.member person.id reading.stillIn && reading.turn /= Just person.id && reading.turn /= Nothing then
+                button (Attr.attribute "aria-label" ("Make it " ++ Ui.possessive person.name ++ " turn") :: onClick (do (Things.SetTurn person.id)) :: looks) inside
+
+              else
+                div looks inside
+            )
+    in
+    Html.Keyed.node "div" [ class "roster", id "roster" ] (List.map spot (seats room things reading))
+
+
+{-| The order of play and the points in one list, on every other screen. Once the
+round is over nobody is up, so it goes back to the scores with the best first.
+-}
+lineup : RoomView -> ThingsView -> Round -> Html msg
+lineup room things reading =
+    let
+        scorer =
+            Maybe.map .guessedBy reading.revealed
+
+        row { person, note, class } =
+            ( String.fromInt person.id
+            , div [ Attr.class ("tally team-lagoon seat-row " ++ class), id ("spot-" ++ String.fromInt person.id) ]
+                [ face person
+                , div [ Attr.class "tally-name" ]
+                    [ span [ Attr.class "seat-name" ] [ text person.name ]
+                    , span [ Attr.class "seat-note" ] [ text note ]
+                    ]
+                , pointsOf Nothing scorer { person = person, points = Dict.get person.id things.points |> Maybe.withDefault 0 }
+                ]
+            )
+    in
+    if reading.turn == Nothing then
+        scores Nothing scorer room things
+
+    else
+        Html.Keyed.node "div"
+            [ classList [ ( "tallies", True ), ( "crowd", List.length room.people > 7 ) ], id "scores" ]
+            (List.map row (seats room things reading))
+
+
+{-| Moving on by accident would cut the guessing short.
+-}
+nextRound : Round -> Html.Attribute FrontendMsg
 nextRound reading =
     onClick
-        (if reading.left == 0 then
+        (if reading.turn == Nothing then
             do Things.NextPrompt
 
          else
@@ -407,97 +593,118 @@ nextRound reading =
         )
 
 
-confirmNext : ReadingNow -> Html FrontendMsg
+confirmNext : Round -> Html FrontendMsg
 confirmNext reading =
-    Ui.confirmation (Ui.plural reading.left "answer hasn't" "answers haven't" ++ " been guessed. Move on anyway?") "Next round" (InThings Things.NextPrompt)
+    Ui.confirmation (Ui.plural (List.length reading.stillIn) "person is" "people are" ++ " still in. Move on anyway?") "Next round" (InThings Things.NextPrompt)
 
 
-answerCard : FrontendModel -> RoomView -> AnswerView -> Html FrontendMsg
-answerCard model room answer =
+{-| What can still be guessed, and below it what has been, with the latest first.
+Taps do nothing for a moment after a pile changes, because the next answer has
+just moved under the judge's finger.
+-}
+answerPiles : RoomView -> ThingsView -> Round -> Html FrontendMsg
+answerPiles room things reading =
     let
-        open =
-            model.openAnswer == Just answer.id
+        ( guessed, open ) =
+            List.partition (\answer -> answer.guessedBy /= Nothing) reading.answers
 
-        key =
-            String.fromInt answer.id
+        latestFirst =
+            List.sortBy (\answer -> Maybe.map .id reading.revealed /= Just answer.id |> boolToInt) guessed
 
-        name who =
-            Ui.findPerson room who |> Maybe.map .name |> Maybe.withDefault "someone who left"
+        boolToInt yes =
+            if yes then
+                1
 
-        result =
-            case answer.guessedBy of
-                Just _ ->
-                    span [ class "answer-result" ]
-                        [ text
-                            (if answer.guessedBy == answer.writtenBy then
-                                name answer.writtenBy ++ " wrote this one. Tap to change who guessed it."
+            else
+                0
 
-                             else
-                                name answer.writtenBy ++ " wrote it, " ++ name answer.guessedBy ++ " got it"
-                            )
-                        ]
-
-                Nothing ->
-                    text ""
-
-        pick person =
-            button
-                [ classList [ ( "guesser", True ), ( "chosen", answer.guessedBy == Just person.id ) ]
-                , id ("guesser-" ++ String.fromInt person.id)
-                , onClick (do (Things.Award answer.id (Just person.id)))
-                , Ui.pressed (answer.guessedBy == Just person.id)
-                ]
-                [ span [ class "guesser-bubble" ] [ Creature.wearing person ], span [] [ text person.name ] ]
+        -- By answer, so that only a card that is new here acts out its signing.
+        signedPile name =
+            List.map (\answer -> ( String.fromInt answer.id, signedCard room answer ))
+                >> Html.Keyed.node "div" [ class "pile signed-pile", id name ]
     in
-    div [ classList [ ( "answer", True ), ( "open", open ), ( "guessed", answer.guessedBy /= Nothing ) ] ]
-        [ button
-            [ class "answer-row"
-            , id ("answer-card-" ++ key)
-            , onClick (PressedAnswerCard answer.id)
-            , Attr.attribute "aria-expanded"
-                (if open then
-                    "true"
+    div [ class "answers", id "answers" ]
+        [ div [ class "pile-head" ]
+            [ h2 []
+                [ text
+                    (if reading.turn == Nothing && not (List.isEmpty open) then
+                        "Unguessed"
 
-                 else
-                    "false"
-                )
-            ]
-            [ span [ class "answer-words" ]
-                [ span [ class "answer-text" ] [ text answer.text ]
-                , if open then
-                    text ""
-
-                  else
-                    result
+                     else
+                        "Answers"
+                    )
                 ]
-            , case ( open, Ui.findPerson room answer.guessedBy ) of
-                ( False, Just person ) ->
-                    span [ class "guesser-bubble small-bubble" ] [ Creature.wearing person ]
-
-                _ ->
-                    text ""
+            , takeBack room reading
             ]
-        , if open then
-            div [ class "answer-pick" ]
-                [ h2 [] [ text "Who guessed right?" ]
+        , Html.Keyed.node "div"
+            []
+            [ ( String.fromInt (List.length guessed)
+              , case ( Ui.findPerson room reading.turn, open ) of
+                    ( _, [] ) ->
+                        text ""
 
-                -- The card stays open and the result goes underneath, so nothing
-                -- else slides under a finger that taps twice.
-                , div [ class "guessers" ] (List.map pick room.people)
-                , result
-                , if answer.guessedBy == Nothing then
-                    text ""
+                    ( Just person, _ ) ->
+                        div [ class "pile settling", id "open-answers" ] (List.map (openCard person) open)
 
-                  else
-                    button [ class "quiet", id "nobody-guessed", onClick (do (Things.Award answer.id Nothing)) ] [ text "Nobody yet, take the point back" ]
-                ]
+                    ( Nothing, _ ) ->
+                        signedPile "unguessed" open
+              )
+            ]
+        , if List.isEmpty guessed then
+            text ""
 
           else
-            text ""
+            div [ class "guessed-pile" ] [ div [ class "pile-head" ] [ h2 [] [ text "Guessed" ] ], signedPile "guessed" latestFirst ]
         ]
 
 
-listeningScreen : FrontendModel -> RoomView -> ThingsView -> ReadingNow -> Html FrontendMsg
+{-| Only there when there is something to take back, and it says what.
+-}
+takeBack : RoomView -> Round -> Html FrontendMsg
+takeBack room reading =
+    let
+        undo who words =
+            button [ class "quiet", id "take-back", onClick (do Things.UndoTurn) ]
+                [ Icon.back, span [] [ text (words (Ui.findPerson room (Just who) |> Maybe.map (.name >> Ui.possessive))) ] ]
+    in
+    case reading.takeBack of
+        Just (Things.PointOf who) ->
+            undo who (Maybe.map (\whose -> "Undo " ++ whose ++ " point") >> Maybe.withDefault "Undo the last point")
+
+        Just (Things.TurnOf who) ->
+            undo who (Maybe.map (\whose -> "Back to " ++ whose ++ " turn") >> Maybe.withDefault "Back to the last turn")
+
+        Nothing ->
+            text ""
+
+
+{-| An answer nobody has guessed yet. They all look the same, the judge's own as
+well, so a peek at the phone gives nothing away.
+-}
+openCard : Person -> AnswerView -> Html FrontendMsg
+openCard guesser answer =
+    div [ class "answer" ]
+        [ p [ class "answer-text" ] [ text answer.text ]
+        , button
+            [ class "verdict-right"
+            , id ("right-" ++ String.fromInt answer.id)
+            , Attr.attribute "aria-label" (guesser.name ++ " got this right")
+            , onClick (do (Things.GuessedRight answer.id guesser.id))
+            ]
+            [ Icon.check ]
+        ]
+
+
+signedCard : RoomView -> AnswerView -> Html msg
+signedCard room answer =
+    Card.signed
+        { words = answer.text
+        , owner = Ui.findPerson room answer.writtenBy
+        , sticker = Maybe.map (Just >> Ui.findPerson room) answer.guessedBy
+        }
+
+
+listeningScreen : FrontendModel -> RoomView -> ThingsView -> Round -> Html FrontendMsg
 listeningScreen model room things reading =
     let
         -- What was still being typed on this phone when the reading started.
@@ -513,16 +720,8 @@ listeningScreen model room things reading =
                 p [ class "lead", id "left-out" ]
                     [ text ("They started without " ++ Ui.possessive (Ui.listNames leftOut) ++ " answer. It's still here if the host goes back.") ]
 
-        count =
-            div [ class "listening-count" ]
-                (if reading.left == 0 && reading.revealed /= Nothing then
-                    [ span [ class "display-count", id "answers-left" ] [ text "All guessed!" ] ]
-
-                 else
-                    [ span [ class "display-count", id "answers-left" ] [ text (String.fromInt reading.left) ]
-                    , span [] [ text "left to guess" ]
-                    ]
-                )
+        nobodyCaught =
+            List.length reading.stillIn == List.length room.people - 1
     in
     div [ class "between listening" ]
         [ case reading.revealed of
@@ -530,57 +729,100 @@ listeningScreen model room things reading =
                 div [ class "up-next team-lagoon prompt-tank revealing" ]
                     [ h2 [ id "prompt" ] [ text reading.prompt ]
                     , Html.Keyed.node "div" [ class "reveals" ] [ ( String.fromInt answer.id, reveal room answer ) ]
-                    , count
+                    , if List.length reading.haul > 1 then
+                        caughtThisTurn room reading
+
+                      else
+                        text ""
+                    , p [ class "lead", id "turn-now" ]
+                        [ text
+                            (case Ui.findPerson room reading.turn of
+                                Just person ->
+                                    if person.id == answer.guessedBy then
+                                        person.name ++ " gets another guess"
+
+                                    else
+                                        person.name ++ " is up next"
+
+                                Nothing ->
+                                    "Round over. " ++ roundOver room things reading
+                            )
+                        ]
                     ]
 
             Nothing ->
                 div [ class "up-next team-lagoon prompt-tank" ]
-                    [ h1 [ class (promptSize reading.prompt), id "prompt" ] [ text reading.prompt ]
-                    , h2 []
-                        [ text
-                            (if reading.left == 0 then
-                                "All guessed!"
+                    [ h2 [ class (promptSize reading.prompt), id "prompt" ] [ text reading.prompt ]
+                    , div [ class "turn-now", id "turn-now", Attr.attribute "aria-live" "polite" ]
+                        (case Ui.findPerson room reading.turn of
+                            Just person ->
+                                [ Html.Keyed.node "div" [] [ ( String.fromInt person.id, div [ class "reveal-creature" ] [ Creature.wearing person ] ) ]
+                                , h1 []
+                                    [ text
+                                        (if List.any (\mine -> mine.id == person.id) room.mine then
+                                            person.name ++ ", it's your turn to guess"
 
-                             else
-                                "Listen to " ++ judgeName room things ++ " and guess who wrote what"
-                            )
-                        ]
-                    , if reading.left == reading.total then
-                        p [ class "lead" ] [ text "If one is yours, own up when somebody gets it." ]
+                                         else
+                                            person.name ++ " is guessing"
+                                        )
+                                    ]
+                                ]
+
+                            Nothing ->
+                                [ h1 [] [ text "Round over" ] ]
+                        )
+                    , if reading.turn == Nothing then
+                        p [ class "lead" ] [ text (roundOver room things reading) ]
+
+                      else if nobodyCaught then
+                        p [ class "lead", id "what-to-do" ] [ text (whatToDo room things reading) ]
 
                       else
                         text ""
                     , missed
-                    , count
                     ]
-        , div [ class "between-side" ] [ scores Nothing (Maybe.map .guessedBy reading.revealed) room things ]
+        , div [ class "between-side" ]
+            [ lineup room things reading ]
         ]
 
 
-{-| The answer everybody just heard, and the creature who wrote it.
+{-| Whoever is guessing and everybody else have different jobs, so a phone only
+says what the people holding it have to do.
+-}
+whatToDo : RoomView -> ThingsView -> Round -> String
+whatToDo room things reading =
+    let
+        guessing person =
+            Just person.id == reading.turn
+
+        guesser =
+            Ui.findPerson room reading.turn |> Maybe.map .name |> Maybe.withDefault "somebody"
+
+        listen =
+            "Listen to " ++ judgeName room things ++ " and say who wrote what."
+    in
+    case ( List.any guessing room.mine, List.all guessing room.mine ) of
+        ( True, True ) ->
+            listen
+
+        ( True, False ) ->
+            listen ++ " Anybody else here: if " ++ guesser ++ " guesses yours, own up."
+
+        _ ->
+            "If " ++ guesser ++ " guesses yours, own up."
+
+
+{-| The answer everybody just heard. Its writer pops up behind it and signs it,
+and then whoever guessed it is stuck on top.
 -}
 reveal : RoomView -> Revealed -> Html msg
 reveal room answer =
-    let
-        writer =
-            Ui.findPerson room (Just answer.writtenBy)
-
-        name who =
-            Ui.findPerson room (Just who) |> Maybe.map .name |> Maybe.withDefault "Someone who left"
-    in
     div [ class "reveal", id "reveal", Attr.attribute "aria-live" "polite" ]
-        [ p [ classList [ ( "reveal-answer", True ), ( "long", String.length answer.text > 45 ) ] ] [ text answer.text ]
-        , div [ class "reveal-who" ]
-            [ div [ class "reveal-creature showing-off" ] [ Maybe.map Creature.wearing writer |> Maybe.withDefault (text "") ]
-            , div []
-                [ h1 [] [ text (name answer.writtenBy ++ " wrote it") ]
-                , if answer.guessedBy == answer.writtenBy then
-                    text ""
-
-                  else
-                    p [ class "lead" ] [ text (name answer.guessedBy ++ " got it") ]
-                ]
-            ]
+        [ Card.signed
+            { words = answer.text
+            , owner = Ui.findPerson room (Just answer.writtenBy)
+            , sticker = Just (Ui.findPerson room (Just answer.guessedBy))
+            }
         , case answer.fact of
             Just fact ->
                 p [ class "reveal-fact", id "reveal-fact" ] [ text fact ]
@@ -635,11 +877,7 @@ scores counted scorer room things =
 
                     Nothing ->
                         text ""
-                , span
-                    [ classList [ ( "tally-points", True ), ( "landed", scorer == Just tally.person.id ) ]
-                    , id ("points-" ++ String.fromInt tally.person.id)
-                    ]
-                    [ text (String.fromInt (Finale.shown counted tally.points)) ]
+                , pointsOf counted scorer tally
                 ]
             )
     in
@@ -655,6 +893,15 @@ scores counted scorer room things =
                )
             |> List.map row
         )
+
+
+pointsOf : Maybe Int -> Maybe PlayerId -> Tally -> Html msg
+pointsOf counted scorer tally =
+    span
+        [ classList [ ( "tally-points", True ), ( "landed", scorer == Just tally.person.id ) ]
+        , id ("points-" ++ String.fromInt tally.person.id)
+        ]
+        [ text (String.fromInt (Finale.shown counted tally.points)) ]
 
 
 overScreen : FrontendModel -> RoomView -> ThingsView -> Html FrontendMsg

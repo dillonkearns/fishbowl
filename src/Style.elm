@@ -863,6 +863,8 @@ button.swimmer { font-size: inherit; line-height: inherit; }
   *, *::before, *::after { animation: none !important; }
   /* This one says when you can steal again. */
   .steal.resting { animation: rest 4s linear !important; }
+  /* And this one stops a second tap from marking the wrong answer. */
+  .settling { animation: settle .6s !important; }
   .bubble, button, .lane-boat, .recap-boat { transition: none; }
 }
 """

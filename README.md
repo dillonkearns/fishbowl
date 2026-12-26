@@ -9,7 +9,8 @@ up taps "Start my turn" on their own phone, or starts it from any other.
 
 The host picks the game at the top of the lobby, and can switch after any game without anybody
 rejoining. In Things, a judge picks a prompt, everyone writes an answer, and the judge reads them out
-while the room guesses who wrote what. The judge taps an answer, then whoever guessed it.
+while people take turns guessing who wrote what. The app says whose turn it is, and the judge taps
+right or wrong. Whoever is caught is out for the round, and the judge gets a point for judging.
 
 In Deep Down, one person hides at a secret depth between two opposites, say "useless" at the surface and
 "useful" on the sea floor, and says one clue out loud. Their team drags a target to where they think that

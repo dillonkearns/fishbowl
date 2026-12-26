@@ -65,7 +65,6 @@ init url key =
       , drafts = Dict.empty
       , answerDrafts = Dict.empty
       , promptDraft = ""
-      , openAnswer = Nothing
       , hostOpen = False
       , hostTab = NowTab
       , editing = Nothing
@@ -144,7 +143,7 @@ update msg model =
                     ( room, open ) =
                         openFromUrl url
                 in
-                ( { model | room = room, hostOpen = False, adding = False, watching = False, drafts = Dict.empty, answerDrafts = Dict.empty, promptDraft = "", openAnswer = Nothing }, open )
+                ( { model | room = room, hostOpen = False, adding = False, watching = False, drafts = Dict.empty, answerDrafts = Dict.empty, promptDraft = "" }, open )
 
         Started time ->
             let
@@ -230,18 +229,6 @@ update msg model =
 
                 Nothing ->
                     ( model, Command.none )
-
-        PressedAnswerCard card ->
-            ( { model
-                | openAnswer =
-                    if model.openAnswer == Just card then
-                        Nothing
-
-                    else
-                        Just card
-              }
-            , Command.none
-            )
 
         PressedShare url ->
             ( { model | shared = True }, Ports.share url )
@@ -736,13 +723,6 @@ receive room now asItWas =
 
                         _ ->
                             ""
-                , openAnswer =
-                    case Maybe.map .moment room.things of
-                        Just (ThingsView.ReadingAnswers _) ->
-                            model.openAnswer
-
-                        _ ->
-                            Nothing
             }
     in
     ( next

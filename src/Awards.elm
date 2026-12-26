@@ -139,7 +139,7 @@ type alias Fishbowl g s w d =
 
 
 type alias Things s r =
-    { s | round : Int, judged : Dict PlayerId Int, log : List { r | round : Int, by : PlayerId, guessedBy : Maybe PlayerId, place : Int, text : Maybe String } }
+    { s | round : Int, judged : Dict PlayerId Int, log : List { r | round : Int, by : PlayerId, guessedBy : Maybe PlayerId, place : Int, text : Maybe String, judge : Bool } }
 
 
 {-| Everybody's title at the end of a game of Fishbowl, in the order to give
@@ -426,17 +426,22 @@ thingsOptions people game =
         firsts =
             List.map inRound rounds |> List.filter (\inOrder -> List.length inOrder >= 2) |> List.filterMap List.head
 
-        -- Being left until last only counts if everybody was caught.
+        -- Nobody can guess the judge, and whoever is left at the end has only
+        -- their own answer to guess. So one more can be out there at most.
+        finished round =
+            List.length (List.filter (\read -> read.round == round && read.guessedBy == Nothing && not read.judge) game.log) <= 1
+
+        -- Being left until last only counts if everybody else was caught.
         lasts =
-            List.filter (\round -> List.all (\read -> read.round /= round || read.guessedBy /= Nothing) game.log) rounds
+            List.filter finished rounds
                 |> List.map inRound
-                |> List.filter (\inOrder -> List.length inOrder >= 3)
+                |> List.filter (\inOrder -> List.length inOrder >= 2)
                 |> List.filterMap (List.reverse >> List.head)
 
         -- The host can stop halfway through reading, which isn't the same as
         -- nobody working it out.
         ghosts =
-            List.filter (\read -> read.guessedBy == Nothing && read.round < game.round && not (List.isEmpty (inRound read.round))) game.log
+            List.filter (\read -> read.guessedBy == Nothing && not read.judge && (read.round < game.round || finished read.round) && not (List.isEmpty (inRound read.round))) game.log
 
         guesses id =
             List.filter (\guess -> guess.by == id) caught |> List.length
