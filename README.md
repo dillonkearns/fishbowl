@@ -39,12 +39,24 @@ To play through the key moments of each game, open `/moments`. Each one is a rea
 ## Test it
 
 ```bash
-elm-test --compiler $(which lamdera)
+scripts/test
 ```
+
+To step through whole games and watch every phone, open `/tests/FamilyNight.elm` in:
+
+```bash
+scripts/live
+```
+
+Both build the viewer first if it isn't there yet. It comes from
+[a fork of `lamdera/program-test`](https://github.com/dillonkearns/program-test/tree/viewer-improvements), at the
+commit in `scripts/program-test.sh`, and is kept in `~/.cache/yarrcade`. The app itself still uses the published
+package, so `lamdera live`, plain `elm-test` and deploys work without any of this, with the usual viewer. To try
+changes to the viewer, run `PROGRAM_TEST=~/src/program-test scripts/live`.
 
 - `tests/GameTests.elm`, `tests/ThingsTests.elm`, `tests/DeepTests.elm`, `tests/DiveTests.elm`, `tests/LivelierTests.elm`, `tests/HatTests.elm`, `tests/DareTests.elm` and `tests/RecapTests.elm` cover the rules.
 - `tests/FamilyNight.elm` plays whole games with several phones connected to one server. To step
-  through those games and see every phone's screen, run `lamdera live` and open `/tests/FamilyNight.elm`.
+  through those games and see every phone's screen, run `scripts/live` and open `/tests/FamilyNight.elm`.
 
 ## Deploy it
 

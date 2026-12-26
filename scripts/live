@@ -1,0 +1,5 @@
+#!/bin/bash
+# lamdera live, with the test viewer. Open /tests/FamilyNight.elm to step
+# through the games. Takes the same arguments as lamdera live.
+source "$(dirname "$0")/program-test.sh"
+exec lamdera live "$@"

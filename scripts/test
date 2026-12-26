@@ -1,0 +1,4 @@
+#!/bin/bash
+# Run the tests. Takes the same arguments as elm-test.
+source "$(dirname "$0")/program-test.sh"
+exec elm-test --compiler "$(command -v lamdera)" "$@"
