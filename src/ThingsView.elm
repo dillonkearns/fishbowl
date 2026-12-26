@@ -156,7 +156,9 @@ forPhone session players game =
                             Nothing
                     , takeBack = Things.takeableBack game
                     , answers =
-                        if judgeHere then
+                        -- Everybody finds out who wrote the rest once there is
+                        -- nothing left to guess.
+                        if judgeHere || reading.turn == Nothing then
                             List.map
                                 (\answer ->
                                     { id = answer.id

@@ -69,7 +69,8 @@ css =
 .seat-row.up .small-bubble { width: 72px; height: 72px; border-color: var(--ink); background: var(--white); animation: landed .6s var(--out); }
 .seat-row.up .tally-name { font-size: 25px; font-weight: 800; }
 .seat-row.up .seat-note, .seat-row.next .seat-note { font-weight: 800; font-size: 16px; }
-.seat-row.next .small-bubble { border-color: var(--ink); background: var(--white); }
+.seat-row.next .small-bubble { width: 58px; height: 58px; border-color: var(--ink); background: var(--white); }
+.seat-row.next .tally-name { font-size: 23px; font-weight: 800; }
 .seat-row.out { background: transparent; outline: 3px dashed var(--ink); outline-offset: -3px; }
 .seat-row.out .creature { opacity: .4; }
 .seat-row.out .small-bubble { background: transparent; }
@@ -77,6 +78,12 @@ css =
 .spot.out .small-bubble { background: transparent; border: 3px dashed var(--ink); }
 .spot.out .creature { opacity: .4; }
 .spot.out .spot-name { font-weight: 500; text-decoration: line-through; }
+.next-up { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.unguessed-rows { display: grid; gap: 8px; }
+/* The last card has its moment first. */
+.revealing .unguessed-rows { animation: says .5s 2.1s var(--out) backwards; }
+.unguessed-row { display: flex; align-items: center; gap: 10px; font-size: 17px; line-height: 1.2; }
+.unguessed-row p { min-width: 0; overflow-wrap: anywhere; }
 .haul { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-weight: 700; }
 .haul > span:first-child:not(.guesser-bubble) { margin-right: 6px; }
 .reveal-fact { margin-top: 2px; font-size: 27px; font-weight: 700; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; animation: says .5s 2.1s var(--out) backwards; }
@@ -196,10 +203,19 @@ css =
   .revealing { gap: min(1.6dvh, 18px); }
   .revealing .sign { --u: min(.095cqi, .16dvh); }
   .revealing .sign.longest { --u: min(.095cqi, .13dvh); }
+  /* More to say under the card, so it gives up some room. */
+  .revealing.streak .sign { --u: min(.08cqi, .125dvh); }
+  .revealing.streak .sign.longest { --u: min(.08cqi, .11dvh); }
+  .revealing .small-bubble { width: 38px; height: 38px; }
+  .revealing.round-over .sign { --u: min(.07cqi, .11dvh); }
+  .revealing.round-over .sign.longest { --u: min(.07cqi, .075dvh); }
   .revealing h2 { font-size: min(3.2cqi, 5dvh); }
   .revealing .lead { font-size: min(2.3cqi, 3.6dvh); }
   .reveal-creature { width: min(16cqi, 25dvh); }
   .up-next .turn-now h1 { font-size: min(5.4cqi, 54px); }
+  .next-up { font-size: min(2.6cqi, 4.2dvh); }
+  .unguessed-row { font-size: min(2cqi, 3.2dvh); }
+  .unguessed-row p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .turn-now .reveal-creature { width: min(20cqi, 34dvh); }
   .reveal-fact { font-size: min(3.9cqi, 6.4dvh); }
   .waiting-bowl { width: min(36cqi, 56dvh); }

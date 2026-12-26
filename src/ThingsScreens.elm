@@ -138,7 +138,7 @@ nextJudgeScreen room things =
               else
                 text ""
             ]
-        , div [ class "between-side" ] [ scores Nothing Nothing room things ]
+        , div [ class "between-side" ] [ scores Nothing Nothing (always "") room things ]
         ]
 
 
@@ -361,11 +361,22 @@ readingScreen model room things reading =
     div [ class "judge reading team-lagoon" ]
         [ div [ class "judge-side" ]
             [ h1 [ class "reading-prompt", id "prompt" ] [ text reading.prompt ]
-            , if reading.turn == Nothing then
-                text ""
+            , case Ui.findPerson room reading.turn of
+                Just person ->
+                    p []
+                        [ text
+                            ((if nothingYet room reading then
+                                "Read every answer out loud. Then " ++ person.name ++ " guesses out loud who wrote one."
 
-              else
-                p [] [ text "Read them all out loud. When a guess is right, the writer owns up and you tap the check. Nobody can guess the judge's answer." ]
+                              else
+                                person.name ++ " guesses out loud."
+                             )
+                                ++ " When the writer owns up, tap the check on their answer. Nobody can guess yours."
+                            )
+                        ]
+
+                Nothing ->
+                    text ""
             , roster room things reading
             ]
         , div [ class "judge-main" ]
@@ -381,6 +392,13 @@ readingScreen model room things reading =
             ]
         , turnBar room things reading
         ]
+
+
+{-| The answers are being read out, or the first guess is still being made.
+-}
+nothingYet : RoomView -> Round -> Bool
+nothingYet room reading =
+    (reading.takeBack == Nothing) && (reading.revealed == Nothing) && List.length reading.stillIn == List.length room.people - 1
 
 
 {-| Who is guessing, and the way to say they got it wrong, along the bottom of the
@@ -449,7 +467,7 @@ turnBar room things reading =
             bar (text "")
                 "Round over"
                 ""
-                (roundOver room things reading)
+                (lastPoint room things reading ++ judgeName room things ++ " gets one for judging.")
                 (button [ class "primary", id "next-prompt", nextRound reading ] [ text "Next round" ])
 
 
@@ -474,16 +492,34 @@ caughtThisTurn room reading =
             (span [] [ text "Caught" ] :: List.map face caught)
 
 
-{-| Where the points at the end of a round came from.
+{-| Why the last guess is worth two.
 -}
-roundOver : RoomView -> ThingsView -> Round -> String
-roundOver room things reading =
+lastPoint : RoomView -> ThingsView -> Round -> String
+lastPoint room things reading =
     case Ui.findPerson room reading.bonus of
         Just person ->
-            person.name ++ " also gets a point for " ++ Ui.possessive (judgeName room things) ++ " answer. " ++ judgeName room things ++ " gets one for judging."
+            "Only " ++ judgeName room things ++ " was left to guess, so " ++ person.name ++ " gets that point too. "
 
         Nothing ->
-            judgeName room things ++ " gets a point for judging."
+            ""
+
+
+{-| Where somebody's points in a round that is over came from.
+-}
+earned : RoomView -> ThingsView -> Round -> Person -> String
+earned room things reading person =
+    let
+        guesses =
+            List.filter (\answer -> answer.guessedBy == Just person.id) reading.answers |> List.length
+    in
+    [ ( guesses == 1, "+1 for a guess" )
+    , ( guesses > 1, "+" ++ String.fromInt guesses ++ " for guesses" )
+    , ( reading.bonus == Just person.id, "+1 for " ++ Ui.possessive (judgeName room things) ++ " answer" )
+    , ( things.judge == Just person.id, "+1 for judging" )
+    ]
+        |> List.filter Tuple.first
+        |> List.map Tuple.second
+        |> String.join ", "
 
 
 type alias Seat =
@@ -513,7 +549,14 @@ seats room things reading =
                 Seat person "next" "next"
 
             else if isIn person then
-                Seat person "in" ""
+                Seat person
+                    (if reading.turn == Nothing then
+                        ""
+
+                     else
+                        "in"
+                    )
+                    ""
 
             else
                 Seat person "out" "out"
@@ -551,7 +594,8 @@ roster room things reading =
 
 
 {-| The order of play and the points in one list, on every other screen. Once the
-round is over nobody is up, so it goes back to the scores with the best first.
+round is over nobody is up, so it goes back to the scores with the best first,
+and says where this round's points came from.
 -}
 lineup : RoomView -> ThingsView -> Round -> Html msg
 lineup room things reading =
@@ -572,7 +616,7 @@ lineup room things reading =
             )
     in
     if reading.turn == Nothing then
-        scores Nothing scorer room things
+        scores Nothing scorer (earned room things reading) room things
 
     else
         Html.Keyed.node "div"
@@ -720,16 +764,16 @@ listeningScreen model room things reading =
                 p [ class "lead", id "left-out" ]
                     [ text ("They started without " ++ Ui.possessive (Ui.listNames leftOut) ++ " answer. It's still here if the host goes back.") ]
 
-        nobodyCaught =
-            List.length reading.stillIn == List.length room.people - 1
+        isMine person =
+            List.any (\mine -> mine.id == person.id) room.mine
     in
     div [ class "between listening" ]
         [ case reading.revealed of
             Just answer ->
-                div [ class "up-next team-lagoon prompt-tank revealing" ]
+                div [ classList [ ( "up-next team-lagoon prompt-tank revealing", True ), ( "round-over", reading.turn == Nothing ), ( "streak", List.length reading.haul > 1 ) ] ]
                     [ h2 [ id "prompt" ] [ text reading.prompt ]
                     , Html.Keyed.node "div" [ class "reveals" ] [ ( String.fromInt answer.id, reveal room answer ) ]
-                    , if List.length reading.haul > 1 then
+                    , if List.length reading.haul > 1 && reading.turn /= Nothing then
                         caughtThisTurn room reading
 
                       else
@@ -738,16 +782,21 @@ listeningScreen model room things reading =
                         [ text
                             (case Ui.findPerson room reading.turn of
                                 Just person ->
-                                    if person.id == answer.guessedBy then
-                                        person.name ++ " gets another guess"
-
-                                    else
+                                    if person.id /= answer.guessedBy then
                                         person.name ++ " is up next"
 
+                                    else if isMine person then
+                                        person.name ++ ", guess again"
+
+                                    else
+                                        person.name ++ " gets another guess"
+
                                 Nothing ->
-                                    "Round over. " ++ roundOver room things reading
+                                    "Round over. " ++ lastPoint room things reading
                             )
                         ]
+                    , nextUp room reading
+                    , unguessed room reading
                     ]
 
             Nothing ->
@@ -759,11 +808,18 @@ listeningScreen model room things reading =
                                 [ Html.Keyed.node "div" [] [ ( String.fromInt person.id, div [ class "reveal-creature" ] [ Creature.wearing person ] ) ]
                                 , h1 []
                                     [ text
-                                        (if List.any (\mine -> mine.id == person.id) room.mine then
-                                            person.name ++ ", it's your turn to guess"
+                                        (case ( isMine person, nothingYet room reading ) of
+                                            ( True, True ) ->
+                                                person.name ++ ", you guess first"
 
-                                         else
-                                            person.name ++ " is guessing"
+                                            ( True, False ) ->
+                                                person.name ++ ", guess out loud"
+
+                                            ( False, True ) ->
+                                                person.name ++ " guesses first"
+
+                                            ( False, False ) ->
+                                                person.name ++ " is guessing"
                                         )
                                     ]
                                 ]
@@ -772,13 +828,12 @@ listeningScreen model room things reading =
                                 [ h1 [] [ text "Round over" ] ]
                         )
                     , if reading.turn == Nothing then
-                        p [ class "lead" ] [ text (roundOver room things reading) ]
-
-                      else if nobodyCaught then
-                        p [ class "lead", id "what-to-do" ] [ text (whatToDo room things reading) ]
+                        p [ class "lead" ] [ text (lastPoint room things reading) ]
 
                       else
-                        text ""
+                        p [ class "lead", id "what-to-do" ] [ text (whatToDo room things reading) ]
+                    , nextUp room reading
+                    , unguessed room reading
                     , missed
                     ]
         , div [ class "between-side" ]
@@ -786,8 +841,42 @@ listeningScreen model room things reading =
         ]
 
 
-{-| Whoever is guessing and everybody else have different jobs, so a phone only
-says what the people holding it have to do.
+{-| So that whoever is next can start thinking.
+-}
+nextUp : RoomView -> Round -> Html msg
+nextUp room reading =
+    case ( reading.next == reading.turn, Ui.findPerson room reading.next ) of
+        ( False, Just person ) ->
+            div [ class "next-up", id "next-up" ] [ face person, span [] [ text (person.name ++ " is next") ] ]
+
+        _ ->
+            text ""
+
+
+{-| What nobody guessed, once the round is over: the judge's answer, and that of
+whoever was left.
+-}
+unguessed : RoomView -> Round -> Html msg
+unguessed room reading =
+    let
+        row answer =
+            case ( answer.guessedBy, Ui.findPerson room answer.writtenBy ) of
+                ( Nothing, Just person ) ->
+                    Just (div [ class "unguessed-row" ] [ face person, p [] [ strong [] [ text (person.name ++ " wrote ") ], text answer.text ] ])
+
+                _ ->
+                    Nothing
+    in
+    if reading.turn == Nothing then
+        div [ class "unguessed-rows", id "unguessed" ] (List.filterMap row reading.answers)
+
+    else
+        text ""
+
+
+{-| Guessing happens out loud and only the judge taps anything, so every phone
+says so. Whoever is guessing and everybody else have different jobs, so a phone
+only says what the people holding it have to do.
 -}
 whatToDo : RoomView -> ThingsView -> Round -> String
 whatToDo room things reading =
@@ -798,18 +887,32 @@ whatToDo room things reading =
         guesser =
             Ui.findPerson room reading.turn |> Maybe.map .name |> Maybe.withDefault "somebody"
 
-        listen =
-            "Listen to " ++ judgeName room things ++ " and say who wrote what."
+        judge =
+            judgeName room things
+
+        ownUp =
+            "f it's yours, own up, and " ++ judge ++ " marks it."
+
+        guess =
+            if nothingYet room reading then
+                "First, " ++ judge ++ " reads every answer out loud. Then say who wrote one."
+
+            else
+                "Say who wrote what. " ++ judge ++ " marks it."
     in
     case ( List.any guessing room.mine, List.all guessing room.mine ) of
         ( True, True ) ->
-            listen
+            guess
 
         ( True, False ) ->
-            listen ++ " Anybody else here: if " ++ guesser ++ " guesses yours, own up."
+            guess ++ " Anybody else here: i" ++ ownUp
 
         _ ->
-            "If " ++ guesser ++ " guesses yours, own up."
+            if nothingYet room reading then
+                "First, " ++ judge ++ " reads every answer out loud. Then " ++ guesser ++ " says who wrote one. I" ++ ownUp
+
+            else
+                guesser ++ " says out loud who wrote what. I" ++ ownUp
 
 
 {-| The answer everybody just heard. Its writer pops up behind it and signs it,
@@ -862,15 +965,24 @@ tallies room things =
 
 
 {-| `counted` is how far the final count has got, and `scorer` just got a point.
+`note` goes under a name.
 -}
-scores : Maybe Int -> Maybe PlayerId -> RoomView -> ThingsView -> Html msg
-scores counted scorer room things =
+scores : Maybe Int -> Maybe PlayerId -> (Person -> String) -> RoomView -> ThingsView -> Html msg
+scores counted scorer note room things =
     let
         row tally =
             ( String.fromInt tally.person.id
             , div [ class "tally team-lagoon" ]
                 [ span [ class "guesser-bubble small-bubble" ] [ Creature.wearing tally.person ]
-                , span [ class "tally-name" ] [ text tally.person.name ]
+                , div [ class "tally-name" ]
+                    [ text tally.person.name
+                    , case note tally.person of
+                        "" ->
+                            text ""
+
+                        words ->
+                            span [ class "seat-note", id ("note-" ++ String.fromInt tally.person.id) ] [ text words ]
+                    ]
                 , case tally.person.title of
                     Just title ->
                         span [ class "tally-medal", Attr.title (Titles.name title) ] [ Medal.view title ]
@@ -938,7 +1050,7 @@ overScreen model room things =
             else
                 []
         , story = text ""
-        , scores = \counted -> scores counted Nothing room things
+        , scores = \counted -> scores counted Nothing (always "") room things
         }
 
 
