@@ -404,10 +404,36 @@ drags phone depths =
         )
 
 
+{-| A card that has been signed, and maybe has a sticker from whoever guessed it.
+-}
+isCard : { words : String, owner : String, sticker : Maybe String } -> Phone -> Step
+isCard { words, owner, sticker } phone =
+    let
+        card =
+            Query.find [ Selector.class "sign", Selector.containing [ Selector.text words ] ]
+    in
+    phone.checkView 200
+        (Expect.all
+            [ card >> Query.find [ Selector.class "sign-name" ] >> Query.has [ Selector.text owner ]
+            , case sticker of
+                Just name ->
+                    card >> Query.find [ Selector.class "seal" ] >> Query.has [ Selector.text name ]
+
+                Nothing ->
+                    card >> Query.hasNot [ Selector.class "seal" ]
+            ]
+        )
+
+
+labelled : String -> Selector.Selector
+labelled words =
+    Selector.attribute (Html.Attributes.attribute "aria-label" words)
+
+
 {-| The cards are shuffled, so find the one with this answer first.
 -}
-opensAnswer : Phone -> String -> Step
-opensAnswer phone text =
+guessedRight : Phone -> String -> Step
+guessedRight phone text =
     T.andThen 100
         (\data ->
             let
@@ -431,7 +457,7 @@ opensAnswer phone text =
             in
             case card of
                 Just answer ->
-                    [ tap phone ("answer-card-" ++ String.fromInt answer.id) ]
+                    [ tap phone ("right-" ++ String.fromInt answer.id) ]
 
                 Nothing ->
                     [ T.checkState 0 (\_ -> Err ("No answer says " ++ text)) ]
@@ -742,10 +768,14 @@ tests =
     , momentPlays "first-word" "" 7 [ "Time" ] ""
     , momentPlays "dare" "went=slipped&points=3" 6 [ "Dillon slipped", "3 points to Lagoon" ] ""
     , momentPlays "empties-bowl" "" 2 [ "You emptied the bowl!", "Dillon keeps going" ] ""
-    , momentPlays "who-wrote-it" "" 4 [ "wrote it" ] ""
+    , momentPlays "who-wrote-it" "" 3 [ "wrote it" ] ""
     , momentPlays "found-them" "off-by=0" 7 [ "4 points" ] ""
     , momentPlays "titles" "title=evil-genius&count=42&word=long" 3 [ "Evil genius", "42 seconds in all" ] ""
-    , momentPlays "titles" "game=things" 1 [] ""
+    , momentPlays "who-wrote-it" "people=8" 6 [ "Next round" ] ""
+    , momentPlays "titles" "game=things" 2 [ "Maya wins" ] ""
+    , momentPlays "titles" "game=things&went=tie" 2 [ "Dillon and Maya tie" ] ""
+    , momentPlays "titles" "game=things&went=comeback&people=3" 2 [ "Dillon wins" ] ""
+    , momentPlays "titles" "game=things&went=runaway&people=8" 2 [ "Maya wins" ] ""
     , momentPlays "titles" "game=deep-down&went=tie" 1 [] ""
     , momentPlays "titles" "went=tie&teams=4&people=8" 2 [ "It's a tie" ] ""
     , evening "A phone in a key moment really works, and doing the next step by hand moves the script along"
@@ -1261,37 +1291,150 @@ tests =
             , T.group (List.map (sees maya) [ "Old string", "Spare keys", "Batteries", "Coupons" ])
             , T.group (List.map (doesNotSee dillon) [ "Old string", "Spare keys", "Batteries", "Coupons" ])
             , T.group (List.map (doesNotSee sam) [ "Old string", "Spare keys", "Batteries", "Coupons" ])
-            , reads dillon "answers-left" "4"
-            , opensAnswer maya "Old string"
-            , tap maya "guesser-3"
-            , sees maya "Dillon wrote it, Sam got it"
-            , reads dillon "reveal" "Old string"
-            , reads dillon "reveal" "Dillon wrote it"
-            , reads sam "reveal" "Sam got it"
-            , T.group (List.map (doesNotSee sam) [ "Spare keys", "Batteries", "Coupons" ])
-            , reads dillon "answers-left" "3"
-            , reads dillon "points-3" "1"
-            , opensAnswer maya "Old string"
-            , tap maya "guesser-4"
+
+            -- Maya has to read them all first, and guessing is out loud.
+            , sees dillon "Sam guesses first"
+            , reads dillon "what-to-do" "First, Maya reads every answer out loud. Then Sam says who wrote one."
+            , reads dillon "next-up" "Grandma is next"
+            , sees sam "Sam, you guess first"
+            , sees maya "Read every answer out loud. Then Sam guesses out loud who wrote one."
+            , reads maya "turn-bar" "Sam is up"
+            , reads maya "turn-bar" "Grandma is next"
+            , sees maya "Nobody can guess yours"
+            , hasNo maya "take-back"
+
+            -- The one guessing and everybody else are told different things.
+            , reads sam "what-to-do" "Then say who wrote one."
+            , doesNotSee dillon "Then say who wrote one"
+
+            -- Somebody peeking at the judge's phone can't tell which one is Maya's.
+            , maya.checkView 200 (Query.findAll [ Selector.class "verdict-right" ] >> Query.count (Expect.equal 4))
+            , guessedRight maya "Spare keys"
+            , reads maya "slip" "That one's yours"
+            , maya.checkView 200 (Query.findAll [ Selector.class "verdict-right" ] >> Query.count (Expect.equal 4))
             , reads dillon "points-3" "0"
+            , sees dillon "Sam guesses first"
+            , tap maya "wrong-guess"
+            , sees dillon "Grandma is guessing"
+            , reads dillon "what-to-do" "Grandma says out loud who wrote what. If it's yours, own up, and Maya marks it."
+            , reads dillon "next-up" "Dillon is next"
+            , sees maya "Grandma guesses out loud. When the writer owns up, tap the check on their answer."
+            , maya.checkView 200 (Query.find [ Selector.id "open-answers" ] >> Query.has [ labelled "Grandma got this right" ])
+            , reads maya "wrong-guess" "Next turn"
+            , maya.checkView 200 (Query.find [ Selector.id "wrong-guess" ] >> Query.hasNot [ Selector.tag "svg" ])
+            , reads maya "wrong-guess" "Grandma guessed wrong"
+
+            -- Undo is away from the turn, and says what it takes back.
+            , reads maya "take-back" "Back to Sam's turn"
+            , maya.checkView 200 (Query.find [ Selector.id "turn-bar" ] >> Query.hasNot [ Selector.id "take-back" ])
+            , guessedRight maya "Old string"
+            , hasNo maya "slip"
+            , reads maya "guessed" "Old string"
+            , maya.checkView 200 (Query.find [ Selector.id "open-answers" ] >> Query.hasNot [ Selector.text "Old string" ])
+
+            -- The card is the same everywhere: it belongs to Dillon, and Grandma
+            -- is a sticker on it. An open one has nobody on it.
+            , T.group (List.map (isCard { words = "Old string", owner = "Dillon", sticker = Just "Grandma" }) [ maya, dillon, sam ])
+            , maya.checkView 200 (Query.find [ Selector.id "open-answers" ] >> Query.hasNot [ Selector.class "creature" ])
+            , T.group (List.map (\phone -> doesNotSee phone "Dillon wrote it") [ maya, dillon, sam ])
+            , reads sam "turn-now" "Grandma, guess again"
+            , reads dillon "turn-now" "Grandma gets another guess"
+            , reads dillon "next-up" "Sam is next"
+            , T.group (List.map (doesNotSee sam) [ "Spare keys", "Batteries", "Coupons" ])
+            , reads dillon "spot-1" "out"
+            , reads dillon "spot-2" "judge"
+            , reads dillon "spot-3" "next"
+            , reads dillon "spot-4" "up now"
+            , reads dillon "spot-4" "1"
+            , hasNo dillon "roster"
             , reads dillon "points-4" "1"
             , tap maya "next-prompt"
+            , sees maya "2 people are still in"
+            , tap maya "confirm-yes"
             , sees dillon "Dillon, you're the judge"
             , reads maya "points-4" "1"
+            , reads maya "points-2" "1"
+            , tap dillon "claim-judge"
+            , tap dillon "prompt-0"
+            , everyoneAnswers dillon maya sam
+            , tap dillon "start-reading"
+            , sees sam "Maya guesses first"
+            , guessedRight dillon "Batteries"
+            , guessedRight dillon "Coupons"
+            , sees dillon "Round over"
+            , sees dillon "Unguessed"
+            , doesNotSee dillon "Read them all out loud"
+
+            -- Nobody can guess the judge, so Dillon's card is signed without a sticker.
+            , isCard { words = "Old string", owner = "Dillon", sticker = Nothing } dillon
+            , reads sam "turn-now" "Round over. Only Dillon was left to guess, so Maya gets that point too."
+
+            -- Everybody finds out who wrote the rest, and where the points came from.
+            , reads sam "unguessed" "Old string"
+            , reads sam "unguessed" "Spare keys"
+            , reads sam "note-2" "+2 for guesses, +1 for Dillon's answer"
+            , reads sam "note-1" "+1 for judging"
+            , hasNo sam "note-3"
+            , reads sam "points-2" "4"
+            , reads sam "points-1" "1"
+            , tap dillon "next-prompt"
+            , sees sam "Sam, you're the judge"
             , tap dillon "finish-things"
-            , doesNotSee sam "Grandma wins"
+            , doesNotSee sam "Maya wins"
             , sees sam "And the winner is"
             , waits 3
-            , sees sam "Grandma wins"
+            , sees sam "Maya wins"
             , waits 4
             , has sam "title-reveal"
             , waits 16
             , T.group (List.map (reads sam "awards") [ "Dillon", "Maya", "Sam", "Grandma" ])
-            , T.group (List.map (doesNotSee sam) [ "Spare keys", "Batteries", "Coupons" ])
+            , doesNotSee sam "Spare keys"
             , tap dillon "switch-fishbowl"
             , maya.checkView 200 (Query.findAll [ Selector.class "swimmer-title" ] >> Query.count (Expect.equal 4))
             , has dillon "words-form-1"
             , sees maya "Maya, write 3 words"
+            ]
+        )
+    , thingsNight "Things: the big screen says what is going on between people, and the titles quote what they wrote"
+        (\dillon maya sam _ ->
+            let
+                guessed =
+                    guessedRight maya
+
+                nobodySays words =
+                    T.group (List.map (\phone -> doesNotSee phone words) [ dillon, sam ])
+            in
+            [ tap maya "claim-judge"
+            , types maya "own-prompt" "Things in the junk drawer"
+            , submits maya "own-prompt-form"
+            , everyoneAnswers dillon maya sam
+            , tap maya "start-reading"
+            , guessed "Old string"
+            , isCard { words = "Old string", owner = "Dillon", sticker = Just "Sam" } dillon
+            , hasNo dillon "reveal-fact"
+            , hasNo dillon "haul"
+            , tap maya "wrong-guess"
+            , guessed "Batteries"
+            , isCard { words = "Batteries", owner = "Sam", sticker = Just "Grandma" } dillon
+            , reads dillon "turn-now" "Round over"
+            , tap maya "next-prompt"
+            , tap maya "claim-judge"
+            , types maya "own-prompt" "Things you shouldn't say at a wedding"
+            , submits maya "own-prompt-form"
+            , T.group [ answers dillon 1 "Is there a refund?", answers maya 2 "Speak now", answers sam 3 "Which one is it?", answers sam 4 "Nice try" ]
+            , tap maya "start-reading"
+            , guessed "Nice try"
+            , reads dillon "reveal-fact" "Sam gets Grandma back"
+            , nobodySays "Speak now"
+            , guessed "Is there a refund?"
+            , reads dillon "note-3" "+2 for guesses, +1 for Maya's answer"
+
+            -- Nothing is left to guess, so the judge's answer comes out too.
+            , reads dillon "unguessed" "Speak now"
+            , tap maya "next-prompt"
+            , tap dillon "finish-things"
+            , waits 40
+            , reads sam "awards" "Is there a refund?"
             ]
         )
     , thingsNight "Things: a phone that slept into the next round starts with an empty answer"
@@ -1302,6 +1445,7 @@ tests =
             , T.backendUpdate 100 (Types.Disconnected (Effect.Lamdera.sessionIdFromString "maya") maya.clientId)
             , tap dillon "start-reading"
             , tap dillon "next-prompt"
+            , tap dillon "confirm-yes"
             , tap dillon "claim-judge"
             , tap dillon "prompt-0"
             , T.backendUpdate 100 (Types.Connected (Effect.Lamdera.sessionIdFromString "maya") maya.clientId)
@@ -1345,7 +1489,7 @@ tests =
             , tap dillon "confirm-yes"
             , sees dillon "Spare keys"
             , doesNotSee sam "Sam's answer"
-            , sees sam "guess who wrote what"
+            , sees sam "Then say who wrote one"
             ]
         )
     , thingsNight "Things: a host rescues the answers when the judge's phone dies, and can undo"
@@ -1361,6 +1505,7 @@ tests =
             , doesNotSee maya "Spare keys"
             , tap dillon "points-plus-2"
             , tap dillon "host-next-prompt"
+            , tap dillon "confirm-yes"
             , sees maya "is the judge"
             , tap dillon "undo"
             , sees dillon "Spare keys"
@@ -1743,7 +1888,321 @@ tests =
                     ]
             ]
         )
+    , hostVanishes "When two phones drop at the same moment, somebody can still take over as host" "maya" "dillon"
+    , hostVanishes "It doesn't matter which of them drops first" "dillon" "maya"
+    , thingsNight "Things: undo asks before it throws answers away"
+        (\dillon maya sam _ ->
+            [ tap dillon "claim-judge"
+            , tap dillon "prompt-0"
+            , everyoneAnswers dillon maya sam
+            , tap dillon "start-reading"
+            , tap dillon "host-button"
+
+            -- A double tap, quicker than the server can answer.
+            , dillon.click 200 (Dom.id "undo")
+            , dillon.click 20 (Dom.id "undo")
+            , sees maya "Every answer is in"
+            , tap dillon "undo"
+            , sees dillon "Everybody's answers are thrown away"
+            , sees maya "Every answer is in"
+            , tap dillon "confirm-no"
+            , sees maya "Every answer is in"
+            , tap dillon "undo"
+            , tap dillon "confirm-yes"
+            , sees maya "Dillon is picking a prompt"
+            ]
+        )
+    , thingsNight "Things: a double tap can't count twice, skip somebody or skip the round"
+        (\dillon maya sam _ ->
+            [ tap dillon "claim-judge"
+            , tap dillon "prompt-0"
+            , everyoneAnswers dillon maya sam
+            , tap dillon "start-reading"
+            , dillon.click 200 (Dom.id "wrong-guess")
+            , dillon.click 10 (Dom.id "wrong-guess")
+            , sees sam "Sam, guess out loud"
+            , guessedRight dillon "Spare keys"
+
+            -- It has gone to the pile of guessed ones, so there is nothing to tap twice.
+            , isCard { words = "Spare keys", owner = "Maya", sticker = Just "Sam" } dillon
+            , reads sam "points-3" "1"
+            , tap dillon "next-prompt"
+            , sees dillon "2 people are still in"
+            , sees sam "Sam, guess again"
+            , tap dillon "confirm-no"
+            , guessedRight dillon "Coupons"
+            , sees dillon "Round over"
+            , tap dillon "next-prompt"
+            , sees sam "is the judge"
+            ]
+        )
+    , thingsNight "Things: everybody is told that the writer owns up"
+        (\dillon maya sam _ ->
+            [ tap dillon "claim-judge"
+            , tap dillon "prompt-0"
+            , everyoneAnswers dillon maya sam
+            , tap dillon "start-reading"
+            , sees dillon "When the writer owns up"
+            , tap dillon "wrong-guess"
+            , tap dillon "take-back"
+            , tap dillon "wrong-guess"
+            , sees maya "If it's yours, own up, and Dillon marks it"
+            , sees sam "Say who wrote what. Dillon marks it."
+
+            -- It is still there after somebody has been caught.
+            , guessedRight dillon "Spare keys"
+            , tap dillon "wrong-guess"
+            , sees maya "If it's yours, own up, and Dillon marks it"
+            , dillon.checkView 200 (Query.find [ Selector.id "open-answers" ] >> Query.has [ labelled "Grandma got this right" ])
+            ]
+        )
+    , thingsNight "Things: the judge can fix a wrong tap, or say that somebody else is up"
+        (\dillon maya sam _ ->
+            [ tap maya "claim-judge"
+            , tap maya "prompt-0"
+            , everyoneAnswers dillon maya sam
+            , tap maya "start-reading"
+            , guessedRight maya "Old string"
+            , reads dillon "points-3" "1"
+            , reads maya "take-back" "Undo Sam's point"
+            , tap maya "take-back"
+            , hasNo maya "take-back"
+            , reads dillon "points-3" "0"
+            , hasNo dillon "reveal"
+            , doesNotSee dillon "Old string"
+            , tap maya "wrong-guess"
+            , sees dillon "Grandma is guessing"
+            , tap maya "take-back"
+            , sees dillon "Sam guesses first"
+            , tap maya "spot-1"
+            , sees dillon "Dillon, guess out loud"
+
+            -- Dillon can't have guessed Dillon.
+            , guessedRight maya "Old string"
+            , reads maya "slip" "Dillon wrote that one"
+            , hasNo dillon "reveal"
+            , reads dillon "points-1" "0"
+            ]
+        )
+    , thingsNight "Things: an answer still being typed survives when reading starts without it"
+        (\dillon maya sam _ ->
+            [ tap dillon "claim-judge"
+            , tap dillon "prompt-0"
+            , answers dillon 1 "Old string"
+            , answers maya 2 "Spare keys"
+            , types sam "answer-3" "Batteries for the remote"
+            , tap dillon "read-early"
+            , tap dillon "confirm-yes"
+            , sees sam "They started without Sam's answer"
+            , doesNotSee maya "They started without"
+            , tap dillon "host-button"
+            , tap dillon "undo"
+            , has sam "answer-form-3"
+            , sam.checkView 300 (Query.find [ Selector.id "answer-3" ] >> Query.has [ Selector.attribute (valueIs "Batteries for the remote") ])
+            , submits sam "answer-form-3"
+            , sees dillon "Waiting for Grandma"
+            ]
+        )
+    , thingsNight "Things: the host is asked too before leaving somebody's answer out"
+        (\dillon maya _ _ ->
+            [ tap dillon "claim-judge"
+            , tap dillon "prompt-0"
+            , answers dillon 1 "Old string"
+            , tap dillon "host-button"
+            , tap dillon "host-start-reading"
+            , sees dillon "Read only the answers that are in?"
+            , has maya "answer-form-2"
+            , tap dillon "confirm-yes"
+            , sees maya "Round over"
+            ]
+        )
+    , thingsNight "A new phone carries on as whoever's phone died, points and all"
+        (\dillon maya sam link ->
+            [ tap maya "claim-judge"
+            , tap maya "prompt-0"
+            , everyoneAnswers dillon maya sam
+            , tap maya "start-reading"
+            , guessedRight maya "Old string"
+            , fallsAsleep "maya" maya
+            , opensPhone "spare" link handheld <|
+                \spare ->
+                    [ hasNo spare "its-me-1"
+                    , hasNo spare "its-me-3"
+                    , tap spare "its-me-2"
+                    , sees spare "Carry on as Maya"
+                    , tap spare "confirm-yes"
+
+                    -- Maya was judging, so the answers come along.
+                    , sees spare "Spare keys"
+                    , reads spare "turn-bar" "Sam is up"
+                    , guessedRight spare "Coupons"
+                    , reads dillon "points-2" "1"
+                    , reads dillon "points-3" "3"
+                    , dillon.checkView 200 (Query.findAll [ Selector.class "tally" ] >> Query.count (Expect.equal 4))
+                    , wakesUp "maya" maya
+                    , has maya "join-form"
+                    , hasNo maya "its-me-2"
+                    , doesNotSee maya "Batteries"
+                    ]
+            ]
+        )
+    , thingsNight "Somebody whose phone died can carry on at a friend's phone"
+        (\dillon maya sam _ ->
+            [ tap dillon "claim-judge"
+            , tap dillon "prompt-0"
+            , fallsAsleep "maya" maya
+            , tap dillon "host-button"
+            , tap dillon "tab-people"
+            , tap dillon "host-add-person"
+            , tap dillon "its-me-2"
+            , tap dillon "confirm-yes"
+            , hasNo dillon "join-form"
+            , answers dillon 1 "Old string"
+            , answers dillon 2 "Spare keys"
+            , sees sam "Sam's answer"
+            ]
+        )
+    , deepNight "Hiding on a teammate's phone, it can be passed back to dive"
+        (\dillon maya sam grandma _ ->
+            [ tap dillon "start-game"
+            , tap sam "claim-hiding"
+            , sees sam "You're hiding here"
+            , tap sam "said-it"
+            , sees sam "Keep a straight face"
+            , tap sam "put-away"
+            , sees sam "Where is Dillon hiding?"
+            , drags sam [ 60 ]
+            , tap sam "dive"
+            , waits 2
+            , sees grandma "Which way is Dillon?"
+            ]
+        )
+    , deepNight "Hiding on the other team's phone, it can still shine the light"
+        (\dillon maya sam grandma _ ->
+            [ tap dillon "start-game"
+            , tap maya "claim-hiding"
+            , tap maya "said-it"
+            , tap maya "put-away"
+            , sees maya "Coral is choosing a depth"
+            , drags sam [ 60 ]
+            , tap sam "dive"
+            , waits 2
+            , tap maya "way-up"
+            , tap maya "shine"
+            , waits 11
+            , sees grandma "Dillon was at"
+            ]
+        )
+    , deepNight "When a team has nobody left to dive, anybody can, without the host"
+        (\dillon maya sam grandma _ ->
+            [ tap dillon "start-game"
+            , tap dillon "host-button"
+            , tap dillon "tab-people"
+            , tap dillon "person-3"
+            , tap dillon "remove-3"
+            , tap dillon "confirm-yes"
+            , tap dillon "host-close"
+            , sees maya "Anybody can dive"
+            , hides dillon
+            , sees maya "anybody can dive"
+            , drags maya [ 60 ]
+            , tap maya "dive"
+            , waits 2
+            , tap grandma "way-up"
+            , tap grandma "shine"
+            , waits 11
+            , sees maya "Dillon was at"
+            , tap maya "next-clue"
+            , sees grandma "Maya hides next"
+            ]
+        )
+    , deepNight "Shuffling teams asks first once a game is going"
+        (\dillon maya _ _ _ ->
+            [ tap dillon "host-button"
+            , tap dillon "host-shuffle"
+            , hasNo dillon "confirm-yes"
+            , tap dillon "host-close"
+            , tap dillon "start-game"
+            , tap dillon "host-button"
+            , tap dillon "tab-people"
+            , teamsStay (tap dillon "host-shuffle")
+            , sees dillon "Undo can't put them back"
+            , teamsStay (tap dillon "confirm-no")
+            , tap dillon "host-shuffle"
+            , tap dillon "confirm-yes"
+            , hasNo dillon "confirm-yes"
+            , hiderIsOnTheirTeam
+            , sees maya "hides first"
+            ]
+        )
     ]
+
+
+{-| Two phones drop so close together that the second is gone before the server
+has finished telling the room about the first.
+-}
+hostVanishes : String -> String -> String -> EndToEnd
+hostVanishes name first second =
+    thingsNight name
+        (\dillon maya sam _ ->
+            let
+                drops after session =
+                    T.backendUpdate after
+                        (Types.Disconnected (Effect.Lamdera.sessionIdFromString session)
+                            (if session == "maya" then
+                                maya.clientId
+
+                             else
+                                dillon.clientId
+                            )
+                        )
+            in
+            [ drops 1000 first
+            , drops 0 second
+            , waits 1
+            , tap sam "become-host"
+            , has sam "host-button"
+            ]
+        )
+
+
+teamsNow : BackendModel -> List (List Int)
+teamsNow backend =
+    Dict.values backend.rooms |> List.map (.players >> Dict.values >> List.map .team)
+
+
+teamsStay : Step -> Step
+teamsStay step =
+    T.andThen 100
+        (\before ->
+            [ step
+            , T.checkState 300
+                (\after ->
+                    if teamsNow before.backend == teamsNow after.backend then
+                        Ok ()
+
+                    else
+                        Err "The teams changed"
+                )
+            ]
+        )
+
+
+hiderIsOnTheirTeam : Step
+hiderIsOnTheirTeam =
+    T.checkState 200
+        (\data ->
+            case Dict.values data.backend.rooms |> List.map (\room -> ( room.phase, room.players )) of
+                [ ( Game.PlayingDeep game, players ) ] ->
+                    if (game.state.hider |> Maybe.andThen (\id -> Dict.get id players) |> Maybe.map .team) == Just game.state.team then
+                        Ok ()
+
+                    else
+                        Err "Whoever is hiding isn't on the team that's up"
+
+                _ ->
+                    Err "Nobody is playing Deep Down"
+        )
 
 
 valueIs : String -> Html.Attribute msg

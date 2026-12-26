@@ -152,8 +152,15 @@ exports.init = async function init(app) {
 
   const sounds = {
     voice: (t, { creature, wait }) => voices[creature % voices.length](t + (wait || 0) / 1000),
-    // The answer surfaces, then its writer speaks up.
-    reveal: (t, { creature }) => { [0, 0.09, 0.18].forEach((d, i) => bloop(t, d, 300 + i * 130)); voices[creature % voices.length](t + 0.45); },
+    // The answer surfaces, its writer pops up and speaks, then the name and the
+    // seal are slapped on. The waits match .sign in ThingsStyle.elm.
+    reveal: (t, { creature }) => {
+      [0, 0.09, 0.18].forEach((d, i) => bloop(t, d, 300 + i * 130));
+      voices[creature % voices.length](t + 0.45);
+      note(t, 1.22, 0.09, [300, 170], { loud: 0.45, attack: 0.004 });
+      note(t, 1.76, 0.16, [210, 85], { loud: 0.7, attack: 0.004 });
+      hiss(t, 1.76, 0.07, [1500, 700], { loud: 0.3, attack: 0.003, sharp: 0.6 });
+    },
     pop: (t) => bloop(t, 0, 460, 0.8),
     tick: (t) => note(t, 0, 0.07, [640, 520], { loud: 0.4, attack: 0.004 }),
     splash: (t) => { hiss(t, 0, 0.75, [2600, 480], { loud: 0.7, attack: 0.01, sharp: 0.6 }); [0.18, 0.3, 0.38, 0.52, 0.66].forEach((d, i) => bloop(t, d, 340 + ((i * 170) % 420), 0.3)); },

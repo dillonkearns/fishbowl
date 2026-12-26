@@ -143,7 +143,7 @@ playing : (Game.Game -> Game.Game) -> Room
 playing change =
     let
         at =
-            Game.apply { now = 0, session = "host", hostHere = True }
+            Game.apply { now = 0, session = "host", hostHere = True, here = [] }
 
         room =
             Game.newRoom { code = "ABCD", now = 0, session = "host" }

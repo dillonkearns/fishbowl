@@ -23,7 +23,7 @@ import Game exposing (Action(..), Clock(..), Mode(..), Phase(..), PlayerId, Room
 import Recap
 import Rides
 import RoomView exposing (RoomView)
-import Set
+import Set exposing (Set)
 import Sounds exposing (Sound)
 import Things
 import Titles
@@ -448,8 +448,15 @@ press app session msg moments =
 
 
 act : Int -> String -> Action -> Room -> Room
-act now session =
-    Game.apply { now = now, session = session, hostHere = True }
+act now session action room =
+    Game.apply { now = now, session = session, hostHere = True, here = Set.toList (everybodyHere room) } action room
+
+
+{-| Nobody's phone ever goes quiet in a key moment.
+-}
+everybodyHere : Room -> Set String
+everybodyHere room =
+    Dict.values room.players |> List.map .session |> (::) screen |> Set.fromList
 
 
 {-| Send every phone its own view of the room, like the server does.
@@ -458,7 +465,7 @@ tellPhones : App -> Moments -> ( Moments, List Sound )
 tellPhones app moments =
     let
         here =
-            Dict.values moments.room.players |> List.map .session |> (::) screen |> Set.fromList
+            everybodyHere moments.room
 
         view session =
             RoomView.forPhone { now = moments.now, session = session, here = here } moments.room
@@ -1322,6 +1329,41 @@ stealAHat =
     }
 
 
+{-| The answers being read, if that is what the room is doing.
+-}
+thingsRound : Room -> Maybe ( Things.State, Things.Round )
+thingsRound room =
+    case room.phase of
+        PlayingThings { state } ->
+            case state.stage of
+                Things.Reading reading ->
+                    Just ( state, reading )
+
+                _ ->
+                    Nothing
+
+        _ ->
+            Nothing
+
+
+{-| The answers that whoever is up could guess. The ones by whoever joined first
+come last, so they stay in the round for longest.
+-}
+catchable : Things.State -> Things.Round -> List Int
+catchable state reading =
+    List.filter (\answer -> answer.guessedBy == Nothing && Just answer.by /= reading.turn && Just answer.by /= state.judge) reading.answers
+        |> List.sortBy (\answer -> -answer.by)
+        |> List.map .id
+
+
+{-| Who is up, and an answer that they could get right.
+-}
+nextCatch : Room -> Maybe ( Int, Int )
+nextCatch room =
+    thingsRound room
+        |> Maybe.andThen (\( state, reading ) -> Maybe.map2 Tuple.pair reading.turn (catchable state reading |> List.head))
+
+
 whoWroteIt : Scenario
 whoWroteIt =
     let
@@ -1354,28 +1396,11 @@ whoWroteIt =
         writesAnswer chosen id =
             ( phoneOf id, InThings (Things.WriteAnswer id (List.drop (id - 1) (answers chosen) |> List.head |> Maybe.withDefault "The dog")) )
 
-        cards room =
-            case room.phase of
-                PlayingThings { state } ->
-                    case state.stage of
-                        Things.Reading reading ->
-                            List.filter (\answer -> answer.guessedBy == Nothing) reading.answers
+        rightOne room =
+            nextCatch room |> Maybe.map (\( who, card ) -> [ ( phoneOf 1, Did (InThings (Things.GuessedRight card who)) ) ]) |> Maybe.withDefault []
 
-                        _ ->
-                            []
-
-                _ ->
-                    []
-
-        -- Anybody but the writer, and not always the same person.
-        guesserOf room card =
-            Dict.keys room.players |> List.filter ((/=) card.by) |> List.drop (modBy 2 card.id) |> List.head |> Maybe.withDefault 1
-
-        opensCard room =
-            List.take 1 (cards room) |> List.map (\card -> ( phoneOf 1, PressedAnswerCard card.id ))
-
-        award room card =
-            ( phoneOf 1, Did (InThings (Things.Award card.id (Just (guesserOf room card)))) )
+        wrongOne room =
+            nextCatch room |> Maybe.map (\( who, _ ) -> [ ( phoneOf 1, Did (InThings (Things.GuessedWrong who)) ) ]) |> Maybe.withDefault []
     in
     { slug = "who-wrote-it"
     , game = "Things"
@@ -1403,10 +1428,23 @@ whoWroteIt =
             in
             [ { says = nameOf room 2 ++ " is the last to answer", does = Press (\_ -> [ writesAnswer chosen 2 |> Tuple.mapSecond Did ]), pause = 3000 }
             , { says = judge ++ " reads them all out", does = taps (phoneOf 1) (InThings Things.StartReading), pause = 4000 }
-            , { says = "Somebody guesses one, so " ++ judge ++ " taps it", does = Press opensCard, pause = 2500 }
-            , { says = "It's right, and everybody finds out", does = Press (\now -> cards now |> List.take 1 |> List.map (award now)), pause = 5000 }
-            , { says = "And another", does = Press (\now -> opensCard now ++ (cards now |> List.take 1 |> List.map (award now))), pause = 5000 }
-            , { says = "The rest are guessed", does = Press (\now -> cards now |> List.map (award now)), pause = 4000 }
+            , { says = "Somebody guesses right, so " ++ judge ++ " taps that answer", does = Press rightOne, pause = 5000 }
+            , { says = "They go again and get it wrong, so the turn moves on", does = Press wrongOne, pause = 4000 }
+            , { says = "The next person catches somebody too", does = Press rightOne, pause = 5000 }
+            , { says = "The rest are caught"
+              , does =
+                    Press
+                        (\now ->
+                            case thingsRound now of
+                                Just ( state, reading ) ->
+                                    catchable state reading
+                                        |> List.map (\card -> ( phoneOf 1, Did (InThings (Things.GuessedRight card (Maybe.withDefault 0 reading.turn))) ))
+
+                                Nothing ->
+                                    []
+                        )
+              , pause = 5000
+              }
             , { says = "On to the next judge", does = taps (phoneOf 1) (InThings Things.NextPrompt), pause = 4000 }
             ]
     }
@@ -1848,7 +1886,8 @@ nearlyOver chosen =
            )
 
 
-{-| Two rounds of Things, with every answer guessed.
+{-| A few rounds of Things, with everybody caught. The first two people are the
+ones to beat, and they judge the first two rounds.
 -}
 thingsNearlyOver : Options -> Night
 thingsNearlyOver chosen =
@@ -1862,63 +1901,48 @@ thingsNearlyOver chosen =
         ids =
             Dict.keys started.room.players
 
-        answersPerRound =
-            List.length ids
+        -- Who does the catching in each round. Everybody gets one, and the last
+        -- of them gets the rest.
+        rounds =
+            case setting "went" all chosen of
+                1 ->
+                    [ [ 2 ], [ 3, 1 ], [ 2 ] ]
 
-        -- One of the first two people. Nobody guesses their own.
-        guesser number by =
-            let
-                wanted =
-                    case setting "went" all chosen of
-                        1 ->
-                            2
+                2 ->
+                    [ [ 2 ], [ 1 ], [ 1 ] ]
 
-                        2 ->
-                            if number < answersPerRound - 1 then
-                                1
+                3 ->
+                    [ [ 2 ], [ 1 ] ]
 
-                            else
-                                2
-
-                        3 ->
-                            1 + modBy 2 number
-
-                        _ ->
-                            if number == 2 then
-                                2
-
-                            else
-                                1 + modBy 2 number
-            in
-            if wanted == by then
-                3 - by
-
-            else
-                wanted
+                _ ->
+                    [ [ 2 ], [ 3, 1 ] ]
 
         write id =
             does (phoneOf id) (InThings (Things.WriteAnswer id (List.drop id wordBank |> List.head |> Maybe.withDefault "Crouton")))
 
-        guessAll number night =
-            case night.room.phase of
-                PlayingThings { state } ->
-                    case state.stage of
-                        Things.Reading { answers } ->
-                            List.indexedMap Tuple.pair answers
-                                |> List.foldl (\( index, answer ) -> does screen (InThings (Things.Award answer.id (Just (guesser (number * answersPerRound + index) answer.by))))) night
+        catches night =
+            case nextCatch night.room of
+                Just ( who, card ) ->
+                    does screen (InThings (Things.GuessedRight card who)) night
 
-                        _ ->
-                            night
-
-                _ ->
+                Nothing ->
                     night
 
-        round number night =
+        takesTurn who =
+            does screen (InThings (Things.SetTurn who)) >> catches
+
+        round catchers night =
             List.foldl write (does screen (InThings (Things.PickPrompt "Things you shouldn't lick")) (does screen (InThings Things.ClaimJudge) night)) ids
                 |> does screen (InThings Things.StartReading)
-                |> guessAll number
+                |> (\reading -> List.foldl takesTurn reading catchers)
+                |> (\reading -> List.foldl (\_ -> catches) reading ids)
     in
-    started |> round 0 |> does screen (InThings Things.NextPrompt) |> round 1
+    case rounds of
+        first :: others ->
+            List.foldl (\catchers -> does screen (InThings Things.NextPrompt) >> round catchers) (round first started) others
+
+        [] ->
+            started
 
 
 {-| Three clues for every team.

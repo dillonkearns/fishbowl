@@ -38,7 +38,6 @@ type alias FrontendModel =
     , drafts : Dict PlayerId (List String)
     , answerDrafts : Dict PlayerId String
     , promptDraft : String
-    , openAnswer : Maybe Int
     , hostOpen : Bool
     , hostTab : HostTab
     , editing : Maybe PlayerId
@@ -145,7 +144,6 @@ type FrontendMsg
     | TypedPrompt String
     | TypedAnswer PlayerId String
     | PressedAnswer PlayerId
-    | PressedAnswerCard Int
     | PressedShare String
     | PressedMute
     | PressedRenameTeam TeamId String

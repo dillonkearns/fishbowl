@@ -46,14 +46,16 @@ css =
 .deep-scenery .bob { animation: none; }
 @keyframes blink { 0%, 100% { transform: none; } 45% { transform: scaleY(.1); } 58% { transform: none; } }
 
-.deep-head { position: absolute; left: var(--safe-l); top: var(--safe-t); width: calc(100cqw - var(--safe-l) - var(--safe-r) - 176px); display: grid; gap: 7px; pointer-events: none; }
+/* The top word sits at the surface, or lower if the heading needs the room. */
+.deep-words { --surface: 516; position: absolute; inset: var(--safe-t) auto 0 var(--safe-l); display: grid; align-content: start; justify-items: start; row-gap: 10px; grid-template-rows: minmax(max(0px, calc(100% - var(--floor) - var(--surface) * var(--unit) - 10px)), auto) auto; pointer-events: none; }
+.deep-head { align-self: start; width: calc(100cqw - var(--safe-l) - var(--safe-r) - 176px); display: grid; gap: 7px; pointer-events: none; }
 .deep-head h1 { font-size: 30px; line-height: 1.02; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .deep-head h1 span { display: block; }
 .deep-head p { font-size: 17px; font-weight: 600; line-height: 1.2; }
 .deep-top, .deep-bottom { font-weight: 800; line-height: 1; letter-spacing: -.03em; pointer-events: none; }
 .deep-short { --words: 42px; }
 .deep-long { --words: 29px; }
-.deep-top { position: absolute; left: var(--safe-l); top: calc(100% - var(--floor) - 516 * var(--unit)); width: min(190px, 46cqw); font-size: var(--words); text-wrap: balance; }
+.deep-top { width: min(190px, 46cqw); font-size: var(--words); text-wrap: balance; }
 .deep-floor { position: absolute; inset: auto 0 0 0; height: var(--floor); padding: 6px var(--safe-r) var(--safe-b) var(--safe-l); display: grid; align-content: space-between; gap: 8px; }
 .deep-bottom { font-size: min(var(--words), 38px); min-height: 1em; }
 .deep-go { display: flex; align-items: center; gap: 10px; min-height: 58px; }
@@ -84,7 +86,8 @@ css =
 }
 @container stage (min-width: 600px) {
   .deep { --floor: calc(92px + var(--safe-b)); }
-  .deep-head { top: calc(var(--safe-t) + 10px); width: calc(100cqw - 402 * var(--unit) - var(--safe-l)); gap: 12px; }
+  .deep-words { --surface: 500; top: calc(var(--safe-t) + 10px); }
+  .deep-head { width: calc(100cqw - 402 * var(--unit) - var(--safe-l)); gap: 12px; }
   .deep-head h1 { font-size: min(6.6cqi, 10.5dvh); }
   .deep-head p { font-size: min(2.8cqi, 4.2dvh); max-width: 34em; }
   /* One line for each team. */
@@ -92,9 +95,12 @@ css =
   .deep-result h1 { font-size: min(4.8cqi, 7dvh); }
   .deep-short { --words: min(9.5cqi, 14dvh); }
   .deep-long { --words: min(5.6cqi, 9dvh); }
-  .deep-top { width: calc(100cqw - 402 * var(--unit) - var(--safe-l)); top: calc(100% - var(--floor) - 500 * var(--unit)); }
+  .deep-top { width: calc(100cqw - 402 * var(--unit) - var(--safe-l)); }
   .deep-floor { grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 24px; padding-top: 14px; }
   .deep-bottom { font-size: min(var(--words), 11dvh); }
+  /* Up and Down leave the bottom word less room. */
+  .deep-floor:has(.deep-ways) .deep-bottom { font-size: min(var(--words), 5cqi, 8dvh); }
+  .deep-long .deep-floor:has(.deep-ways) .deep-bottom { font-size: min(3.6cqi, 6dvh); }
   .deep-go .primary { min-width: 230px; }
   .deep-asides { bottom: calc(var(--floor) + 40px); }
   .deep-note { white-space: nowrap; }

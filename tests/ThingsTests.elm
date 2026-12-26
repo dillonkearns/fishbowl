@@ -18,7 +18,7 @@ host =
 
 at : String -> Game.Action -> Room -> Room
 at session =
-    Game.apply { now = 0, session = session, hostHere = True }
+    Game.apply { now = 0, session = session, hostHere = True, here = [] }
 
 
 things : String -> Things.Action -> Room -> Room
@@ -124,9 +124,33 @@ card text room =
     answersSeen "maya" room |> List.filter (.text >> (==) text) |> List.head |> Maybe.map .id |> Maybe.withDefault -1
 
 
-award : String -> Maybe Int -> Room -> Room
-award text who room =
-    things "maya" (Award (card text room) who) room
+{-| Whose turn it is to guess.
+-}
+up : Room -> Maybe Int
+up =
+    looking .turn >> Maybe.andThen identity
+
+
+looking : (ThingsView.Round -> a) -> Room -> Maybe a
+looking what room =
+    case Maybe.map .moment (seenThings "maya" room) of
+        Just (ReadingAnswers r) ->
+            Just (what r)
+
+        _ ->
+            Nothing
+
+
+{-| Whoever is up guesses who wrote this, and the writer owns up.
+-}
+right : String -> Room -> Room
+right text room =
+    things "maya" (GuessedRight (card text room) (up room |> Maybe.withDefault -1)) room
+
+
+wrong : Room -> Room
+wrong room =
+    things "maya" (GuessedWrong (up room |> Maybe.withDefault -1)) room
 
 
 suite : Test
@@ -171,7 +195,7 @@ suite =
                 \_ ->
                     let
                         again =
-                            reading |> award "string" (Just 3) |> things host Finish |> at host PlayAgain
+                            reading |> right "string" |> things host Finish |> at host PlayAgain
                     in
                     Expect.equal ( "choosing", 0 ) ( stage again, points 3 again )
             ]
@@ -295,7 +319,7 @@ suite =
                 \_ ->
                     let
                         guessedOne =
-                            reading |> award "string" (Just 3)
+                            reading |> right "string"
                     in
                     Expect.equal ( [ Nothing, Nothing, Nothing, Nothing ], [ Just 1 ] )
                         ( List.map .writtenBy (answersSeen "maya" reading)
@@ -323,46 +347,13 @@ suite =
                                 |> Tuple.second
                     in
                     Expect.greaterThan 2 (Set.size (Set.fromList orders))
-            , test "the guesser gets the point, not the writer" <|
-                \_ ->
-                    let
-                        room =
-                            reading |> award "string" (Just 3)
-                    in
-                    Expect.equal ( 1, 0 ) ( points 3 room, points 1 room )
-            , test "the judge can guess too" <|
-                \_ -> Expect.equal 1 (points 2 (reading |> award "string" (Just 2)))
-            , test "tapping the same person twice counts once" <|
-                \_ -> Expect.equal 1 (points 3 (reading |> award "string" (Just 3) |> award "string" (Just 3)))
-            , test "changing who got it moves the point" <|
-                \_ ->
-                    let
-                        room =
-                            reading |> award "string" (Just 3) |> award "string" (Just 4)
-                    in
-                    Expect.equal ( 0, 1 ) ( points 3 room, points 4 room )
-            , test "clearing it takes the point back and hides the writer again" <|
-                \_ ->
-                    let
-                        room =
-                            reading |> award "string" (Just 3) |> award "string" Nothing
-                    in
-                    Expect.equal ( 0, [] ) ( points 3 room, List.filterMap .writtenBy (answersSeen "maya" room) )
             , test "ordinary players can't hand out points" <|
-                \_ -> Expect.equal 0 (points 3 (reading |> things "sam" (Award 1 (Just 3))))
-            , test "everyone sees how many are left" <|
-                \_ ->
-                    case Maybe.map .moment (seenThings host (reading |> award "string" (Just 3))) of
-                        Just (ReadingAnswers r) ->
-                            Expect.equal ( 4, 3 ) ( r.total, r.left )
-
-                        _ ->
-                            Expect.fail "should be reading"
+                \_ -> Expect.equal 0 (points 3 (reading |> things "sam" (GuessedRight (card "string" reading) 3)))
             , test "points carry into the next round" <|
                 \_ ->
                     let
                         room =
-                            reading |> award "string" (Just 3) |> things "maya" NextPrompt
+                            reading |> right "string" |> things "maya" NextPrompt
                     in
                     Expect.equal ( "choosing", 1 ) ( stage room, points 3 room )
             , test "tapping next round twice moves on once" <|
@@ -374,12 +365,153 @@ suite =
                         |> Maybe.map .round
                         |> Expect.equal (Just 2)
             ]
+        , describe "Taking turns"
+            [ test "it starts after the judge, and a wrong guess passes it on, never to the judge" <|
+                \_ ->
+                    Expect.equal [ Just 3, Just 4, Just 1, Just 3 ]
+                        (List.map up [ reading, reading |> wrong, reading |> wrong |> wrong, reading |> wrong |> wrong |> wrong ])
+            , test "a right guess is a point, and another guess" <|
+                \_ ->
+                    let
+                        room =
+                            reading |> right "string"
+                    in
+                    Expect.equal ( Just 3, 1, 0 ) ( up room, points 3 room, points 1 room )
+            , test "whoever is caught is out, and doesn't get a turn" <|
+                \_ ->
+                    let
+                        room =
+                            reading |> right "coupons"
+                    in
+                    Expect.equal ( Just [ 3, 1 ], Just 1 ) ( looking .stillIn room, up (wrong room) )
+            , test "everybody still in is listed in the order they will guess, starting with whoever is up" <|
+                \_ ->
+                    Expect.equal [ Just [ 3, 4, 1 ], Just [ 4, 1, 3 ], Just [ 1, 3, 4 ] ]
+                        (List.map (looking .stillIn) [ reading, reading |> wrong, reading |> wrong |> wrong ])
+            , test "the people caught this turn line up, until the turn passes" <|
+                \_ ->
+                    Expect.equal [ Just [ 4 ], Just [] ]
+                        [ looking .haul (reading |> right "coupons"), looking .haul (reading |> right "coupons" |> wrong) ]
+            , test "tapping wrong guess twice only passes one person" <|
+                \_ -> Expect.equal (Just 4) (up (reading |> things "maya" (GuessedWrong 3) |> things "maya" (GuessedWrong 3)))
+            , test "tapping a right guess twice counts once" <|
+                \_ ->
+                    let
+                        tap =
+                            things "maya" (GuessedRight (card "string" reading) 3)
+                    in
+                    Expect.equal 1 (points 3 (reading |> tap |> tap))
+            , test "the judge can jump to somebody else who is still in" <|
+                \_ ->
+                    let
+                        room =
+                            reading |> right "coupons"
+                    in
+                    Expect.equal [ Just 1, Just 3, Just 3 ]
+                        (List.map (\id -> up (things "maya" (SetTurn id) room)) [ 1, 2, 4 ])
+            , test "an ordinary player can't pass the turn" <|
+                \_ -> Expect.equal (Just 3) (up (reading |> things "sam" (GuessedWrong 3) |> things "sam" (SetTurn 4)))
+            , test "nobody can guess their own answer, and the judge is told to check" <|
+                \_ ->
+                    let
+                        room =
+                            reading |> right "batteries"
+                    in
+                    Expect.equal ( 0, Just (Just ThingsView.TheirOwn), Just 3 ) ( points 3 room, looking .slip room, up room )
+            , test "the judge can take back a wrong tap, right or wrong" <|
+                \_ ->
+                    Expect.equal [ ( Just 3, 0 ), ( Just 3, 0 ) ]
+                        (List.map (things "maya" UndoTurn >> (\room -> ( up room, points 3 room )))
+                            [ reading |> right "string", reading |> wrong ]
+                        )
+            , test "taking back never goes back to the writing" <|
+                \_ -> Expect.equal ( "reading", Just Nothing ) ( stage (reading |> things "maya" UndoTurn), looking .takeBack reading )
+            , test "somebody who leaves loses their turn" <|
+                \_ -> Expect.equal (Just 4) (up (reading |> at host (RemovePlayer 3)))
+            , test "whoever has only their own answer left to guess is passed over" <|
+                \_ ->
+                    -- Grandma didn't write anything, so she can still guess Dillon.
+                    writing
+                        |> things host (WriteAnswer 1 "string")
+                        |> things "maya" (WriteAnswer 2 "keys")
+                        |> things "sam" (WriteAnswer 3 "batteries")
+                        |> things "maya" StartReading
+                        |> wrong
+                        |> wrong
+                        |> right "batteries"
+                        |> up
+                        |> Expect.equal (Just 4)
+            ]
+        , describe "The judge's answer"
+            [ test "can't be guessed" <|
+                \_ ->
+                    let
+                        room =
+                            reading |> right "keys"
+                    in
+                    Expect.equal ( 0, Just 3 ) ( points 3 room, up room )
+            , test "is only pointed out to the judge after they tap it, and then without saying which it was" <|
+                \_ ->
+                    Expect.equal ( Just Nothing, Just (Just ThingsView.TheJudges) )
+                        ( looking .slip reading, looking .slip (right "keys" reading) )
+            , test "goes to whoever makes the last guess, along with a point for the judge" <|
+                \_ ->
+                    let
+                        room =
+                            reading |> right "string" |> right "coupons"
+                    in
+                    Expect.equal ( Nothing, [ 0, 1, 3, 0 ], Just (Just 3) ) ( up room, List.map (\id -> points id room) [ 1, 2, 3, 4 ], looking .bonus room )
+            , test "nothing extra if the judge didn't write one" <|
+                \_ ->
+                    let
+                        room =
+                            writing
+                                |> things host (WriteAnswer 1 "string")
+                                |> things "sam" (WriteAnswer 3 "batteries")
+                                |> things "sam" (WriteAnswer 4 "coupons")
+                                |> things "maya" StartReading
+                                |> right "string"
+                                |> right "coupons"
+                    in
+                    Expect.equal ( 2, 1, Just Nothing ) ( points 3 room, points 2 room, looking .bonus room )
+            , test "everybody's answer has a name on it once the round is over" <|
+                \_ -> Expect.equal 4 (reading |> right "string" |> right "coupons" |> answersSeen "maya" |> List.filterMap .writtenBy |> List.length)
+            , test "the judge gets one point for judging, however the round ends" <|
+                \_ ->
+                    Expect.equal [ 1, 1, 1 ]
+                        (List.map (points 2)
+                            [ reading |> right "string" |> right "coupons" |> things "maya" NextPrompt
+                            , reading |> things "maya" NextPrompt
+                            , reading |> things host Finish
+                            ]
+                        )
+            , test "undo takes the judge's point back too" <|
+                \_ -> Expect.equal 0 (points 2 (reading |> right "string" |> right "coupons" |> at host Undo))
+            , test "a new judge can't be guessed, and isn't up" <|
+                \_ ->
+                    let
+                        room =
+                            reading |> things host (SetJudge 3)
+
+                        seenBySam what now =
+                            case Maybe.map .moment (seenThings "sam" now) of
+                                Just (ReadingAnswers r) ->
+                                    what r
+
+                                _ ->
+                                    Nothing
+                    in
+                    Expect.equal ( Just 4, Just ThingsView.TheJudges )
+                        ( seenBySam .turn room
+                        , seenBySam .slip (things "sam" (GuessedRight (card "batteries" reading) 4) room)
+                        )
+            ]
         , describe "Fixing things"
             [ test "undo steps back out of the next round" <|
                 \_ ->
                     let
                         room =
-                            reading |> award "string" (Just 3) |> things "maya" NextPrompt |> at host Undo
+                            reading |> right "string" |> things "maya" NextPrompt |> at host Undo
                     in
                     Expect.equal ( "reading", 1 ) ( stage room, points 3 room )
             , test "undo brings a finished game back" <|
@@ -402,7 +534,7 @@ suite =
             , test "undo leaves the answers with the phone that is judging now" <|
                 \_ ->
                     reading
-                        |> award "string" (Just 3)
+                        |> right "string"
                         |> things host ClaimJudge
                         |> at host Undo
                         |> answersSeen host

@@ -16,7 +16,7 @@ host =
 
 at : Int -> String -> Action -> Room -> Room
 at now session =
-    Game.apply { now = now, session = session, hostHere = True }
+    Game.apply { now = now, session = session, hostHere = True, here = [] }
 
 
 {-| Dillon and Sam are Coral and go first. Maya and Jo are Lagoon, so they do the

@@ -74,7 +74,6 @@ newPhone key origin =
     , drafts = Dict.empty
     , answerDrafts = Dict.empty
     , promptDraft = ""
-    , openAnswer = Nothing
     , hostOpen = False
     , hostTab = NowTab
     , editing = Nothing
@@ -363,7 +362,7 @@ step msg model =
                 ( model, [] )
 
             else
-                openUrl url { model | hostOpen = False, adding = False, watching = False, drafts = Dict.empty, answerDrafts = Dict.empty, promptDraft = "", openAnswer = Nothing }
+                openUrl url { model | hostOpen = False, adding = False, watching = False, drafts = Dict.empty, answerDrafts = Dict.empty, promptDraft = "" }
 
         Started time ->
             let
@@ -450,18 +449,6 @@ step msg model =
                 Nothing ->
                     ( model, [] )
 
-        PressedAnswerCard card ->
-            ( { model
-                | openAnswer =
-                    if model.openAnswer == Just card then
-                        Nothing
-
-                    else
-                        Just card
-              }
-            , []
-            )
-
         PressedShare url ->
             ( { model | shared = True }, [ Share url ] )
 
@@ -515,13 +502,13 @@ step msg model =
         Did action ->
             ( { model
                 | confirming = Nothing
-                , openAnswer =
+                , adding =
                     case action of
-                        InThings (Things.Award _ _) ->
-                            Nothing
+                        CarryOnAs _ ->
+                            False
 
                         _ ->
-                            model.openAnswer
+                            model.adding
               }
             , ask action model
             )
@@ -945,8 +932,9 @@ receive room now asItWas =
 
                 -- Each of these belongs to one step of Things.
                 , answerDrafts =
-                    if promptBeingAnswered (InRoom room) == promptBeingAnswered model.room then
-                        model.answerDrafts
+                    if promptInPlay (InRoom room) == promptInPlay model.room then
+                        -- Whatever is left is what somebody hadn't dropped in yet.
+                        Dict.filter (\id _ -> not (List.member id (answered room))) model.answerDrafts
 
                     else
                         Dict.empty
@@ -957,13 +945,6 @@ receive room now asItWas =
 
                         _ ->
                             ""
-                , openAnswer =
-                    case Maybe.map .moment room.things of
-                        Just (ThingsView.ReadingAnswers _) ->
-                            model.openAnswer
-
-                        _ ->
-                            Nothing
             }
     in
     ( next
@@ -1014,17 +995,33 @@ wordSetOf status =
             Nothing
 
 
-{-| A phone that was asleep can go straight from one prompt to the next, so it
-isn't enough to know that people are writing.
+{-| Who on this phone has dropped their answer in.
 -}
-promptBeingAnswered : RoomStatus -> Maybe ( Int, String )
-promptBeingAnswered status =
+answered : RoomView -> List Game.PlayerId
+answered room =
+    case Maybe.map .moment room.things of
+        Just (ThingsView.WritingAnswers { mine }) ->
+            List.filter .done mine |> List.map .id
+
+        _ ->
+            []
+
+
+{-| A phone that was asleep can go straight from one prompt to the next, so it
+isn't enough to know that people are writing. The prompt is still in play while
+its answers are read, because the host can go back to let somebody finish.
+-}
+promptInPlay : RoomStatus -> Maybe ( Int, String )
+promptInPlay status =
     case status of
         InRoom room ->
             case room.things of
                 Just things ->
                     case things.moment of
                         ThingsView.WritingAnswers { prompt } ->
+                            Just ( things.round, prompt )
+
+                        ThingsView.ReadingAnswers { prompt } ->
                             Just ( things.round, prompt )
 
                         _ ->

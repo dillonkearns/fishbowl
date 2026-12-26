@@ -36,12 +36,17 @@ And it runs Deep Down, for teams: one person hides at a secret depth between two
 - After a turn, the shared screen can remark on it (a word at the buzzer, a record), without giving away a word.
 - Anyone can make their creature show off at any time, except while their own team is guessing.
 - Host controls work at any moment: pause, add or remove time, change points, undo, end a turn, move to any round, and hand host to another phone. No state may be terminal.
+- When a phone dies, its owner can carry on as themselves on another one, with their points and whatever job they were doing. Only people whose phones have gone quiet are offered.
+- Shuffling teams during a game asks first, because undo can't put them back.
 - The host picks the game in the lobby, before anyone writes, and can switch after a game with everyone still in the room.
 - Things needs three people. The judge rotates, anyone can take over before the prompt is picked, and a host can move judging to another phone at any time.
-- In Things, one point goes to whoever guessed, none to the writer, and the judge can guess too. There is no fixed length; the host ends it.
-- Things shows an answer, its writer and who got it to the whole room once it has been guessed.
+- In Things the judge can't tell if a guess is right, so the writer owns up and then the judge taps right on that answer, or wrong. A guessed answer moves to its own pile below, and a second quick tap does nothing. Both can be undone, and going on while people are still in asks first.
+- In Things the app keeps the turns, in the order people joined, starting after the judge. A right guess earns another one, and a wrong guess passes the turn. Whoever is caught is out for the round. The judge can tap anybody who is still in to make it their turn.
+- An answer still being typed when the reading starts stays on that phone, in case the host goes back. Undo asks before it throws answers away.
+- In Things, one point goes to whoever guessed and none to the writer. The judge gets one point for judging, however the round ends. Nobody can guess the judge's answer, and the judge doesn't guess. The judge's phone never shows which answer is the judge's own, in case somebody peeks. If the judge marks it as guessed, the app says that it doesn't count, without saying which one it was. Whoever makes the last guess gets a point for that answer too, without another tap. There is no fixed length; the host ends it.
+- Things shows an answer, its writer and who got it to the whole room once it has been guessed, along with everybody caught this turn. Every screen shows who is in, who is out and who is up.
 - Deep Down needs two people on every team. The clue is said, never typed, so the app doesn't know it.
-- In Deep Down, the hider's team drags the depth on any of its own phones and locks it with "Dive here". Then the other team picks up or down on any of its phones. The host can do either for them.
+- In Deep Down, the hider's team drags the depth on any of its own phones and locks it with "Dive here". Then the other team picks up or down on any of its phones. The host can do either for them. If the hider is the only one left on a team, anybody else can dive for them.
 - Depths run from 0 at the surface to 100 m on the sea floor. Nobody hides or dives above 15 or below 85, so the whole target always fits.
 - A dive is worth 4 within 3 m, 3 within 9 m, 2 within 15 m, and otherwise nothing. The right direction is worth 1, and nothing after a perfect 4. The zones and the points are always drawn in the color of the team that would get them.
 - Teams swap after every clue. With three or four teams, the next team in turn has the flashlight. The first to 10 points wins; the host can change that, even mid-game.
@@ -87,8 +92,21 @@ Use these to decide whether an idea belongs in a game, and what shape it should 
 12. **The laugh belongs to the room.** Give people the ammunition: a funny situation, a surprise, an odd constraint. What they do with it is the fun part, so the game sets it up and gets out of the way. A Things prompt is only a start, and the answer is what gets quoted.
 13. **Silly rules make silly moments.** Few people volunteer to look ridiculous, but almost everybody will if the rules say so. Acting out a word without talking does it every time. Give people a rule to follow, and never just ask them to be funny.
 14. **Hands before phones.** If people can do it by pointing, shouting or standing up, don't make it a tap. When it does need a tap, one on the shared screen beats one on everybody's phone. A dare is offered, argued over and judged out loud, and the screen only writes it down.
+15. **Never stop the game to ask about the game.** The best extras come from what the game already knows: who guessed whom, how long a word took, who came from behind. A tap is fine when it is part of playing, or when people would have to do it with paper anyway, like writing a word or picking teams. Don't add one just to feed an award. Asking the room to vote on the funniest answer turns a laugh into paperwork, so let them laugh and move on.
 
-Before building an idea, ask: who does it give something to do, and when? What does it make people say to each other? Where does it show up again? Are they looking at each other or at a phone? What happens if everybody ignores it? If the last answer is "the game stops", change the idea.
+Before building an idea, ask: who does it give something to do, and when? What does it make people say to each other? Where does it show up again? Are they looking at each other or at a phone? Does it ask for anything the game could have noticed by itself? What happens if everybody ignores it? If the last answer is "the game stops", change the idea.
+
+## The Card
+Anything a player writes for the room to see is a card, and it always reads the same way. This is what makes it look like ours, the way a tweet looks like a tweet. `DESIGN.md` says how it is drawn.
+
+1. **A card belongs to whoever wrote it.** Their creature holds it up from behind like a sign, with their name stuck to the edge. That is the whole signature: never "wrote it", "by" or "said".
+2. **The words are the biggest thing on it.** They are what everybody laughs at.
+3. **Anybody else goes on top, as a sticker.** Whoever guessed it is a green seal on a card that is already somebody's. A sticker overlaps the edge, sits a little crooked, and is smaller than the owner. It never covers a word.
+4. **An unsigned card is a secret.** With no creature on it, nobody has been told whose it is. Every unsigned card looks the same, the judge's own as well.
+5. **Signing is the reveal.** Once the writer has owned up, their creature pops up from behind the card, grabs the edge and slaps its name on. Then the seal lands. The shared screen gets the big version, and the judge's phone a small, quick one.
+6. **The same on every screen.** The shared screen, the judge's phone and everybody else's show the same card at different sizes.
+
+If a card needs a sentence to explain who did what, the drawing is wrong.
 
 ## Accessibility & Inclusion
 Time and words left must be readable from across a room. Honor reduced motion.

@@ -23,7 +23,7 @@ host =
 
 at : Int -> String -> Action -> Room -> Room
 at now session =
-    Game.apply { now = now, session = session, hostHere = True }
+    Game.apply { now = now, session = session, hostHere = True, here = [] }
 
 
 {-| Everybody on the first team, each on a phone of their own: "p1", "p2" and

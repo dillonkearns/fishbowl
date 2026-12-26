@@ -15,7 +15,7 @@ host =
 
 at : Int -> String -> Action -> Room -> Room
 at now session =
-    Game.apply { now = now, session = session, hostHere = True }
+    Game.apply { now = now, session = session, hostHere = True, here = [] }
 
 
 lobby : Room
@@ -428,9 +428,28 @@ suite =
             , test "anyone can take over as host only when no host phone is connected" <|
                 \_ ->
                     ( lobby |> at 0 "sam" BecomeHost |> Game.isHost "sam"
-                    , lobby |> Game.apply { now = 0, session = "sam", hostHere = False } BecomeHost |> Game.isHost "sam"
+                    , lobby |> Game.apply { now = 0, session = "sam", hostHere = False, here = [] } BecomeHost |> Game.isHost "sam"
                     )
                         |> Expect.equal ( False, True )
+            , test "somebody whose phone died mid-turn carries on giving clues on another one" <|
+                \_ ->
+                    started
+                        |> at 0 host ClaimClues
+                        |> at 0 host StartClock
+                        |> at 1000 "spare" (CarryOnAs 1)
+                        |> (\r -> at 2000 "spare" (Guessed (current r)) r)
+                        |> total
+                        |> Expect.equal 1
+            , test "nobody can take over a phone that is still in the room" <|
+                \_ ->
+                    lobby
+                        |> Game.apply { now = 0, session = "spare", hostHere = True, here = [ "maya" ] } (CarryOnAs 2)
+                        |> .players
+                        |> Dict.get 2
+                        |> Maybe.map .session
+                        |> Expect.equal (Just "maya")
+            , test "a host whose phone died is still a host on another one" <|
+                \_ -> lobby |> at 0 "spare" (CarryOnAs 1) |> Game.isHost "spare" |> Expect.equal True
             , test "a host can share the controls with another player" <|
                 \_ -> lobby |> at 0 host (MakeHost 2) |> Game.isHost "maya" |> Expect.equal True
             , test "someone who arrives late gets a team right away" <|

@@ -76,6 +76,13 @@ screen model room deep =
 -- WHO HIDES NEXT
 
 
+{-| Whoever is on the team that's up, apart from the hider.
+-}
+divingFor : RoomView -> DeepView -> List Person
+divingFor room deep =
+    List.filter (\one -> one.team == deep.team && Just one.id /= deep.hider) room.people
+
+
 nextUpScreen : RoomView -> DeepView -> Html FrontendMsg
 nextUpScreen room deep =
     let
@@ -86,7 +93,7 @@ nextUpScreen room deep =
             hiderName room deep
 
         diving =
-            List.filter (\one -> one.team == deep.team && Just one.id /= deep.hider) room.people |> List.map .name
+            divingFor room deep |> List.map .name
     in
     div [ class "between turns deep-next" ]
         [ div [ class ("up-next " ++ Ui.teamClass room deep.team), id "up-next" ]
@@ -112,13 +119,16 @@ nextUpScreen room deep =
                 ]
             , p [ class "up-team" ]
                 [ text
-                    (Ui.listNames diving
-                        ++ (if List.length diving == 1 then
-                                " dives. "
+                    ((case diving of
+                        [] ->
+                            "Anybody can dive. "
 
-                            else
-                                " dive. "
-                           )
+                        [ one ] ->
+                            one ++ " dives. "
+
+                        _ ->
+                            Ui.listNames diving ++ " dive. "
+                     )
                         ++ Ui.teamName room deep.light
                         ++ " has the flashlight."
                     )
@@ -282,20 +292,22 @@ sea room deep { look, sky, head, sub, picture, steer, words, asides, actions } =
                 }
                 picture
             ]
-        , div [ class "deep-head", Attr.attribute "aria-live" "polite" ]
-            [ h1 [ id "deep-head" ] (String.lines head |> List.map (\line -> span [] [ text line ]))
-            , if sub == "" then
-                text ""
+        , div [ class "deep-words" ]
+            [ div [ class "deep-head", Attr.attribute "aria-live" "polite" ]
+                [ h1 [ id "deep-head" ] (String.lines head |> List.map (\line -> span [] [ text line ]))
+                , if sub == "" then
+                    text ""
 
-              else
-                p [ id "deep-sub" ] [ text sub ]
+                  else
+                    p [ id "deep-sub" ] [ text sub ]
+                ]
+            , case words of
+                Just { top } ->
+                    p [ class "deep-top" ] [ text top ]
+
+                Nothing ->
+                    text ""
             ]
-        , case words of
-            Just { top } ->
-                p [ class "deep-top" ] [ text top ]
-
-            Nothing ->
-                text ""
         , div [ class "deep-asides" ] asides
         , div [ class "deep-floor" ]
             [ p [ class "deep-bottom" ] [ text (Maybe.map .bottom words |> Maybe.withDefault "") ]
@@ -341,7 +353,7 @@ straightFace room deep secret aim sub =
         , asides = []
         , actions =
             [ p [ class "deep-note" ] [ text "Only this phone can see you" ]
-            , if room.isHost || List.length room.mine > 1 then
+            , if room.isHost || List.any (\mine -> Just mine.id /= deep.hider) room.mine then
                 button [ class "quiet", id "put-away", onClick (do Deep.PutAway) ] [ text "Pass it on" ]
 
               else
@@ -362,7 +374,10 @@ choosingScreen model room deep aim =
         , sky = "var(--dive)"
         , head = "Where is " ++ hiderName room deep ++ " hiding?"
         , sub =
-            if deep.mayDive then
+            if deep.mayDive && List.isEmpty (divingFor room deep) then
+                "Nobody is left to dive for " ++ Ui.teamName room deep.team ++ ", so anybody can dive."
+
+            else if deep.mayDive then
                 "How deep is that clue? Drag to choose."
 
             else

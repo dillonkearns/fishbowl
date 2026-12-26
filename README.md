@@ -9,7 +9,8 @@ up taps "Start my turn" on their own phone, or starts it from any other.
 
 The host picks the game at the top of the lobby, and can switch after any game without anybody
 rejoining. In Things, a judge picks a prompt, everyone writes an answer, and the judge reads them out
-while the room guesses who wrote what. The judge taps an answer, then whoever guessed it.
+while people take turns guessing who wrote what. The app says whose turn it is, and the judge taps
+right or wrong. Whoever is caught is out for the round, and the judge gets a point for judging.
 
 In Deep Down, one person hides at a secret depth between two opposites, say "useless" at the surface and
 "useful" on the sea floor, and says one clue out loud. Their team drags a target to where they think that
@@ -74,6 +75,7 @@ preview app instead. Deploying reloads everybody's phone, so do it between games
 - `src/TeamColor.elm`: the colors a team can pick.
 - `src/Dares.elm`: what the other team can dare a clue giver to do in each round.
 - `src/Recap.elm`: the race and the entrance after each turn of Fishbowl. `src/RecapScreen.elm` draws them, and `src/Intro.elm` has something true to say about whoever is up.
+- `src/Caught.elm`: something true to say when an answer in Things is guessed.
 - `src/Rides.elm`: the vessels a captain can pick, and name ideas to go with them. `src/Vessel.elm` draws them with their crew. `src/Race.elm` says how far along each boat is.
 - `src/Standing.elm`, `src/Story.elm`, `src/Graph.elm`: how close it is, how the game went for the teams, and the graph of it.
 - `src/Sounds.elm`: which sound goes with which change in the room. `elm-pkg-js-includes.js` makes the sounds.
