@@ -429,6 +429,12 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .caught .icon { width: 16px; height: 16px; }
 .over-bowl { width: min(320px, 74vw); justify-self: center; }
 .winner { overflow-wrap: anywhere; animation: arrive .7s var(--out); }
+.crown-news { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.loses-crown { width: 64px; flex: none; }
+.crowning .creature .crown, .crowning .placed .crown { animation: crown-lands .8s 1.3s var(--out) backwards; }
+.crowning .loses-crown .creature .crown { animation: crown-leaves 1.3s cubic-bezier(.5, 0, .8, .5) forwards; }
+@keyframes crown-lands { 0% { transform: translateY(-90px) rotate(-14deg); opacity: 0; } 25% { opacity: 1; } 60% { transform: translateY(5px); } 100% { transform: none; } }
+@keyframes crown-leaves { 0%, 35% { transform: none; opacity: 1; } 45% { transform: translateY(4px) rotate(-6deg); } 80% { opacity: 1; } 100% { transform: translateY(-80px) rotate(20deg); opacity: 0; } }
 .party .bob { animation: party 1.1s cubic-bezier(.3, 0, .4, 1) infinite; animation-delay: calc(var(--from) * -1.1s); }
 .awards { display: grid; gap: 14px; }
 .award { display: flex; align-items: center; gap: 14px; }
@@ -628,6 +634,7 @@ button.swimmer { font-size: inherit; line-height: inherit; }
   .turns .many .lane { --top: 32cqh; --total: 27cqw; border-radius: 60px 44px 64px 42px / 48px 60px 44px 62px; }
   .turns .many .lane-name h2 { font-size: min(6.4cqw, 4.2dvh); }
   .over-bowl { width: min(34cqi, 54dvh); }
+  .crown-news + .over-bowl { width: min(34cqi, 40dvh); }
   .title-medal { width: min(24cqi, 34dvh); }
   .title-creature { width: min(15cqi, 20dvh); }
   .title-name { font-size: min(5cqi, 48px); }
@@ -851,6 +858,8 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 @keyframes hoho { 0%, 80%, 96%, 100% { transform: none; } 82%, 86%, 90% { transform: scale(1.03, .95); } 84%, 88%, 92% { transform: scale(.98, 1.03); } }
 @keyframes santa { 0%, 80%, 96%, 100% { transform: none; } 82%, 86%, 90% { transform: translateY(4px); } 84%, 88%, 92% { transform: translateY(-4px); } }
 @keyframes pompom { 0%, 80%, 100% { transform: none; } 83%, 87%, 91% { transform: rotate(-14deg); } 85%, 89%, 93% { transform: rotate(9deg); } }
+.glint { animation: glint 4s ease-in-out infinite; }
+@keyframes glint { 0%, 70%, 100% { opacity: .55; } 80% { opacity: 1; } 86% { opacity: .55; } 92% { opacity: 1; } }
 .patch { transform-origin: 70px 42px; animation-name: patch; }
 .hook-hand { transform-origin: 122px 72px; animation-name: hook-hand; }
 @keyframes patch { 0%, 80%, 96%, 100% { transform: none; } 84%, 92% { transform: translateY(-25px) rotate(-8deg); } }

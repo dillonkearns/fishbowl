@@ -1,6 +1,7 @@
 module Hats exposing (Hat(..), Look, all, homeOf, name, own)
 
-{-| The hats that get stolen in the lobby. How they are drawn, and how each one
+{-| What people wear. All but the crown get stolen in the lobby, and the crown can
+only be won (see `Crown.elm`). How they are drawn, and how each one
 sits on each head, is in `Creature.elm`.
 -}
 
@@ -14,6 +15,7 @@ type Hat
     | CaptainsCap
     | SantaHat
     | PirateHat
+    | Crown
 
 
 {-| A creature and what is on its head right now.
@@ -22,6 +24,8 @@ type alias Look =
     { emblem : Int, hat : Maybe Hat }
 
 
+{-| The ones that can be stolen, or come out of the bowl.
+-}
 all : List Hat
 all =
     [ Bowler, Beret, Stetson, FlatCap, Beanie, CaptainsCap, SantaHat, PirateHat ]
@@ -53,6 +57,9 @@ name hat =
 
         PirateHat ->
             "pirate hat"
+
+        Crown ->
+            "crown"
 
 
 {-| The hat a creature turns up in. The others have hair, a horn or something

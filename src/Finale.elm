@@ -1,4 +1,4 @@
-module Finale exposing (Moment(..), isDone, momentNow, screen, shown, sounds, winsSoFar)
+module Finale exposing (Moment(..), isDone, momentNow, screen, shown, sounds, winsSoFar, withCrown)
 
 {-| The end of a game, the same for every game. The scores count up together,
 then the winners surface, then everybody gets a title, one at a time.
@@ -18,7 +18,7 @@ import Html.Attributes as Attr exposing (class, classList, id)
 import Html.Events exposing (onClick)
 import Html.Keyed
 import Medal
-import RoomView exposing (RoomView)
+import RoomView exposing (Crowning, RoomView)
 import Sounds exposing (Sound(..))
 import Titles
 import Types exposing (FrontendModel, FrontendMsg(..))
@@ -97,6 +97,18 @@ momentNow model room =
             Done
 
 
+{-| The crown moves once the count is over, since it would give away who won.
+-}
+withCrown : FrontendModel -> RoomView -> RoomView
+withCrown model room =
+    case momentNow model room of
+        Counting _ ->
+            room
+
+        _ ->
+            RoomView.crowned room
+
+
 isDone : { from : Int, now : Int } -> RoomView -> Bool
 isDone { from, now } room =
     momentAfter (List.length room.awards) (now - from) == Done
@@ -164,10 +176,15 @@ screen model room ending =
         moment =
             momentNow model room
 
+        -- Somebody who already had the crown just keeps it on.
+        changesHands =
+            Maybe.map .takes room.crowning == Just True
+
         winner after =
-            div [ class "between over" ]
+            div [ classList [ ( "between over", True ), ( "crowning", moment == Cheering && changesHands ) ] ]
                 [ div [ class ("up-next " ++ ending.tint) ]
                     [ h1 [ class "winner", id "winner" ] [ text ending.title ]
+                    , Maybe.map (crownNews room (moment == Cheering)) room.crowning |> Maybe.withDefault (text "")
                     , div [ class "over-bowl party" ] [ Bowl.view { level = 0.85, bubbles = 14, mostBubbles = 14, creatures = ending.creatures } ]
                     , div [ class "over-next" ] ending.next
                     ]
@@ -202,6 +219,22 @@ screen model room ending =
         Done ->
             -- Everybody has been looking at the story all through the titles.
             winner [ awards room, winsSoFar room, ending.story ]
+
+
+{-| Where the crown goes. While everybody cheers, it leaves the old champ's head
+here and lands on the winner's in the bowl.
+-}
+crownNews : RoomView -> Bool -> Crowning -> Html msg
+crownNews room cheering crowning =
+    p [ class "crown-news", id "crown-news" ]
+        [ case ( cheering, crowning.from |> Maybe.andThen (\old -> Ui.findPerson room (Just old.id)) ) of
+            ( True, Just old ) ->
+                span [ class "loses-crown" ] [ Creature.wearing { emblem = old.emblem, hat = Just Hats.Crown } ]
+
+            _ ->
+                text ""
+        , span [] [ text crowning.line ]
+        ]
 
 
 reveal : RoomView -> Bool -> Award -> Html FrontendMsg

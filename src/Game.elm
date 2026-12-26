@@ -23,6 +23,7 @@ module Game exposing
     , canStartDeep
     , canStartThings
     , captain
+    , crownAfter
     , dareWinner
     , daringTeam
     , emblemCount
@@ -59,6 +60,7 @@ undo, reopen, or skip past anything.
 -}
 
 import Awards exposing (Award)
+import Crown exposing (Crown)
 import Dares
 import Deep
 import Dict exposing (Dict)
@@ -153,6 +155,9 @@ type alias Room =
 
     -- Prompts this room has played, so that a second game brings new ones.
     , promptsSeen : Set String
+
+    -- For whoever last won a game of Things, who may have left since.
+    , crown : Maybe Crown
 
     -- The same for the words in Deep Down, and how many points win it.
     , pairsSeen : Set String
@@ -344,6 +349,7 @@ newRoom { code, now, session } =
     , history = []
     , seed = Random.initialSeed now
     , promptsSeen = Set.empty
+    , crown = Nothing
     , pairsSeen = Set.empty
     , firstTo = 10
     , theft = Nothing
@@ -1289,6 +1295,19 @@ winners room =
             []
 
 
+{-| Who has the crown once this game is done with. Only Things is for it, because
+teams win the others and there is one crown.
+-}
+crownAfter : Room -> Maybe Crown
+crownAfter room =
+    case room.phase of
+        PlayingThings _ ->
+            Crown.after (winners room) room.crown
+
+        _ ->
+            room.crown
+
+
 {-| Everybody's title, once a game is over.
 -}
 awards : Room -> List Award
@@ -1671,6 +1690,7 @@ backToLobby room =
 
                 _ ->
                     room.pairsSeen
+        , crown = crownAfter room
         , promptsSeen =
             case room.phase of
                 PlayingThings game ->

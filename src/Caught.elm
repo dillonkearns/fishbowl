@@ -11,10 +11,10 @@ import Things exposing (PlayerId)
 
 
 {-| About the answer with this number in the round being read now. The most
-dramatic thing comes first.
+dramatic thing comes first. `champ` is whoever has the crown.
 -}
-fact : Dict PlayerId { p | name : String } -> { s | round : Int, points : Dict PlayerId Int, log : List Things.Read } -> Int -> Maybe String
-fact people { round, points, log } card =
+fact : Maybe PlayerId -> Dict PlayerId { p | name : String } -> { s | round : Int, points : Dict PlayerId Int, log : List Things.Read } -> Int -> Maybe String
+fact champ people { round, points, log } card =
     let
         -- Naming the writer as the one who guessed is only ever a slip.
         caught =
@@ -79,6 +79,7 @@ fact people { round, points, log } card =
                         |> (+) 1
             in
             [ ( rival >= 1 && Dict.get now.by points == Just (rival + 1), guesser ++ " takes the lead" )
+            , ( champ == Just now.writer && not (List.any (\guess -> guess.writer == now.writer) earlier), guesser ++ " caught the champ" )
             , ( times == 1 && not (List.isEmpty (timesBefore now.writer now.by)), guesser ++ " gets " ++ writer ++ " back" )
             , ( run >= 3, String.fromInt run ++ " in a row for " ++ guesser )
             , ( gotAwayBefore && not (List.any (\guess -> guess.writer == now.writer) earlier), "First time anybody has caught " ++ writer )

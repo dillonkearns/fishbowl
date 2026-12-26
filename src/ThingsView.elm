@@ -72,8 +72,10 @@ type alias AnswerView =
     { id : Int, text : String, guessedBy : Maybe PlayerId, writtenBy : Maybe PlayerId }
 
 
-forPhone : String -> Dict PlayerId { p | session : String, name : String } -> Things.Game -> ThingsView
-forPhone session players game =
+{-| `champ` is whoever came into this game with the crown.
+-}
+forPhone : String -> Dict PlayerId { p | session : String, name : String } -> Maybe PlayerId -> Things.Game -> ThingsView
+forPhone session players champ game =
     let
         state =
             game.state
@@ -181,7 +183,7 @@ forPhone session players game =
                     , revealed =
                         List.filter (\answer -> Just answer.id == reading.latest) answers
                             |> List.head
-                            |> Maybe.andThen (\answer -> Maybe.map (\by -> Revealed answer.id answer.text answer.by by (Caught.fact players (beforeBonus bonus state) answer.id)) answer.guessedBy)
+                            |> Maybe.andThen (\answer -> Maybe.map (\by -> Revealed answer.id answer.text answer.by by (Caught.fact champ players (beforeBonus bonus state) answer.id)) answer.guessedBy)
                     }
 
             Over ->

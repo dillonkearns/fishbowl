@@ -61,7 +61,7 @@ package, so `lamdera live` and deploys work without any of this. The tests don't
 `T.explain` puts a note on the screen that says why a set of steps is there, and adds it to the message if one of them
 fails. Use it sparingly, for motivation that isn't obvious. "One team dives, the other shines the light" has examples.
 
-- `tests/GameTests.elm`, `tests/ThingsTests.elm`, `tests/DeepTests.elm`, `tests/DiveTests.elm`, `tests/LivelierTests.elm`, `tests/HatTests.elm`, `tests/DareTests.elm` and `tests/RecapTests.elm` cover the rules.
+- `tests/GameTests.elm`, `tests/ThingsTests.elm`, `tests/DeepTests.elm`, `tests/DiveTests.elm`, `tests/LivelierTests.elm`, `tests/HatTests.elm`, `tests/CrownTests.elm`, `tests/DareTests.elm` and `tests/RecapTests.elm` cover the rules.
 - `tests/FamilyNight.elm` plays whole games with several phones connected to one server. To step
   through those games and see every phone's screen, run `scripts/live` and open `/tests/FamilyNight.elm`.
 
@@ -90,7 +90,7 @@ preview app instead. Deploying reloads everybody's phone, so do it between games
 - `src/RoomView.elm`: what each phone may know. Words only go to the phone giving clues.
 - `src/Backend.elm`: the rooms, and the clock that everyone follows.
 - `src/View.elm`, `src/Style.elm`: the screens.
-- `src/Bowl.elm`, `src/Creature.elm`: the drawings. `src/Hats.elm` lists the hats and who starts with one.
+- `src/Bowl.elm`, `src/Creature.elm`: the drawings. `src/Hats.elm` lists the hats and who starts with one. `src/Crown.elm` decides who has the crown.
 - `src/TeamColor.elm`: the colors a team can pick.
 - `src/Dares.elm`: what the other team can dare a clue giver to do in each round.
 - `src/Recap.elm`: the race and the entrance after each turn of Fishbowl. `src/RecapScreen.elm` draws them, and `src/Intro.elm` has something true to say about whoever is up.

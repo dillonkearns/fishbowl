@@ -29,8 +29,8 @@ saysWith scores rounds =
         latest =
             List.reverse rounds |> List.head |> Maybe.withDefault [] |> List.filter (\( _, guesser ) -> guesser /= 0) |> List.length
     in
-    Caught.fact
-        (Dict.fromList [ ( 1, { name = "Dillon" } ), ( 2, { name = "Maya" } ), ( 3, { name = "Sam" } ), ( 4, { name = "Grandma" } ) ])
+    Caught.fact (Just 5)
+        (Dict.fromList [ ( 1, { name = "Dillon" } ), ( 2, { name = "Maya" } ), ( 3, { name = "Sam" } ), ( 4, { name = "Grandma" } ), ( 5, { name = "Joe" } ) ])
         { round = List.length rounds, points = scores, log = log }
         latest
 
@@ -64,6 +64,13 @@ suite =
     describe "What to say when an answer is guessed"
         [ test "nothing about an ordinary guess" <|
             \_ -> says [ [ ( 1, 4 ), ( 2, 0 ), ( 3, 0 ), ( 4, 0 ) ] ] |> Expect.equal Nothing
+        , test "somebody catches whoever has the crown, but only the first time" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> noScores [ [ ( 5, 4 ), ( 2, 0 ), ( 3, 0 ) ] ] |> Expect.equal (Just "Grandma caught the champ")
+                    , \_ -> noScores [ [ ( 5, 4 ), ( 2, 0 ), ( 3, 0 ) ], [ ( 5, 3 ), ( 2, 0 ), ( 4, 0 ) ] ] |> Expect.notEqual (Just "Sam caught the champ")
+                    ]
+                    ()
         , test "somebody takes the lead" <|
             \_ -> says [ [ ( 1, 4 ), ( 2, 3 ), ( 3, 4 ), ( 4, 0 ) ] ] |> Expect.equal (Just "Grandma takes the lead")
         , test "the first point of the game isn't a lead worth mentioning" <|
@@ -90,7 +97,7 @@ suite =
                     judged read =
                         { read | judge = read.round == 1 && read.by == 3 }
                 in
-                Caught.fact
+                Caught.fact Nothing
                     (Dict.fromList [ ( 1, { name = "Dillon" } ), ( 2, { name = "Maya" } ), ( 3, { name = "Sam" } ), ( 4, { name = "Grandma" } ) ])
                     { round = 2
                     , points = Dict.empty

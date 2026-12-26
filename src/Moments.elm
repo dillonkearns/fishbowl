@@ -1066,7 +1066,7 @@ handset room id role =
 
 scenarios : List Scenario
 scenarios =
-    [ pullsAhead, firstWord, dare, emptiesBowl, stealAHat, whoWroteIt, foundThem, titles ]
+    [ pullsAhead, firstWord, dare, emptiesBowl, stealAHat, whoWroteIt, foundThem, crown, titles ]
 
 
 scenario : String -> Scenario
@@ -1642,6 +1642,57 @@ titles =
                         )
               , pause = 4000
               }
+            ]
+    }
+
+
+{-| The end of a game of Things, for what happens to the crown.
+-}
+crown : Scenario
+crown =
+    let
+        all =
+            [ { key = "had", label = "Who had it", kind = Choice [ "Somebody else", "The winner", "Nobody" ], usual = 0 }
+            , { key = "went", label = "How it went", kind = Choice [ "Close", "Runaway", "Comeback", "Tie" ], usual = 1 }
+            , { key = "streak", label = "Won in a row", kind = Slider 1 9, usual = 1 }
+            ]
+                ++ crowd
+
+        leaders room =
+            case room.phase of
+                PlayingThings { state } ->
+                    Dict.toList state.points |> List.map (\( id, points ) -> { id = id, points = points }) |> Things.leader |> List.map .id
+
+                _ ->
+                    []
+
+        wearer chosen room =
+            case setting "had" all chosen of
+                0 ->
+                    Dict.keys room.players |> List.filter (\id -> not (List.member id (leaders room))) |> List.head
+
+                1 ->
+                    List.head (leaders room)
+
+                _ ->
+                    Nothing
+    in
+    { slug = "crown"
+    , game = "Things"
+    , title = "The crown changes heads"
+    , about = "Whoever won the last game of Things wears it. Somebody has to win outright to take it."
+    , options = always all
+    , room =
+        \chosen ->
+            thingsNearlyOver (Dict.insert "went" (setting "went" all chosen) chosen)
+                |> fix (\room -> { room | crown = wearer chosen room |> Maybe.map (\id -> { on = id, streak = setting "streak" all chosen }) })
+    , devices = \chosen room -> [ sharedScreen chosen, handset room 1 "", handset room 2 "" ]
+    , beats =
+        \_ _ ->
+            [ { says = "The game ends, and the count starts", does = taps screen (InThings Things.Finish), pause = 2600 }
+            , { says = "The crown goes to the winner", does = WaitUntil (finaleIs (not << isCounting)), pause = 3400 }
+            , { says = "Every title at once", does = Press (\_ -> List.map (\one -> ( one, PressedSkipTitles )) [ screen, phoneOf 1, phoneOf 2 ]), pause = 4000 }
+            , { says = "The champ wears it in the next game", does = taps screen PlayAgain, pause = 4000 }
             ]
     }
 
