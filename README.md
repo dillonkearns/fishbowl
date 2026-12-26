@@ -54,8 +54,12 @@ between main steps, ← and → go one step at a time, and shift with ↑ or ↓
 Both build the viewer first if it isn't there yet. It comes from
 [a fork of `lamdera/program-test`](https://github.com/dillonkearns/program-test/tree/viewer-improvements), at the
 commit in `scripts/program-test.sh`, and is kept in `~/.cache/yarrcade`. The app itself still uses the published
-package, so `lamdera live`, plain `elm-test` and deploys work without any of this, with the usual viewer. To try
-changes to the viewer, run `PROGRAM_TEST=~/src/program-test scripts/live`.
+package, so `lamdera live` and deploys work without any of this. The tests don't: `tests/FamilyNight.elm` uses
+`T.explain`, which only the fork has, so plain `elm-test` can't compile it. To try changes to the viewer, run
+`PROGRAM_TEST=~/src/program-test scripts/live`.
+
+`T.explain` puts a note on the screen that says why a set of steps is there, and adds it to the message if one of them
+fails. Use it sparingly, for motivation that isn't obvious. "One team dives, the other shines the light" has examples.
 
 - `tests/GameTests.elm`, `tests/ThingsTests.elm`, `tests/DeepTests.elm`, `tests/DiveTests.elm`, `tests/LivelierTests.elm`, `tests/HatTests.elm`, `tests/DareTests.elm` and `tests/RecapTests.elm` cover the rules.
 - `tests/FamilyNight.elm` plays whole games with several phones connected to one server. To step

@@ -1762,36 +1762,56 @@ tests =
             [ tap dillon "start-game"
             , sees maya "Dillon hides first"
             , has dillon "claim-hiding"
-
-            -- Only the phone they hide on finds out where.
             , tap dillon "claim-hiding"
             , withSecret
                 (\at ->
-                    [ reads dillon "depth-tag" (String.fromInt at ++ " m")
-                    , T.group (List.map (\phone -> hasNo phone "depth-tag") [ maya, sam, grandma ])
-                    , sees maya "Dillon is hiding"
+                    [ T.explain
+                        { title = "Only this phone knows"
+                        , why = "The hiding spot never leaves the server for anybody else, so nobody can find it by peeking."
+                        , at = T.beside dillon.clientId (Dom.id "depth-tag")
+                        }
+                        [ reads dillon "depth-tag" (String.fromInt at ++ " m")
+                        , T.group (List.map (\phone -> hasNo phone "depth-tag") [ maya, sam, grandma ])
+                        , sees maya "Dillon is hiding"
+                        ]
                     , tap dillon "said-it"
                     , sees dillon "Keep a straight face"
                     , sees sam "Where is Dillon hiding?"
                     , sees maya "Coral is choosing a depth"
                     , hasNo maya "dive"
-
-                    -- Everybody watches it move.
-                    , drags sam [ 20, 30, 55 ]
-                    , reads maya "depth-tag" "55 m"
-                    , reads dillon "depth-tag" "55 m"
+                    , T.explain
+                        { title = "Everybody watches the guess move"
+                        , why = "Arguing about it out loud is the game, so each phone follows Sam's finger. Dillon has to keep a straight face."
+                        , at = T.beside sam.clientId (Dom.id "depth-tag")
+                        }
+                        [ drags sam [ 20, 30, 55 ]
+                        , reads maya "depth-tag" "55 m"
+                        , reads dillon "depth-tag" "55 m"
+                        ]
                     , tap sam "dive"
                     , waits 2
-                    , sees sam "You're at 55 m"
-                    , hasNo sam "shine"
-                    , sees grandma "Which way is Dillon?"
-                    , waits 2
-                    , tap grandma "way-up"
-                    , tap grandma "shine"
-                    , sees sam "Lights out"
-                    , hasNo sam "next-clue"
-                    , waits 10
-                    , T.group (List.map (\phone -> sees phone ("Dillon was at " ++ String.fromInt at ++ " m")) [ dillon, maya, sam, grandma ])
+                    , T.explain
+                        { title = "The other team gets a say"
+                        , why = "They can score too, by pointing the flashlight the right way. So the divers must not be able to hold it."
+                        , at = T.beside grandma.clientId (Dom.id "way-up")
+                        }
+                        [ sees sam "You're at 55 m"
+                        , hasNo sam "shine"
+                        , sees grandma "Which way is Dillon?"
+                        , waits 2
+                        , tap grandma "way-up"
+                        , tap grandma "shine"
+                        ]
+                    , T.explain
+                        { title = "Now everybody may know"
+                        , why = "The spot shows up on all the phones at the same moment, after the search, so no screen spoils it for another."
+                        , at = T.caption
+                        }
+                        [ sees sam "Lights out"
+                        , hasNo sam "next-clue"
+                        , waits 10
+                        , T.group (List.map (\phone -> sees phone ("Dillon was at " ++ String.fromInt at ++ " m")) [ dillon, maya, sam, grandma ])
+                        ]
                     , tap maya "next-clue"
                     , sees sam "Maya hides next"
                     ]
