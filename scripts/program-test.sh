@@ -12,7 +12,7 @@
 set -euo pipefail
 
 REPO=https://github.com/dillonkearns/program-test.git
-COMMIT=e36f6d35cb6f0b2be2d73e897384f5341c18ad89
+COMMIT=ac0df6c8b7b037f0bf3159d2e5b4624367aa1c9e
 
 VERSION=3.0.0
 ELM_VERSION=0.19.3
@@ -34,7 +34,7 @@ fi
 build() {
     local work="$CACHE/building-$$"
     local package="$work/overrides/packages/lamdera/program-test"
-    trap 'rm -rf "$work"' EXIT
+    trap "rm -rf '${work:?}'" EXIT
     mkdir -p "$package/$VERSION" "$work/elm-home/$ELM_VERSION" "$work/source"
 
     if [ -n "${PROGRAM_TEST:-}" ]; then
@@ -64,7 +64,8 @@ build() {
     cp "$APP/elm.json" "$work/app/"
     mkdir "$work/app/src"
     printf 'module Viewer exposing (main)\n\nimport Effect.Test\nimport Html\n\n\nmain : Html.Html msg\nmain =\n    Html.text (Debug.toString Effect.Test.viewer)\n' >"$work/app/src/Viewer.elm"
-    (cd "$work/app" && EXPERIMENTAL=1 LOVR="$work/overrides" lamdera make src/Viewer.elm --output=/dev/null)
+    # Without LDEBUG, the compiler ignores LOVR.
+    (cd "$work/app" && LDEBUG=1 EXPERIMENTAL=1 LOVR="$work/overrides" lamdera make src/Viewer.elm --output=/dev/null)
     cmp -s "$work/source/src/Effect/Test.elm" "$ELM_HOME/$ELM_VERSION/packages/lamdera/program-test/$VERSION/src/Effect/Test.elm" ||
         { echo "The compiler installed the published version of program-test, not this one." >&2; exit 1; }
 
@@ -80,8 +81,12 @@ if [ ! -d "$CACHE/$BUILD" ]; then
     echo "Building the test viewer ($BUILD). This only happens once for each version."
     mkdir -p "$CACHE"
     log="$(mktemp)"
-    (build) >"$log" 2>&1 || { cat "$log" >&2; rm -f "$log"; exit 1; }
-    rm -f "$log"
+    # In the background, because bash ignores errors inside anything it checks.
+    build >"$log" 2>&1 &
+    if ! wait $!; then
+        cat "$log" >&2
+        exit 1
+    fi
 fi
 
 # What has been compiled here remembers the packages it was compiled with, and
@@ -98,5 +103,5 @@ if [ "$stale" = yes ]; then
     echo "$BUILD" >"$compiled/program-test-build"
 fi
 
-export EXPERIMENTAL=1 LOVR="$CACHE/$BUILD/overrides" ELM_HOME="$CACHE/$BUILD/elm-home"
+export ELM_HOME="$CACHE/$BUILD/elm-home"
 cd "$APP"

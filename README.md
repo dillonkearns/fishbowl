@@ -48,6 +48,9 @@ To step through whole games and watch every phone, open `/tests/FamilyNight.elm`
 scripts/live
 ```
 
+Press play (or the space bar) to watch a game play itself, with a pointer that clicks, drags and types. ↑ and ↓ go
+between main steps, ← and → go one step at a time, and shift with ↑ or ↓ selects another person.
+
 Both build the viewer first if it isn't there yet. It comes from
 [a fork of `lamdera/program-test`](https://github.com/dillonkearns/program-test/tree/viewer-improvements), at the
 commit in `scripts/program-test.sh`, and is kept in `~/.cache/yarrcade`. The app itself still uses the published
