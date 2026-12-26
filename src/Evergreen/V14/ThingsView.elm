@@ -28,6 +28,25 @@ type alias Revealed =
     }
 
 
+type Slip
+    = TheirOwn
+    | TheJudges
+
+
+type alias Round =
+    { prompt : String
+    , answers : List AnswerView
+    , revealed : Maybe Revealed
+    , turn : Maybe Evergreen.V14.Things.PlayerId
+    , next : Maybe Evergreen.V14.Things.PlayerId
+    , stillIn : List Evergreen.V14.Things.PlayerId
+    , haul : List Evergreen.V14.Things.PlayerId
+    , bonus : Maybe Evergreen.V14.Things.PlayerId
+    , slip : Maybe Slip
+    , takeBack : Maybe Evergreen.V14.Things.LastTurn
+    }
+
+
 type Moment
     = ChoosingPrompt (List String)
     | WritingAnswers
@@ -35,13 +54,7 @@ type Moment
         , mine : List Mine
         , done : List Evergreen.V14.Things.PlayerId
         }
-    | ReadingAnswers
-        { prompt : String
-        , total : Int
-        , left : Int
-        , answers : List AnswerView
-        , revealed : Maybe Revealed
-        }
+    | ReadingAnswers Round
     | GameOver
 
 

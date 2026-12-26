@@ -42,7 +42,6 @@ type alias FrontendModel =
     , drafts : Dict.Dict Evergreen.V14.Game.PlayerId (List String)
     , answerDrafts : Dict.Dict Evergreen.V14.Game.PlayerId String
     , promptDraft : String
-    , openAnswer : Maybe Int
     , hostOpen : Bool
     , hostTab : HostTab
     , editing : Maybe Evergreen.V14.Game.PlayerId
@@ -112,7 +111,6 @@ type FrontendMsg
     | TypedPrompt String
     | TypedAnswer Evergreen.V14.Game.PlayerId String
     | PressedAnswer Evergreen.V14.Game.PlayerId
-    | PressedAnswerCard Int
     | PressedShare String
     | PressedMute
     | PressedRenameTeam Evergreen.V14.Game.TeamId String

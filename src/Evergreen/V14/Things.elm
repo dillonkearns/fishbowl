@@ -9,6 +9,11 @@ type alias PlayerId =
     Int
 
 
+type LastTurn
+    = PointOf PlayerId
+    | TurnOf PlayerId
+
+
 type Action
     = ClaimJudge
     | ReleaseJudge
@@ -20,7 +25,10 @@ type Action
     | WriteAnswer PlayerId String
     | EditAnswer PlayerId
     | StartReading
-    | Award Int (Maybe PlayerId)
+    | GuessedRight Int PlayerId
+    | GuessedWrong PlayerId
+    | SetTurn PlayerId
+    | UndoTurn
     | NextPrompt
     | AdjustPoints PlayerId Int
     | Finish
@@ -33,6 +41,7 @@ type alias Read =
     , guessedBy : Maybe PlayerId
     , place : Int
     , text : Maybe String
+    , judge : Bool
     }
 
 
@@ -50,17 +59,24 @@ type alias Answer =
     }
 
 
+type alias Round =
+    { prompt : String
+    , answers : List Answer
+    , latest : Maybe Int
+    , turn : Maybe PlayerId
+    , haul : List PlayerId
+    , bonus : Maybe PlayerId
+    , slip : Maybe Int
+    }
+
+
 type Stage
     = Choosing (List String)
     | Writing
         { prompt : String
         , answers : Dict.Dict PlayerId WrittenAnswer
         }
-    | Reading
-        { prompt : String
-        , answers : List Answer
-        , latest : Maybe Int
-        }
+    | Reading Round
     | Over
 
 

@@ -10,6 +10,11 @@ after a deploy, which puts it back.
 Answers read out before now were never kept in the log, so they have no words to
 quote in the titles.
 
+People take turns guessing in Things now, and a round that was being read out
+never said whose turn it was. A room in the middle of one goes back to the lobby,
+with its people and the games they have won. Any other game of Things carries on,
+but can't be undone past the deploy.
+
 -}
 
 import Dict
@@ -97,7 +102,6 @@ migrate_Types_FrontendModel old =
     , drafts = old.drafts
     , answerDrafts = old.answerDrafts
     , promptDraft = old.promptDraft
-    , openAnswer = old.openAnswer
     , hostOpen = old.hostOpen
     , hostTab = old.hostTab |> migrate_Types_HostTab
     , editing = old.editing
@@ -657,8 +661,35 @@ migrate_Game_Player old =
     }
 
 
+{-| A room that was reading out answers does what going back to the lobby does.
+-}
 migrate_Game_Room : Evergreen.V13.Game.Room -> Evergreen.V14.Game.Room
 migrate_Game_Room old =
+    let
+        interrupted =
+            case old.phase of
+                Evergreen.V13.Game.PlayingThings game ->
+                    case game.state.stage of
+                        Evergreen.V13.Things.Reading _ ->
+                            Just game
+
+                        _ ->
+                            Nothing
+
+                _ ->
+                    Nothing
+
+        player _ one =
+            let
+                migrated =
+                    migrate_Game_Player one
+            in
+            if interrupted == Nothing then
+                migrated
+
+            else
+                { migrated | cluesGiven = 0, robbed = Nothing }
+    in
     { code = old.code
     , createdAt = old.createdAt
     , mode = old.mode |> migrate_Game_Mode
@@ -667,15 +698,25 @@ migrate_Game_Room old =
     , wordSet = old.wordSet
     , teamNames = old.teamNames
     , teamBehindStarts = old.teamBehindStarts
-    , players = old.players |> Dict.map (\_ -> migrate_Game_Player)
+    , players = old.players |> Dict.map player
     , nextPlayerId = old.nextPlayerId
-    , phase = old.phase |> migrate_Game_Phase
+    , phase =
+        if interrupted == Nothing then
+            old.phase |> migrate_Game_Phase
+
+        else
+            Evergreen.V14.Game.Lobby
     , history = old.history |> List.map migrate_Game_Game
     , seed = old.seed
-    , promptsSeen = old.promptsSeen
+    , promptsSeen = interrupted |> Maybe.map .seen |> Maybe.withDefault old.promptsSeen
     , pairsSeen = old.pairsSeen
     , firstTo = old.firstTo
-    , theft = old.theft |> Maybe.map migrate_Game_Theft
+    , theft =
+        if interrupted == Nothing then
+            old.theft |> Maybe.map migrate_Game_Theft
+
+        else
+            Nothing
     , thefts = old.thefts
     , rides = old.rides |> Dict.map (\_ -> migrate_Rides_Ride)
     , colors = old.colors |> List.map migrate_TeamColor_TeamColor
@@ -918,7 +959,7 @@ migrate_RoomView_RoomView old =
     , fleet = old.fleet |> List.map migrate_RoomView_Boat
     , awards = old.awards |> List.map migrate_Awards_Award
     , game = old.game |> Maybe.map migrate_RoomView_GameView
-    , things = old.things |> Maybe.map migrate_ThingsView_ThingsView
+    , things = old.things |> Maybe.andThen migrate_ThingsView_ThingsView
     , deep = old.deep |> Maybe.map migrate_DeepView_DeepView
     , firstTo = old.firstTo
     }
@@ -957,49 +998,39 @@ migrate_TeamColor_TeamColor old =
             Evergreen.V14.TeamColor.Tangerine
 
 
-migrate_ThingsView_Moment : Evergreen.V13.ThingsView.Moment -> Evergreen.V14.ThingsView.Moment
+{-| Nothing while answers were being read out, since that room is in the lobby now.
+-}
+migrate_ThingsView_Moment : Evergreen.V13.ThingsView.Moment -> Maybe Evergreen.V14.ThingsView.Moment
 migrate_ThingsView_Moment old =
     case old of
         Evergreen.V13.ThingsView.ChoosingPrompt p0 ->
-            Evergreen.V14.ThingsView.ChoosingPrompt p0
+            Just (Evergreen.V14.ThingsView.ChoosingPrompt p0)
 
         Evergreen.V13.ThingsView.WritingAnswers p0 ->
-            Evergreen.V14.ThingsView.WritingAnswers p0
+            Just (Evergreen.V14.ThingsView.WritingAnswers p0)
 
-        Evergreen.V13.ThingsView.ReadingAnswers p0 ->
-            Evergreen.V14.ThingsView.ReadingAnswers
-                { prompt = p0.prompt
-                , total = p0.total
-                , left = p0.left
-                , answers = p0.answers
-                , revealed = p0.revealed |> Maybe.map migrate_ThingsView_Revealed
-                }
+        Evergreen.V13.ThingsView.ReadingAnswers _ ->
+            Nothing
 
         Evergreen.V13.ThingsView.GameOver ->
-            Evergreen.V14.ThingsView.GameOver
+            Just Evergreen.V14.ThingsView.GameOver
 
 
-migrate_ThingsView_Revealed : Evergreen.V13.ThingsView.Revealed -> Evergreen.V14.ThingsView.Revealed
-migrate_ThingsView_Revealed old =
-    { id = old.id
-    , text = old.text
-    , writtenBy = old.writtenBy
-    , guessedBy = old.guessedBy
-    , fact = Nothing
-    }
-
-
-migrate_ThingsView_ThingsView : Evergreen.V13.ThingsView.ThingsView -> Evergreen.V14.ThingsView.ThingsView
+migrate_ThingsView_ThingsView : Evergreen.V13.ThingsView.ThingsView -> Maybe Evergreen.V14.ThingsView.ThingsView
 migrate_ThingsView_ThingsView old =
-    { round = old.round
-    , judge = old.judge
-    , judgeClaimed = old.judgeClaimed
-    , judgeHere = old.judgeHere
-    , points = old.points
-    , canUndo = old.canUndo
-    , undoLosesAnswers = False
-    , moment = old.moment |> migrate_ThingsView_Moment
-    }
+    migrate_ThingsView_Moment old.moment
+        |> Maybe.map
+            (\moment ->
+                { round = old.round
+                , judge = old.judge
+                , judgeClaimed = old.judgeClaimed
+                , judgeHere = old.judgeHere
+                , points = old.points
+                , canUndo = False
+                , undoLosesAnswers = False
+                , moment = moment
+                }
+            )
 
 
 migrate_Things_Action : Evergreen.V13.Things.Action -> Evergreen.V14.Things.Action
@@ -1033,7 +1064,8 @@ migrate_Things_Action old =
             Evergreen.V14.Things.StartReading
 
         Evergreen.V13.Things.Award p0 p1 ->
-            Evergreen.V14.Things.Award p0 p1
+            -- Only rounds that are gone now had these, so it does nothing.
+            Evergreen.V14.Things.GuessedRight p0 (Maybe.withDefault 0 p1)
 
         Evergreen.V13.Things.NextPrompt ->
             Evergreen.V14.Things.NextPrompt
@@ -1048,7 +1080,9 @@ migrate_Things_Action old =
 migrate_Things_Game : Evergreen.V13.Things.Game -> Evergreen.V14.Things.Game
 migrate_Things_Game old =
     { state = old.state |> migrate_Things_State
-    , history = old.history |> List.map migrate_Things_State
+
+    -- These can hold rounds from before there were turns.
+    , history = []
     , seen = old.seen
     , seed = old.seed
     }
@@ -1062,6 +1096,9 @@ migrate_Things_Read old =
     , guessedBy = old.guessedBy
     , place = old.place
     , text = Nothing
+
+    -- Back then anybody could guess the judge.
+    , judge = False
     }
 
 
@@ -1075,7 +1112,16 @@ migrate_Things_Stage old =
             Evergreen.V14.Things.Writing p0
 
         Evergreen.V13.Things.Reading p0 ->
-            Evergreen.V14.Things.Reading p0
+            -- Rooms in this stage go back to the lobby, so this is never used.
+            Evergreen.V14.Things.Reading
+                { prompt = p0.prompt
+                , answers = p0.answers
+                , latest = p0.latest
+                , turn = Nothing
+                , haul = []
+                , bonus = Nothing
+                , slip = Nothing
+                }
 
         Evergreen.V13.Things.Over ->
             Evergreen.V14.Things.Over
@@ -1169,8 +1215,9 @@ migrate_Types_FrontendMsg old =
         Evergreen.V13.Types.PressedAnswer p0 ->
             Evergreen.V14.Types.PressedAnswer p0
 
-        Evergreen.V13.Types.PressedAnswerCard p0 ->
-            Evergreen.V14.Types.PressedAnswerCard p0
+        Evergreen.V13.Types.PressedAnswerCard _ ->
+            -- Tapping an answer used to open it. Now this only closes a question.
+            Evergreen.V14.Types.ChangedMind
 
         Evergreen.V13.Types.PressedShare p0 ->
             Evergreen.V14.Types.PressedShare p0
