@@ -41,6 +41,9 @@ type alias RoomView =
     , serverNow : Int
     , isHost : Bool
     , hostHere : Bool
+
+    -- A TV or laptop is showing this room, so nobody needs the host's phone for that.
+    , sharedScreen : Bool
     , wordsPerPlayer : Int
     , wordSet : Int
     , teamNames : List String
@@ -207,8 +210,8 @@ type alias TurnView =
     }
 
 
-forPhone : { now : Int, session : String, here : Set String } -> Room -> RoomView
-forPhone { now, session, here } room =
+forPhone : { now : Int, session : String, here : Set String, sharedScreen : Bool } -> Room -> RoomView
+forPhone { now, session, here, sharedScreen } room =
     let
         winners =
             Game.winners room
@@ -226,6 +229,7 @@ forPhone { now, session, here } room =
     , serverNow = now
     , isHost = Game.isHost session room
     , hostHere = not (Set.isEmpty (Set.intersect here room.hosts))
+    , sharedScreen = sharedScreen
     , wordsPerPlayer = room.wordsPerPlayer
     , wordSet = room.wordSet
     , teamNames = room.teamNames

@@ -55,7 +55,7 @@ updateFromFrontend session client request model =
     ( { model
         | phones =
             Dict.update (Effect.Lamdera.clientIdToString client)
-                (Maybe.withDefault { session = Effect.Lamdera.sessionIdToString session, room = Nothing } >> Just)
+                (Maybe.withDefault { session = Effect.Lamdera.sessionIdToString session, room = Nothing, screen = False } >> Just)
                 model.phones
       }
     , Effect.Task.perform (GotRequest session client request) Effect.Time.now
@@ -69,7 +69,7 @@ update msg model =
             ( { model
                 | phones =
                     Dict.insert (Effect.Lamdera.clientIdToString client)
-                        { session = Effect.Lamdera.sessionIdToString session, room = Nothing }
+                        { session = Effect.Lamdera.sessionIdToString session, room = Nothing, screen = False }
                         model.phones
               }
               -- The phone answers with the room it is showing. This is also how a
@@ -85,7 +85,7 @@ update msg model =
                 left =
                     { model | phones = Dict.remove id model.phones }
             in
-            ( left, refreshPresence (Dict.get id model.phones |> Maybe.andThen .room) left )
+            ( left, refreshPresence (Dict.get id model.phones |> Maybe.andThen .room) )
 
         CheckedClocks time ->
             let
@@ -106,6 +106,13 @@ update msg model =
         GotRequest session client request time ->
             handle (Effect.Time.posixToMillis time) (Effect.Lamdera.sessionIdToString session) client request model
 
+        SomebodyLeft code time ->
+            ( model
+            , Dict.get code model.rooms
+                |> Maybe.map (tellRoom (Effect.Time.posixToMillis time) model)
+                |> Maybe.withDefault Command.none
+            )
+
 
 handle : Int -> String -> ClientId -> ToBackend -> Model -> ( Model, Command BackendOnly ToFrontend BackendMsg )
 handle now session client request model =
@@ -124,21 +131,11 @@ handle now session client request model =
             in
             ( next, tellRoom now next room )
 
-        OpenRoom rawCode ->
-            let
-                code =
-                    String.toUpper rawCode
-            in
-            case Dict.get code model.rooms of
-                Just room ->
-                    let
-                        next =
-                            enter session client code model
-                    in
-                    ( next, tellRoom now next room )
+        OpenRoom code ->
+            open { screen = False } now session client (String.toUpper code) model
 
-                Nothing ->
-                    ( model, Effect.Lamdera.sendToFrontend client (NoSuchRoom code) )
+        ShowRoom code ->
+            open { screen = True } now session client (String.toUpper code) model
 
         Do code action ->
             case Dict.get code model.rooms of
@@ -167,6 +164,25 @@ handle now session client request model =
                     ( model, Effect.Lamdera.sendToFrontend client (NoSuchRoom code) )
 
 
+open : { screen : Bool } -> Int -> String -> ClientId -> String -> Model -> ( Model, Command BackendOnly ToFrontend BackendMsg )
+open { screen } now session client code model =
+    case Dict.get code model.rooms of
+        Just room ->
+            let
+                next =
+                    enter session client code model |> isScreen screen client
+            in
+            ( next, tellRoom now next room )
+
+        Nothing ->
+            ( model, Effect.Lamdera.sendToFrontend client (NoSuchRoom code) )
+
+
+isScreen : Bool -> ClientId -> Model -> Model
+isScreen screen client model =
+    { model | phones = Dict.update (Effect.Lamdera.clientIdToString client) (Maybe.map (\phone -> { phone | screen = screen })) model.phones }
+
+
 {-| Only for a phone that is still connected. A request can be handled just after
 its phone has dropped, and putting it back would leave it in the room for good. If
 it was the host's, nobody could ever take over.
@@ -176,7 +192,7 @@ enter session client code model =
     { model
         | phones =
             Dict.update (Effect.Lamdera.clientIdToString client)
-                (Maybe.map (\_ -> { session = session, room = Just code }))
+                (Maybe.map (\phone -> { phone | session = session, room = Just code }))
                 model.phones
     }
 
@@ -196,6 +212,9 @@ tellRoom now model room =
     let
         here =
             sessionsIn room.code model
+
+        sharedScreen =
+            List.any (\phone -> phone.screen && phone.room == Just room.code) (Dict.values model.phones)
     in
     Dict.toList model.phones
         |> List.filter (\( _, phone ) -> phone.room == Just room.code)
@@ -203,32 +222,18 @@ tellRoom now model room =
             (\( client, phone ) ->
                 Effect.Lamdera.sendToFrontend
                     (Effect.Lamdera.clientIdFromString client)
-                    (RoomIs (RoomView.forPhone { now = now, session = phone.session, here = here } room))
+                    (RoomIs (RoomView.forPhone { now = now, session = phone.session, here = here, sharedScreen = sharedScreen } room))
             )
         |> Command.batch
 
 
-{-| Someone left: ask the remaining phones to fetch the room again, since the
-current time is only known when handling a request.
+{-| Someone left: tell the remaining phones, once we know what time it is.
 -}
-refreshPresence : Maybe String -> Model -> Command BackendOnly ToFrontend BackendMsg
-refreshPresence maybeCode model =
+refreshPresence : Maybe String -> Command BackendOnly ToFrontend BackendMsg
+refreshPresence maybeCode =
     case maybeCode of
         Just code ->
-            Dict.toList model.phones
-                |> List.filter (\( _, phone ) -> phone.room == Just code)
-                |> List.head
-                |> Maybe.map
-                    (\( client, phone ) ->
-                        Effect.Task.perform
-                            (GotRequest
-                                (Effect.Lamdera.sessionIdFromString phone.session)
-                                (Effect.Lamdera.clientIdFromString client)
-                                (OpenRoom code)
-                            )
-                            Effect.Time.now
-                    )
-                |> Maybe.withDefault Command.none
+            Effect.Task.perform (SomebodyLeft code) Effect.Time.now
 
         Nothing ->
             Command.none

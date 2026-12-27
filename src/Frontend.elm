@@ -420,10 +420,16 @@ step msg model =
                 )
 
         PressedWatch ->
-            ( { model | watching = True }, [ KeepAwake True ] )
+            ( { model | watching = True }, KeepAwake True :: openRoom { model | watching = True } )
 
         PressedAddPerson ->
-            ( { model | adding = True, watching = False }, [] )
+            ( { model | adding = True, watching = False }
+            , if model.watching then
+                openRoom { model | watching = False }
+
+              else
+                []
+            )
 
         PressedCancelAdd ->
             ( { model | adding = False }, [] )
@@ -1111,6 +1117,26 @@ currentCode model =
             Nothing
 
 
+{-| Ask for the room this phone is showing, and say if it's the screen that
+everybody looks at.
+-}
+openRoom : Model -> List Effect
+openRoom model =
+    case currentCode model of
+        Just code ->
+            [ Send
+                (if model.watching then
+                    ShowRoom code
+
+                 else
+                    OpenRoom code
+                )
+            ]
+
+        Nothing ->
+            []
+
+
 ask : Action -> Model -> List Effect
 ask action model =
     case model.room of
@@ -1148,12 +1174,7 @@ updateFromBackend msg model =
     case msg of
         Hello ->
             ( model
-            , case currentCode model of
-                Just code ->
-                    Effect.Lamdera.sendToBackend (OpenRoom code)
-
-                Nothing ->
-                    Command.none
+            , performAll model.key (openRoom model)
             )
 
         RoomIs room ->

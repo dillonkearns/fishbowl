@@ -468,7 +468,7 @@ tellPhones app moments =
             everybodyHere moments.room
 
         view session =
-            RoomView.forPhone { now = moments.now, session = session, here = here } moments.room
+            RoomView.forPhone { now = moments.now, session = session, here = here, sharedScreen = True } moments.room
                 |> withTitle moments
     in
     eachPhone (\phone -> app.receive (view phone.session) moments.now phone.model) moments

@@ -82,7 +82,7 @@ guesses times session room =
 
 see : String -> Room -> RoomView
 see session =
-    RoomView.forPhone { now = 0, session = session, here = Set.fromList [ host, "maya", "sam", "jo" ] }
+    RoomView.forPhone { now = 0, session = session, here = Set.fromList [ host, "maya", "sam", "jo" ], sharedScreen = False }
 
 
 {-| Dillon gets one word, then Maya clears everything else in one turn.

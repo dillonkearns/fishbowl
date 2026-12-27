@@ -141,7 +141,7 @@ suite =
                 team 3
                     |> done 1
                     |> done 2
-                    |> RoomView.forPhone { now = 0, session = "other", here = Set.empty }
+                    |> RoomView.forPhone { now = 0, session = "other", here = Set.empty, sharedScreen = False }
                     |> .fleet
                     |> List.map (\boat -> ( boat.captain, boat.painter, boat.namer ))
                     |> Expect.equal [ ( Just 1, Just 2, Just 2 ), ( Nothing, Nothing, Nothing ) ]

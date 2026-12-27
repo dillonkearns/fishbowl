@@ -224,7 +224,7 @@ suite =
                     lobby
                         |> finishes 1000 "sam" 3
                         |> at 2000 "sam" (PickRide 0 Couch)
-                        |> RoomView.forPhone { now = 0, session = "maya", here = Set.empty }
+                        |> RoomView.forPhone { now = 0, session = "maya", here = Set.empty, sharedScreen = False }
                         |> .fleet
                         |> List.map (\boat -> ( boat.team, boat.captain, boat.ride ))
                         |> Expect.equal [ ( 0, Just 3, Just Couch ), ( 1, Nothing, Nothing ) ]
@@ -244,7 +244,7 @@ suite =
                         |> at 4000 host StartClock
                         |> gotIt 5000
                         |> gotIt 6000
-                        |> RoomView.forPhone { now = 6000, session = "maya", here = Set.empty }
+                        |> RoomView.forPhone { now = 6000, session = "maya", here = Set.empty, sharedScreen = False }
                         |> .game
                         |> Maybe.map (.scores >> List.map .gained)
                         |> Expect.equal (Just [ 2, 0 ])
