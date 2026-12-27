@@ -36,6 +36,10 @@ type alias FrontendModel =
     , codeDraft : String
     , adding : Bool
     , watching : Bool
+
+    -- Somebody wants the whole game on this phone, although a shared screen has
+    -- it too. It lasts until the game is over.
+    , showHere : Bool
     , drafts : Dict PlayerId (List String)
     , answerDrafts : Dict PlayerId String
     , promptDraft : String
@@ -139,6 +143,7 @@ type FrontendMsg
     | ShowedOff Int
     | PressedJoin
     | PressedWatch
+    | PressedShowHere
     | PressedAddPerson
     | PressedCancelAdd
     | TypedWord PlayerId Int String

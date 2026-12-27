@@ -99,6 +99,7 @@ preview app instead. Deploying reloads everybody's phone, so do it between games
 - `src/RoomView.elm`: what each phone may know. Words only go to the phone giving clues.
 - `src/Backend.elm`: the rooms, and the clock that everyone follows.
 - `src/View.elm`, `src/Style.elm`: the screens.
+- `src/Quiet.elm`: what a phone with nothing to do shows while a shared screen has the game.
 - `src/Bowl.elm`, `src/Creature.elm`: the drawings. `src/Hats.elm` lists the hats and who starts with one. `src/Crown.elm` decides who has the crown.
 - `src/TeamColor.elm`: the colors a team can pick.
 - `src/Dares.elm`: what the other team can dare a clue giver to do in each round.

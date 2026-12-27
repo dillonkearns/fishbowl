@@ -1330,6 +1330,97 @@ tests =
                     )
                 ]
         ]
+    , gameNight "A phone with nothing to do goes dark while a shared screen has the clock, and never without one"
+        (\dillon maya link ->
+            [ opensPhone "sam" link handheld <|
+                \sam ->
+                    [ T.group (joins sam "Sam")
+                    , tap dillon "claim-clues"
+                    , tap dillon "start-clock"
+
+                    -- The host's phone might be in somebody's hand, so it doesn't count.
+                    , has sam "seconds"
+                    , hasNo sam "lights-out"
+                    , opensPhone "tablet" link duo <|
+                        \tablet ->
+                            [ tap tablet "watch"
+                            , reads sam "lights-out" "Watch Dillon"
+                            , hasNo sam "seconds"
+                            , hasNo sam "words-left"
+                            , has tablet "seconds"
+                            , reads maya "lights-out" "Not your turn"
+                            , seesOneWord dillon
+
+                            -- Somebody showing off is for the shared screen.
+                            , tap maya "my-creature-2"
+                            , has tablet "audience"
+                            , hasNo sam "audience"
+
+                            -- The phones are all there is again.
+                            , fallsAsleep "tablet" tablet
+                            , has sam "seconds"
+                            , wakesUp "tablet" tablet
+                            , has sam "lights-out"
+                            , tap sam "show-here"
+                            , has sam "seconds"
+                            , tap dillon "got-it"
+                            , reads sam "words-guessed" "1"
+
+                            -- Between turns every phone has something to do.
+                            , tap dillon "host-button"
+                            , tap dillon "end-turn"
+                            , hasNo sam "lights-out"
+                            ]
+                    ]
+            ]
+        )
+    , thingsNight "Things: phones go dark for the guessing while a shared screen shows it, but not the judge's"
+        (\dillon maya sam link ->
+            [ tap maya "claim-judge"
+            , tap maya "prompt-0"
+            , everyoneAnswers dillon maya sam
+            , tap maya "start-reading"
+            , has sam "turn-now"
+            , opensPhone "tablet" link duo <|
+                \tablet ->
+                    [ tap tablet "watch"
+                    , reads sam "lights-out" "Listen to Maya"
+
+                    -- The host has nothing to do either, but can always step in.
+                    , has dillon "lights-out"
+                    , has dillon "host-button"
+                    , reads sam "lights-out" "own up"
+                    , hasNo sam "turn-now"
+                    , has maya "answers"
+                    , guessedRight maya "Old string"
+                    , has tablet "reveal"
+                    , hasNo sam "reveal"
+                    , has sam "lights-out"
+
+                    -- The next prompt needs every phone again.
+                    , tap maya "next-prompt"
+                    , tap maya "confirm-yes"
+                    , hasNo sam "lights-out"
+                    , has sam "next-judge"
+                    ]
+            ]
+        )
+    , thingsNight "Things: a dark phone still says that an answer was left out"
+        (\dillon maya sam link ->
+            [ opensPhone "tablet" link duo <|
+                \tablet ->
+                    [ tap tablet "watch"
+                    , tap dillon "claim-judge"
+                    , tap dillon "prompt-0"
+                    , answers dillon 1 "Old string"
+                    , T.group [ answers sam 3 "Batteries", answers sam 4 "Coupons" ]
+                    , types maya "answer-2" "Spare k"
+                    , tap dillon "read-early"
+                    , tap dillon "confirm-yes"
+                    , reads maya "lights-out" "They started without Maya's answer"
+                    ]
+            ]
+        )
     , evening "The creature you picked stays put while you join, and the next person starts fresh"
         [ opensPhone "dillon" "/" duo <|
             \dillon ->
