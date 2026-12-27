@@ -76,6 +76,7 @@ newPhone key origin =
     , codeDraft = ""
     , adding = False
     , watching = False
+    , showHere = False
     , drafts = Dict.empty
     , answerDrafts = Dict.empty
     , promptDraft = ""
@@ -384,7 +385,7 @@ step msg model =
                 ( model, [] )
 
             else
-                openUrl url { model | hostOpen = False, adding = False, drafts = Dict.empty, answerDrafts = Dict.empty, promptDraft = "" }
+                openUrl url { model | hostOpen = False, adding = False, showHere = False, drafts = Dict.empty, answerDrafts = Dict.empty, promptDraft = "" }
 
         Started time ->
             let
@@ -443,6 +444,9 @@ step msg model =
 
         PressedWatch ->
             becomeScreen True model |> Tuple.mapSecond ((::) (KeepAwake True))
+
+        PressedShowHere ->
+            ( { model | showHere = True }, [] )
 
         PressedAddPerson ->
             if model.watching then
@@ -915,6 +919,7 @@ receive room now asItWas =
 
                     else
                         model.creature
+                , showHere = model.showHere && not (isOver room || RoomView.inLobby room)
                 , arrivals = arrivals
                 , audience = audience
                 , arrivalFrom =

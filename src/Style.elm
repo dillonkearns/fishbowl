@@ -283,6 +283,16 @@ button.swimmer { font-size: inherit; line-height: inherit; }
 .second { display: block; }
 .hurry .second { animation: hurry 1s var(--out); }
 
+/* A phone with nothing to do, while a shared screen has the game */
+.lights-out { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 14px; text-align: center; padding: calc(var(--safe-t) + 60px) var(--safe-r) calc(var(--safe-b) + 24px) var(--safe-l); background: var(--ink); color: var(--white); }
+.lights-out-creature { width: min(150px, 34dvh); padding: 14px; border-radius: 50%; background: #1d3a5f; }
+.lights-out .creature * { animation: none; }
+.lights-out h1 { overflow-wrap: anywhere; }
+.lights-out .lead { max-width: 20em; text-wrap: balance; color: var(--glass); }
+.lights-out .quiet { margin-top: 18px; color: var(--glass); }
+.lights-out :focus-visible { outline-color: var(--white); }
+.lights-out ~ .corners .corner { background: #1d3a5f; }
+
 /* The bowl */
 .bowl { display: block; width: 100%; height: auto; overflow: visible; }
 .water, .placed, .float { transition: transform .35s linear; }

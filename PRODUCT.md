@@ -33,6 +33,7 @@ And it runs Deep Down, for teams: one person hides at a secret depth between two
 - Words are hidden the moment time runs out, on every device.
 - Guessed words are never shown for review, between turns or in the titles. The host and the clue giver can open them to fix a mistake.
 - Scores show only between turns. During a turn, devices other than the clue giver's show time, words guessed this turn and words left.
+- While a shared screen is connected, phones with nothing to do go dark during a turn of Fishbowl and during the guessing in Things. They say who to look at, and nothing on them moves. One tap brings the game back to that phone until the game is over. The clue giver's and the judge's never go dark, the host's keeps the host controls, and in a room without a shared screen no phone does.
 - The app alternates teams and suggests a player. Between turns every screen shows the whole team with that player out in front, and tapping a teammate on any phone swaps them in.
 - After a turn, the shared screen can remark on it (a word at the buzzer, a record), without giving away a word.
 - Anyone can make their creature show off at any time, except while their own team is guessing.

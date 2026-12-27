@@ -16,6 +16,7 @@ import Html.Events exposing (onClick, onInput, onSubmit)
 import Html.Keyed
 import Icon
 import Medal
+import Quiet
 import RoomView exposing (Person, RoomView)
 import Things
 import ThingsView exposing (AnswerView, Mine, Moment(..), Revealed, Round, ThingsView)
@@ -71,7 +72,11 @@ screen model room things =
                     waitingScreen model room things writing
 
         ReadingAnswers reading ->
-            listeningScreen model room things reading
+            if Quiet.isQuiet model room then
+                Quiet.listening model room things
+
+            else
+                listeningScreen model room things reading
 
         GameOver ->
             overScreen model room things

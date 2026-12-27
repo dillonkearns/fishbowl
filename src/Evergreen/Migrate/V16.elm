@@ -124,6 +124,7 @@ migrate_Types_FrontendModel old =
     , codeDraft = old.codeDraft
     , adding = old.adding
     , watching = old.watching
+    , showHere = False
     , drafts = old.drafts
     , answerDrafts = old.answerDrafts
     , promptDraft = old.promptDraft

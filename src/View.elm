@@ -22,6 +22,7 @@ import Medal
 import MomentsScreen
 import MomentsStyle
 import QRCode
+import Quiet
 import Race
 import Recap
 import RecapScreen
@@ -402,11 +403,11 @@ roomScreen model room =
             , corner model room
             , entrance model room
             ]
-        , if clueTurn == Nothing then
-            audience model room
+        , if clueTurn /= Nothing || Quiet.isQuiet model room then
+            text ""
 
           else
-            text ""
+            audience model room
         , if model.hostOpen && room.isHost then
             hostPanel model room
 
@@ -1852,7 +1853,11 @@ steadyScreen : FrontendModel -> RoomView -> GameView -> Bool -> Html FrontendMsg
 steadyScreen model room game hush =
     case game.moment of
         Guessing turn ->
-            displayScreen model room game turn
+            if Quiet.isQuiet model room then
+                Quiet.guessing room turn
+
+            else
+                displayScreen model room game turn
 
         BetweenTurns ->
             betweenScreen room game hush Nothing

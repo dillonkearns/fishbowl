@@ -28,6 +28,7 @@ type alias FrontendModel =
     , codeDraft : String
     , adding : Bool
     , watching : Bool
+    , showHere : Bool
     , drafts : Dict.Dict Evergreen.V16.Game.PlayerId (List String)
     , answerDrafts : Dict.Dict Evergreen.V16.Game.PlayerId String
     , promptDraft : String
@@ -149,6 +150,7 @@ type FrontendMsg
     | ShowedOff Int
     | PressedJoin
     | PressedWatch
+    | PressedShowHere
     | PressedAddPerson
     | PressedCancelAdd
     | TypedWord Evergreen.V16.Game.PlayerId Int String
