@@ -12,7 +12,7 @@
 set -euo pipefail
 
 REPO=https://github.com/dillonkearns/program-test.git
-COMMIT=3df316de4431c832d25a17e95dcb8f2e9a4dbc97
+COMMIT=fd697f9471bef1cc84a9efbdcb8bb9538b31c6ec
 
 VERSION=3.0.0
 ELM_VERSION=0.19.3

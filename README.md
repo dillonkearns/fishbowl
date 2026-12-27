@@ -51,6 +51,10 @@ scripts/live
 Press play (or the space bar) to watch a game play itself, with a pointer that clicks, drags and types. ↑ and ↓ go
 between main steps, ← and → go one step at a time, and shift with ↑ or ↓ selects another person.
 
+Press **Take over** (or `o`) at any step to use everyone's screens yourself from there. **Share** then makes a document to
+hand to someone, or to a coding agent, with what you did, what everyone sees now, and a recording that runs as a test. It
+also has your moves as Elm code, as a start for a new test.
+
 Both build the viewer first if it isn't there yet. It comes from
 [a fork of `lamdera/program-test`](https://github.com/dillonkearns/program-test/tree/viewer-improvements), at the
 commit in `scripts/program-test.sh`, and is kept in `~/.cache/yarrcade`. The app itself still uses the published
