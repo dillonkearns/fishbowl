@@ -1,7 +1,8 @@
 module Evergreen.Migrate.V16 exposing (..)
 
 {-| There is a crown for whoever last won a game of Things, and a page at /moments,
-which only exists in the browser. Rooms carry on where they were, in the middle of
+which only exists in the browser. A TV or laptop can be the shared screen, and none is
+until somebody says so. Rooms carry on where they were, in the middle of
 any game, and can still undo.
 
 Nobody has the crown at first. Rooms count the games each person has won, but not
@@ -61,12 +62,12 @@ frontendMsg old =
 
 toBackend : Evergreen.V14.Types.ToBackend -> MsgMigration Evergreen.V16.Types.ToBackend Evergreen.V16.Types.BackendMsg
 toBackend old =
-    MsgUnchanged
+    MsgMigrated ( migrate_Types_ToBackend old, Cmd.none )
 
 
 backendMsg : Evergreen.V14.Types.BackendMsg -> MsgMigration Evergreen.V16.Types.BackendMsg Evergreen.V16.Types.BackendMsg
 backendMsg old =
-    MsgUnchanged
+    MsgMigrated ( migrate_Types_BackendMsg old, Cmd.none )
 
 
 toFrontend : Evergreen.V14.Types.ToFrontend -> MsgMigration Evergreen.V16.Types.ToFrontend Evergreen.V16.Types.FrontendMsg
@@ -74,10 +75,39 @@ toFrontend old =
     MsgMigrated ( migrate_Types_ToFrontend old, Cmd.none )
 
 
+migrate_Types_ToBackend : Evergreen.V14.Types.ToBackend -> Evergreen.V16.Types.ToBackend
+migrate_Types_ToBackend old =
+    case old of
+        Evergreen.V14.Types.CreateRoom ->
+            Evergreen.V16.Types.CreateRoom
+
+        Evergreen.V14.Types.OpenRoom p0 ->
+            Evergreen.V16.Types.OpenRoom p0
+
+        Evergreen.V14.Types.Do p0 p1 ->
+            Evergreen.V16.Types.Do p0 (p1 |> migrate_Game_Action)
+
+
+migrate_Types_BackendMsg : Evergreen.V14.Types.BackendMsg -> Evergreen.V16.Types.BackendMsg
+migrate_Types_BackendMsg old =
+    case old of
+        Evergreen.V14.Types.Connected p0 p1 ->
+            Evergreen.V16.Types.Connected p0 p1
+
+        Evergreen.V14.Types.Disconnected p0 p1 ->
+            Evergreen.V16.Types.Disconnected p0 p1
+
+        Evergreen.V14.Types.GotRequest p0 p1 p2 p3 ->
+            Evergreen.V16.Types.GotRequest p0 p1 (p2 |> migrate_Types_ToBackend) p3
+
+        Evergreen.V14.Types.CheckedClocks p0 ->
+            Evergreen.V16.Types.CheckedClocks p0
+
+
 migrate_Types_BackendModel : Evergreen.V14.Types.BackendModel -> Evergreen.V16.Types.BackendModel
 migrate_Types_BackendModel old =
     { rooms = old.rooms |> Dict.map (\_ -> migrate_Game_Room)
-    , phones = old.phones
+    , phones = old.phones |> Dict.map (\_ phone -> { session = phone.session, room = phone.room, screen = False })
     , roomsMade = old.roomsMade
     }
 
@@ -909,6 +939,7 @@ migrate_RoomView_RoomView old =
     , serverNow = old.serverNow
     , isHost = old.isHost
     , hostHere = old.hostHere
+    , sharedScreen = False
     , wordsPerPlayer = old.wordsPerPlayer
     , wordSet = old.wordSet
     , teamNames = old.teamNames

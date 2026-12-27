@@ -112,6 +112,7 @@ type RoomStatus
 type alias Phone =
     { session : String
     , room : Maybe String
+    , screen : Bool
     }
 
 
@@ -187,6 +188,7 @@ type FrontendMsg
 type ToBackend
     = CreateRoom
     | OpenRoom String
+    | ShowRoom String
     | Do String Evergreen.V16.Game.Action
 
 
@@ -194,6 +196,7 @@ type BackendMsg
     = Connected Effect.Lamdera.SessionId Effect.Lamdera.ClientId
     | Disconnected Effect.Lamdera.SessionId Effect.Lamdera.ClientId
     | GotRequest Effect.Lamdera.SessionId Effect.Lamdera.ClientId ToBackend Effect.Time.Posix
+    | SomebodyLeft String Effect.Time.Posix
     | CheckedClocks Effect.Time.Posix
 
 

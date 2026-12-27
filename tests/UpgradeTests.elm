@@ -20,7 +20,7 @@ import Evergreen.V16.Types
 import Expect exposing (Expectation)
 import Game exposing (Action(..), Phase(..), Room)
 import Hats
-import Lamdera.Migrations exposing (ModelMigration(..))
+import Lamdera.Migrations exposing (ModelMigration(..), MsgMigration(..))
 import Lamdera.Wire3 as Wire
 import Random
 import Rides
@@ -254,6 +254,16 @@ upgraded old =
         |> Maybe.andThen (Wire.bytesDecode Types.w3_decode_BackendModel)
 
 
+asked : Evergreen.V14.Types.ToBackend -> Maybe Types.ToBackend
+asked old =
+    case Evergreen.Migrate.V16.toBackend old of
+        MsgMigrated ( new, _ ) ->
+            Evergreen.V16.Types.w3_encode_ToBackend new |> Wire.bytesEncode |> Wire.bytesDecode Types.w3_decode_ToBackend
+
+        _ ->
+            Nothing
+
+
 {-| What to expect of a room after the upgrade.
 -}
 after : Evergreen.V14.Game.Room -> (Room -> Expectation) -> Expectation
@@ -302,7 +312,12 @@ suite =
                     , roomsMade = 12
                     }
                     |> Maybe.map (\model -> ( Dict.keys model.rooms, model.phones, model.roomsMade ))
-                    |> Expect.equal (Just ( [ "ABCD", "WXYZ" ], Dict.fromList [ ( "client", { session = host, room = Just "ABCD" } ) ], 12 ))
+                    |> Expect.equal (Just ( [ "ABCD", "WXYZ" ], Dict.fromList [ ( "client", { session = host, room = Just "ABCD", screen = False } ) ], 12 ))
+        , test "what a phone asks for during the upgrade still gets through" <|
+            \_ ->
+                [ Evergreen.V14.Types.CreateRoom, Evergreen.V14.Types.OpenRoom "ABCD", Evergreen.V14.Types.Do "ABCD" Evergreen.V14.Game.StartGame ]
+                    |> List.map asked
+                    |> Expect.equal [ Just Types.CreateRoom, Just (Types.OpenRoom "ABCD"), Just (Types.Do "ABCD" StartGame) ]
         , test "people keep their wins, hats, words and titles, and nobody has the crown yet" <|
             \_ ->
                 after (saved Evergreen.V14.Game.Things Evergreen.V14.Game.Lobby)
@@ -377,7 +392,7 @@ suite =
             \_ ->
                 after (inThings Evergreen.V14.Things.Over)
                     (Expect.all
-                        [ RoomView.forPhone { now = 0, session = host, here = Set.empty }
+                        [ RoomView.forPhone { now = 0, session = host, here = Set.empty, sharedScreen = False }
                             >> .crowning
                             >> Maybe.map .line
                             >> Expect.equal (Just "Maya wins the crown")
