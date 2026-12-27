@@ -55,6 +55,18 @@ type alias Boat =
     }
 
 
+type alias Crowning =
+    { on : Evergreen.V16.Game.PlayerId
+    , takes : Bool
+    , from :
+        Maybe
+            { id : Evergreen.V16.Game.PlayerId
+            , hat : Maybe Evergreen.V16.Hats.Hat
+            }
+    , line : String
+    }
+
+
 type alias Score =
     { team : Evergreen.V16.Game.TeamId
     , rounds : List Int
@@ -152,18 +164,6 @@ type alias GameView =
             { dare : Dare
             , kept : Bool
             }
-    }
-
-
-type alias Crowning =
-    { on : Evergreen.V16.Game.PlayerId
-    , takes : Bool
-    , from :
-        Maybe
-            { id : Evergreen.V16.Game.PlayerId
-            , hat : Maybe Evergreen.V16.Hats.Hat
-            }
-    , line : String
     }
 
 
