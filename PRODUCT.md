@@ -21,6 +21,7 @@ And it runs Deep Down, for teams: one person hides at a secret depth between two
 
 ## Operating Context
 - One phone is the shared display, often an iPhone Duo in landscape, propped where everyone can see it. The host also runs the game from it.
+- A TV or laptop can be the shared display instead. While one is connected, the host's phone is quiet and leaves the score show to it. If it drops, the host's phone takes over again, and a refreshed screen goes straight back to its room.
 - One phone is held by the player giving clues. It may be any phone, including one passed around, or the display itself.
 - Turns last 60 seconds. If a team empties the bowl mid-turn, the same player carries the remaining seconds into the next round.
 - Interruptions are normal: a crying baby, a dropped phone, a disputed point.
@@ -66,7 +67,7 @@ And it runs Deep Down, for teams: one person hides at a secret depth between two
 - A dare on the last turn is settled before the winner is announced.
 - Every game ends with a title for everybody, given out one at a time, worth no points. Titles come from what happened in the game and stay with people into the next lobby. There is no ranking of individuals in Fishbowl.
 - Wins are kept for each person while the room lasts, across all the games.
-- The shared screen plays creature voices and game sounds, and can be muted.
+- The shared screen plays creature voices and game sounds, and can be muted. With a TV or laptop connected, only that makes them, apart from the time-up sound on the phone giving clues.
 - No existing users or data to preserve.
 
 ## Product Principles

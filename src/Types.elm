@@ -18,10 +18,11 @@ type alias BackendModel =
     }
 
 
-{-| A connected browser tab, keyed by client id.
+{-| A connected browser tab, keyed by client id. `screen` is for a TV or laptop
+that everybody looks at, which nobody plays on.
 -}
 type alias Phone =
-    { session : String, room : Maybe String }
+    { session : String, room : Maybe String, screen : Bool }
 
 
 type alias FrontendModel =
@@ -183,6 +184,8 @@ type MomentsMsg
 type ToBackend
     = CreateRoom
     | OpenRoom String
+      -- The same, to be the screen that everybody looks at.
+    | ShowRoom String
     | Do String Action
 
 
@@ -190,6 +193,7 @@ type BackendMsg
     = Connected SessionId ClientId
     | Disconnected SessionId ClientId
     | GotRequest SessionId ClientId ToBackend Effect.Time.Posix
+    | SomebodyLeft String Effect.Time.Posix
     | CheckedClocks Effect.Time.Posix
 
 

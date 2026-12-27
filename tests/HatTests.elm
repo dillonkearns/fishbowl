@@ -54,7 +54,7 @@ hatOf id room =
 
 see : String -> Room -> RoomView
 see session =
-    RoomView.forPhone { now = 0, session = session, here = Set.fromList [ host, "maya", "sam", "jo" ] }
+    RoomView.forPhone { now = 0, session = session, here = Set.fromList [ host, "maya", "sam", "jo" ], sharedScreen = False }
 
 
 asTheyCame : List (Maybe Hat)

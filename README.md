@@ -7,6 +7,11 @@ One phone starts a room and shows it to everybody. The others scan the code, pic
 sea creature, and write their words. Then phones go away: one phone keeps the time, and whoever is
 up taps "Start my turn" on their own phone, or starts it from any other.
 
+To use a TV or laptop as the shared screen, open the room's link there and press "Just use this as a screen".
+The host's phone then stops making sounds and showing the score show, and starts again if that screen drops.
+The screen keeps `?screen` in its link, so it can be refreshed, or opened as `/ABCD?screen`, and go straight
+to the room. Browsers keep a page silent until somebody touches it, so after a refresh, press "Sound is off".
+
 The host picks the game at the top of the lobby, and can switch after any game without anybody
 rejoining. In Things, a judge picks a prompt, everyone writes an answer, and the judge reads them out
 while people take turns guessing who wrote what. The app says whose turn it is, and the judge taps

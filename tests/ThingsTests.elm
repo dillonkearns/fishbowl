@@ -99,7 +99,7 @@ points id room =
 
 seen : String -> Room -> RoomView
 seen session =
-    RoomView.forPhone { now = 0, session = session, here = Set.fromList [ host, "maya", "sam" ] }
+    RoomView.forPhone { now = 0, session = session, here = Set.fromList [ host, "maya", "sam" ], sharedScreen = False }
 
 
 seenThings : String -> Room -> Maybe ThingsView

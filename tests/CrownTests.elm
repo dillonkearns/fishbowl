@@ -57,7 +57,7 @@ ending points room =
 
 see : Room -> RoomView
 see =
-    RoomView.forPhone { now = 0, session = host, here = Set.singleton host }
+    RoomView.forPhone { now = 0, session = host, here = Set.singleton host, sharedScreen = False }
 
 
 hats : RoomView -> List (Maybe Hat)

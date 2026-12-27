@@ -116,7 +116,7 @@ stage =
 
 seenBy : String -> Room -> Maybe RoomView.GameView
 seenBy session room =
-    RoomView.forPhone { now = 0, session = session, here = Set.empty } room |> .game
+    RoomView.forPhone { now = 0, session = session, here = Set.empty, sharedScreen = False } room |> .game
 
 
 suite : Test

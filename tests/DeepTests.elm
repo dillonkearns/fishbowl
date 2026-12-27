@@ -104,7 +104,7 @@ stage =
 
 seen : String -> Room -> RoomView
 seen session =
-    RoomView.forPhone { now = 0, session = session, here = Set.fromList [ host, "maya", "sam", "rosa" ] }
+    RoomView.forPhone { now = 0, session = session, here = Set.fromList [ host, "maya", "sam", "rosa" ], sharedScreen = False }
 
 
 see : String -> Room -> Maybe DeepView

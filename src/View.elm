@@ -1,4 +1,4 @@
-module View exposing (chosenCreature, givingClues, runningUntil, secondsUntil, view, wordsFor)
+module View exposing (chosenCreature, givingClues, isSharedScreen, runningUntil, secondsUntil, view, wordsFor)
 
 import Awards
 import Bowl
@@ -509,16 +509,29 @@ myCreatures model room =
         List.filter .mayShowOff room.mine |> List.take 3 |> List.map creature
 
 
+{-| The screen everybody looks at, and listens to. The host's phone does it until
+there is a TV or laptop for it, and again if that one drops.
+-}
+isSharedScreen : FrontendModel -> RoomView -> Bool
+isSharedScreen model room =
+    model.watching || (room.isHost && not room.sharedScreen)
+
+
 {-| Your creature, the sound switch on any screen that makes sounds, and the way
 into the host controls, in the same place on every screen.
 -}
 corner : FrontendModel -> RoomView -> Html FrontendMsg
 corner model room =
+    let
+        -- Nobody else makes the sounds, so it says why the room is quiet.
+        silentScreen =
+            model.watching && model.muted
+    in
     div [ class "corners" ]
         (myCreatures model room
-            ++ [ if room.isHost && not model.hostOpen || model.watching then
+            ++ [ if model.watching || (isSharedScreen model room && not model.hostOpen) then
                     button
-                        [ class "corner sound"
+                        [ classList [ ( "corner", True ), ( "sound", not silentScreen ) ]
                         , id "mute"
                         , onClick PressedMute
                         , Ui.pressed model.muted
@@ -529,6 +542,11 @@ corner model room =
 
                           else
                             Icon.soundOn
+                        , if silentScreen then
+                            text "Sound is off"
+
+                          else
+                            text ""
                         ]
 
                  else
@@ -1816,7 +1834,7 @@ hostSetup model room stillWriting =
 
 gameScreen : FrontendModel -> RoomView -> GameView -> Html FrontendMsg
 gameScreen model room game =
-    case ( model.recap, room.isHost || model.watching ) of
+    case ( model.recap, isSharedScreen model room ) of
         ( Just { from, about }, True ) ->
             RecapScreen.screen { passed = model.now - from } room game about
 
