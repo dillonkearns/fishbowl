@@ -155,6 +155,18 @@ type alias GameView =
     }
 
 
+type alias Crowning =
+    { on : Evergreen.V16.Game.PlayerId
+    , takes : Bool
+    , from :
+        Maybe
+            { id : Evergreen.V16.Game.PlayerId
+            , hat : Maybe Evergreen.V16.Hats.Hat
+            }
+    , line : String
+    }
+
+
 type alias RoomView =
     { code : String
     , mode : Evergreen.V16.Game.Mode
@@ -173,6 +185,7 @@ type alias RoomView =
     , thefts : Int
     , fleet : List Boat
     , awards : List Evergreen.V16.Awards.Award
+    , crowning : Maybe Crowning
     , game : Maybe GameView
     , things : Maybe Evergreen.V16.ThingsView.ThingsView
     , deep : Maybe Evergreen.V16.DeepView.DeepView

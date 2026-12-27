@@ -2,6 +2,7 @@ module Evergreen.V16.Game exposing (..)
 
 import Dict
 import Evergreen.V16.Awards
+import Evergreen.V16.Crown
 import Evergreen.V16.Deep
 import Evergreen.V16.Hats
 import Evergreen.V16.Rides
@@ -182,6 +183,7 @@ type alias Room =
     , history : List Game
     , seed : Random.Seed
     , promptsSeen : Set.Set String
+    , crown : Maybe Evergreen.V16.Crown.Crown
     , pairsSeen : Set.Set String
     , firstTo : Int
     , theft : Maybe Theft
