@@ -1211,6 +1211,125 @@ tests =
                     ]
             ]
         )
+    , gameNight "A laptop takes the show over from the host's phone, and gives it back when it drops"
+        (\dillon maya link ->
+            [ has dillon "mute"
+            , opensPhone "laptop" link laptop <|
+                \tv ->
+                    [ has dillon "mute"
+                    , tap tv "watch"
+                    , has tv "mute"
+                    , hasNo dillon "mute"
+                    , tap maya "claim-clues"
+                    , tap maya "start-clock"
+                    , waits 1
+                    , tap maya "got-it"
+                    , waits 61
+                    , reads tv "recap-headline" "Dillon got"
+                    , hasNo dillon "recap"
+                    , has dillon "look-up"
+                    , waits 2
+                    , hasPlayed tv "pop" 1
+                    , hasPlayed tv "tick" 5
+                    , hasPlayed tv "takesTheLead" 1
+                    , hasPlayed dillon "pop" 0
+                    , hasPlayed dillon "tick" 0
+                    , hasPlayed dillon "takesTheLead" 0
+
+                    -- Somebody closes the laptop in the middle of the show.
+                    , fallsAsleep "laptop" tv
+                    , has dillon "recap"
+                    , has dillon "mute"
+                    , waits 10
+                    , tap maya "claim-clues"
+                    , tap maya "start-clock"
+                    , tap maya "got-it"
+                    , waits 1
+                    , hasPlayed dillon "splash" 1
+                    , hasPlayed tv "splash" 0
+
+                    -- And opens it again.
+                    , wakesUp "laptop" tv
+                    , hasNo dillon "mute"
+                    , has tv "mute"
+                    ]
+            ]
+        )
+    , gameNight "A refreshed shared screen goes straight back to its room"
+        (\dillon maya link ->
+            [ opensPhone "laptop" link laptop <|
+                \tv ->
+                    [ tap tv "watch"
+                    , has tv "scores"
+                    , fallsAsleep "laptop" tv
+                    , has dillon "mute"
+                    , opensPhone "laptop" (link ++ "?screen") laptop <|
+                        \refreshed ->
+                            [ hasNo refreshed "join-form"
+                            , has refreshed "scores"
+                            , hasNo dillon "mute"
+
+                            -- The browser won't let it make a sound until it's touched.
+                            , reads refreshed "mute" "Sound is off"
+                            , tap refreshed "mute"
+                            , doesNotSee refreshed "Sound is off"
+                            , tap maya "claim-clues"
+                            , tap maya "start-clock"
+                            , reads refreshed "words-left" "2"
+                            , seesNoWords refreshed
+                            , tap maya "got-it"
+                            , waits 1
+
+                            -- One for turning the sound on, and one for the word.
+                            , hasPlayed refreshed "pop" 2
+                            , hasPlayed dillon "pop" 0
+                            ]
+                    ]
+            ]
+        )
+    , gameNight "With two shared screens, the host's phone waits for the last one to drop"
+        (\dillon _ link ->
+            [ opensPhone "laptop" link laptop <|
+                \tv ->
+                    [ tap tv "watch"
+                    , opensPhone "tablet" link duo <|
+                        \tablet ->
+                            [ tap tablet "watch"
+                            , fallsAsleep "laptop" tv
+                            , hasNo dillon "mute"
+                            , fallsAsleep "tablet" tablet
+                            , has dillon "mute"
+                            ]
+                    ]
+            ]
+        )
+    , evening "When somebody starts playing on the shared screen, the host's phone takes over"
+        [ opensPhone "dillon" "/" duo <|
+            \dillon ->
+                [ tap dillon "create-room"
+                , T.group (joins dillon "Dillon")
+                , withLink
+                    (\link ->
+                        [ opensPhone "laptop" link laptop <|
+                            \tv ->
+                                [ tap tv "watch"
+                                , hasNo dillon "mute"
+                                , opensPhone "maya" link handheld <|
+                                    \maya ->
+                                        [ T.group (joins maya "Maya")
+                                        , reads tv "entrance" "Maya"
+                                        , hasNo dillon "entrance"
+                                        ]
+                                , tap tv "add-person"
+                                , has dillon "mute"
+                                , T.group (joins tv "Grandpa")
+                                , reads dillon "entrance" "Grandpa"
+                                , hasNo tv "entrance"
+                                ]
+                        ]
+                    )
+                ]
+        ]
     , evening "The creature you picked stays put while you join, and the next person starts fresh"
         [ opensPhone "dillon" "/" duo <|
             \dillon ->

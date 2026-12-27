@@ -53,8 +53,13 @@ init url key =
     let
         ( model, effects ) =
             openUrl url (newPhone key (Url.toString { url | path = "", query = Nothing, fragment = Nothing }))
+
+        -- Browsers let a page make a sound only once it has been touched, so a
+        -- screen that comes back on its own says that it is silent.
+        muted =
+            model.watching
     in
-    ( model
+    ( { model | muted = muted }
     , Command.batch [ performAll key effects, Effect.Task.perform Started Effect.Time.now ]
     )
 
@@ -103,17 +108,34 @@ codeIn url =
             Nothing
 
 
-openFromUrl : Url -> ( RoomStatus, List Effect )
+{-| The shared screen has its own link, so that it can be refreshed, bookmarked or
+typed into a TV.
+-}
+roomLink : { screen : Bool } -> String -> String
+roomLink { screen } code =
+    if screen then
+        "/" ++ code ++ "?screen"
+
+    else
+        "/" ++ code
+
+
+isScreenLink : Url -> Bool
+isScreenLink url =
+    Maybe.map (String.split "&" >> List.member "screen") url.query |> Maybe.withDefault False
+
+
+openFromUrl : Url -> RoomStatus
 openFromUrl url =
     case codeIn url of
         Just "CREATURES" ->
-            ( MeetingRegulars { inBowl = 12, times = 0 }, [] )
+            MeetingRegulars { inBowl = 12, times = 0 }
 
         Just code ->
-            ( Opening code, [ Send (OpenRoom code) ] )
+            Opening code
 
         Nothing ->
-            ( NoRoom, [] )
+            NoRoom
 
 
 openUrl : Url -> Model -> ( Model, List Effect )
@@ -126,10 +148,10 @@ openUrl url model =
 
         _ ->
             let
-                ( room, effects ) =
-                    openFromUrl url
+                next =
+                    { model | room = openFromUrl url, watching = isScreenLink url }
             in
-            ( { model | room = room }, effects )
+            ( next, openRoom next )
 
 
 
@@ -362,7 +384,7 @@ step msg model =
                 ( model, [] )
 
             else
-                openUrl url { model | hostOpen = False, adding = False, watching = False, drafts = Dict.empty, answerDrafts = Dict.empty, promptDraft = "" }
+                openUrl url { model | hostOpen = False, adding = False, drafts = Dict.empty, answerDrafts = Dict.empty, promptDraft = "" }
 
         Started time ->
             let
@@ -420,16 +442,14 @@ step msg model =
                 )
 
         PressedWatch ->
-            ( { model | watching = True }, KeepAwake True :: openRoom { model | watching = True } )
+            becomeScreen True model |> Tuple.mapSecond ((::) (KeepAwake True))
 
         PressedAddPerson ->
-            ( { model | adding = True, watching = False }
-            , if model.watching then
-                openRoom { model | watching = False }
+            if model.watching then
+                becomeScreen False { model | adding = True }
 
-              else
-                []
-            )
+            else
+                ( { model | adding = True }, [] )
 
         PressedCancelAdd ->
             ( { model | adding = False }, [] )
@@ -1055,13 +1075,11 @@ savedAnswer player model =
             Nothing
 
 
-{-| The screen everybody looks at, and listens to.
--}
 isSharedScreen : Model -> Bool
 isSharedScreen model =
     case model.room of
         InRoom room ->
-            room.isHost || model.watching
+            View.isSharedScreen model room
 
         _ ->
             False
@@ -1115,6 +1133,26 @@ currentCode model =
 
         PlayingMoments _ ->
             Nothing
+
+
+{-| Start or stop being the shared screen, and remember it in the link.
+-}
+becomeScreen : Bool -> Model -> ( Model, List Effect )
+becomeScreen screen model =
+    let
+        next =
+            { model | watching = screen }
+    in
+    ( next
+    , openRoom next
+        ++ (case currentCode model of
+                Just code ->
+                    [ ShowLink (roomLink { screen = screen } code) ]
+
+                Nothing ->
+                    []
+           )
+    )
 
 
 {-| Ask for the room this phone is showing, and say if it's the screen that

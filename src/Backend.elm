@@ -128,6 +128,7 @@ handle now session client request model =
                         , roomsMade = model.roomsMade + 1
                     }
                         |> enter session client room.code
+                        |> isScreen False client
             in
             ( next, tellRoom now next room )
 
