@@ -1433,7 +1433,9 @@ tests =
             , reads dillon "unguessed" "Speak now"
             , tap maya "next-prompt"
             , tap dillon "finish-things"
+            , doesNotSee dillon "Sam wins the crown"
             , waits 40
+            , reads dillon "crown-news" "Sam wins the crown"
             , reads sam "awards" "Is there a refund?"
             ]
         )

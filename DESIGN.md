@@ -349,6 +349,11 @@ A white "Steal" pill under anybody whose hat this phone can take, for people who
 
 Every hat has its own drawing and every creature has a place to wear one (`headOf` in `Creature.elm`), set by hand. Some are not heads: the narwhal spears its hat and the anglerfish hangs it on the lure.
 
+### The crown (Things)
+Sun yellow with coral and blue stones, taller than any hat, so it stands out of the circles in lists and whoever has it can be found from the sofa. It is the only thing worn that glints.
+
+It changes heads at the end of a game, right after the count and never before, or it would give away who won. One line under the winner's name says what happened ("Maya takes the crown from Dillon", "Maya keeps the crown, 3 in a row"). Beside it the crown lifts off the old champ, who is left bareheaded for the moment, and then drops onto the winner in the bowl and in the scores. A champ who keeps it just keeps it on. In the next game, the first time somebody catches them, the reveal says "Grandma caught the champ". `/moments/crown` plays it.
+
 ### Entrance
 When somebody joins, the shared screen shows them for 2.6 seconds on a tank that rises from the bottom edge: the creature, the name in large type, and who it is ("The gentleman"). It never blocks taps, and only appears in the lobby.
 

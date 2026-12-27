@@ -1,5 +1,6 @@
 module RoomView exposing
     ( Boat
+    , Crowning
     , Dare
     , DareTable
     , GameView
@@ -10,6 +11,7 @@ module RoomView exposing
     , RoomView
     , Score
     , TurnView
+    , crowned
     , forPhone
     , inLobby
     )
@@ -20,10 +22,11 @@ can leak to another screen.
 -}
 
 import Awards exposing (Award, Title)
+import Crown
 import DeepView exposing (DeepView)
 import Dict
 import Game exposing (Clock(..), Mode, Phase(..), PlayerId, Room, Stage(..), Taken, TeamId, Theft, Turn, WordId)
-import Hats exposing (Hat)
+import Hats exposing (Hat(..))
 import Intro
 import Rides exposing (Ride)
 import Set exposing (Set)
@@ -56,6 +59,9 @@ type alias RoomView =
 
     -- Everybody's title, once the game is over.
     , awards : List Award
+
+    -- What the end of a game of Things does to the crown.
+    , crowning : Maybe Crowning
     , game : Maybe GameView
     , things : Maybe ThingsView
     , deep : Maybe DeepView
@@ -63,6 +69,13 @@ type alias RoomView =
     -- How many points win a game of Deep Down.
     , firstTo : Int
     }
+
+
+{-| `on` is who wears it from now on. `from` is who has to give it up, and the hat
+they have underneath. `takes` is False for a champ who keeps it.
+-}
+type alias Crowning =
+    { on : PlayerId, takes : Bool, from : Maybe { id : PlayerId, hat : Maybe Hat }, line : String }
 
 
 {-| One for each team. The captain picks the ride, the painter the color and the
@@ -199,6 +212,14 @@ forPhone { now, session, here } room =
     let
         winners =
             Game.winners room
+
+        -- The crown goes over whatever hat they have, and only for Things.
+        hatOf id p =
+            if room.mode == Game.Things && Maybe.map .on room.crown == Just id then
+                Just Crown
+
+            else
+                p.hat
     in
     { code = room.code
     , mode = room.mode
@@ -218,7 +239,7 @@ forPhone { now, session, here } room =
                     { id = id
                     , name = p.name
                     , emblem = p.emblem
-                    , hat = p.hat
+                    , hat = hatOf id p
                     , words = List.take room.wordsPerPlayer (p.words ++ List.repeat room.wordsPerPlayer "")
                     , finalized = p.finalized
                     , stoleAt = p.stoleAt
@@ -233,7 +254,7 @@ forPhone { now, session, here } room =
                     { id = id
                     , name = p.name
                     , emblem = p.emblem
-                    , hat = p.hat
+                    , hat = hatOf id p
                     , hatIsNews = p.hatAt > p.showedAt
                     , hatMoves = p.hatMoves
                     , team = p.team
@@ -267,6 +288,7 @@ forPhone { now, session, here } room =
             )
             room.colors
     , awards = Game.awards room
+    , crowning = crowningAfter room winners
     , game =
         case room.phase of
             Playing game ->
@@ -277,7 +299,7 @@ forPhone { now, session, here } room =
     , things =
         case room.phase of
             PlayingThings game ->
-                Just (ThingsView.forPhone session room.players game)
+                Just (ThingsView.forPhone session room.players (Maybe.map .on room.crown) game)
 
             _ ->
                 Nothing
@@ -290,6 +312,61 @@ forPhone { now, session, here } room =
                 Nothing
     , firstTo = room.firstTo
     }
+
+
+crowningAfter : Room -> List PlayerId -> Maybe Crowning
+crowningAfter room winners =
+    let
+        nameOf id =
+            Dict.get id room.players |> Maybe.map .name
+
+        about crown line =
+            { on = crown.on
+            , takes = Maybe.map .on room.crown /= Just crown.on
+            , from =
+                room.crown
+                    |> Maybe.andThen
+                        (\old ->
+                            if old.on == crown.on then
+                                Nothing
+
+                            else
+                                Dict.get old.on room.players |> Maybe.map (\p -> { id = old.on, hat = p.hat })
+                        )
+            , line = line
+            }
+    in
+    case room.phase of
+        Game.PlayingThings _ ->
+            Maybe.map2 about (Game.crownAfter room) (Crown.news nameOf winners room.crown)
+
+        _ ->
+            Nothing
+
+
+{-| The room once the crown has moved. Until then the old champ still has it, so
+that nobody can tell who won before the scores have been counted.
+-}
+crowned : RoomView -> RoomView
+crowned room =
+    case room.crowning of
+        Just { on, from } ->
+            { room | people = List.map (swapHat on from) room.people, mine = List.map (swapHat on from) room.mine }
+
+        Nothing ->
+            room
+
+
+swapHat : PlayerId -> Maybe { id : PlayerId, hat : Maybe Hat } -> { a | id : PlayerId, hat : Maybe Hat } -> { a | id : PlayerId, hat : Maybe Hat }
+swapHat on from somebody =
+    if somebody.id == on then
+        { somebody | hat = Just Crown }
+
+    else if Maybe.map .id from == Just somebody.id then
+        { somebody | hat = Maybe.andThen .hat from }
+
+    else
+        somebody
 
 
 gameView : String -> Room -> Game.Game -> GameView

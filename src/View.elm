@@ -81,7 +81,7 @@ onePhone model =
             homeScreen model (Just code)
 
         InRoom room ->
-            roomScreen model room
+            roomScreen model (Finale.withCrown model room)
 
         MeetingRegulars showing ->
             regularsScreen showing
@@ -103,7 +103,7 @@ fittings =
             :: List.map
                 (\index ->
                     div [ class "fitting" ]
-                        (List.map (\hat -> Creature.wearing { emblem = index, hat = hat }) (Nothing :: List.map Just Hats.all))
+                        (List.map (\hat -> Creature.wearing { emblem = index, hat = hat }) (Nothing :: List.map Just (Hats.all ++ [ Hats.Crown ])))
                 )
                 (List.range 0 (Game.emblemCount - 1))
         )

@@ -972,6 +972,9 @@ bandOf hat =
         PirateHat ->
             { x = 60, y = 36, width = 76 }
 
+        Crown ->
+            { x = 60, y = 35, width = 70 }
+
 
 drawnHat : Hat -> List (Part msg)
 drawnHat hat =
@@ -1030,6 +1033,20 @@ drawnHat hat =
             , line "#ffffff" 3.6 "M46 14h24M52 8v12M59 7v14M42 8l5 6-5 6"
             , shape "#ffffff" "M66 6c9-1 15 3 17 8-2 5-8 9-17 8z"
             , dot "#1c2f57" 74 12 2.2
+            ]
+
+        Crown ->
+            [ moving "crown"
+                [ form "#ffc933" "M26 38L18 7c0-3 3-4 5-2l16 12L56-2c2-3 6-3 8 0l17 19L97 5c2-2 5-1 5 2l-8 31C78 43 42 43 26 38z"
+                , shape "#e09a12" "M24 28c22 6 50 6 72 0l-2 10C78 43 42 43 26 38z"
+                , ball "#e8433f" 60 -6 6
+                , ball "#e8433f" 18 4 5
+                , ball "#e8433f" 102 4 5
+                , dot "#1f8fcb" 60 33.5 4
+                , dot "#e8433f" 41 32 3.2
+                , dot "#e8433f" 79 32 3.2
+                , moving "glint" [ line "#ffffff" 4.4 "M33 15l2 8M47 16l8-9" ]
+                ]
             ]
 
 
