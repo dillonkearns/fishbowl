@@ -1,15 +1,22 @@
 module Evergreen.Migrate.V16 exposing (..)
 
-{-| The page at /moments, which only exists in the browser. Rooms are the same as
-before, so they carry on untouched.
+{-| There is a crown for whoever last won a game of Things, and a page at /moments,
+which only exists in the browser. Rooms carry on where they were, in the middle of
+any game, and can still undo.
+
+Nobody has the crown at first. Rooms count the games each person has won, but not
+which game they won last, or whether it was Things. A game of Things being played
+now, or on its last screen, still gives the crown to whoever wins it.
 
 Version 15 changed no types, so this goes straight from version 14.
 
 -}
 
+import Dict
 import Evergreen.V14.Awards
 import Evergreen.V14.Deep
 import Evergreen.V14.DeepView
+import Evergreen.V14.Depths
 import Evergreen.V14.Game
 import Evergreen.V14.Hats
 import Evergreen.V14.Recap
@@ -22,6 +29,7 @@ import Evergreen.V14.Types
 import Evergreen.V16.Awards
 import Evergreen.V16.Deep
 import Evergreen.V16.DeepView
+import Evergreen.V16.Depths
 import Evergreen.V16.Game
 import Evergreen.V16.Hats
 import Evergreen.V16.Recap
@@ -43,7 +51,7 @@ frontendModel old =
 
 backendModel : Evergreen.V14.Types.BackendModel -> ModelMigration Evergreen.V16.Types.BackendModel Evergreen.V16.Types.BackendMsg
 backendModel old =
-    ModelUnchanged
+    ModelMigrated ( migrate_Types_BackendModel old, Cmd.none )
 
 
 frontendMsg : Evergreen.V14.Types.FrontendMsg -> MsgMigration Evergreen.V16.Types.FrontendMsg Evergreen.V16.Types.FrontendMsg
@@ -63,7 +71,15 @@ backendMsg old =
 
 toFrontend : Evergreen.V14.Types.ToFrontend -> MsgMigration Evergreen.V16.Types.ToFrontend Evergreen.V16.Types.FrontendMsg
 toFrontend old =
-    MsgUnchanged
+    MsgMigrated ( migrate_Types_ToFrontend old, Cmd.none )
+
+
+migrate_Types_BackendModel : Evergreen.V14.Types.BackendModel -> Evergreen.V16.Types.BackendModel
+migrate_Types_BackendModel old =
+    { rooms = old.rooms |> Dict.map (\_ -> migrate_Game_Room)
+    , phones = old.phones
+    , roomsMade = old.roomsMade
+    }
 
 
 migrate_Types_FrontendModel : Evergreen.V14.Types.FrontendModel -> Evergreen.V16.Types.FrontendModel
@@ -324,6 +340,56 @@ migrate_Deep_Action old =
             Evergreen.V16.Deep.Finish
 
 
+migrate_Deep_Game : Evergreen.V14.Deep.Game -> Evergreen.V16.Deep.Game
+migrate_Deep_Game old =
+    { state = old.state |> migrate_Deep_State
+    , history = old.history |> List.map migrate_Deep_State
+    , seen = old.seen
+    , seed = old.seed
+    }
+
+
+migrate_Deep_Stage : Evergreen.V14.Deep.Stage -> Evergreen.V16.Deep.Stage
+migrate_Deep_Stage old =
+    case old of
+        Evergreen.V14.Deep.Hiding ->
+            Evergreen.V16.Deep.Hiding
+
+        Evergreen.V14.Deep.Diving p0 ->
+            Evergreen.V16.Deep.Diving p0
+
+        Evergreen.V14.Deep.Pointing p0 ->
+            Evergreen.V16.Deep.Pointing p0
+
+        Evergreen.V14.Deep.Found ->
+            Evergreen.V16.Deep.Found
+
+        Evergreen.V14.Deep.Over ->
+            Evergreen.V16.Deep.Over
+
+
+migrate_Deep_State : Evergreen.V14.Deep.State -> Evergreen.V16.Deep.State
+migrate_Deep_State old =
+    { clue = old.clue
+    , hider = old.hider
+    , team = old.team
+    , light = old.light
+    , hiderSession = old.hiderSession
+    , hid = old.hid
+    , pair = old.pair |> migrate_Depths_Pair
+    , at = old.at
+    , adjustments = old.adjustments
+    , log = old.log
+    , grabs = old.grabs
+    , stage = old.stage |> migrate_Deep_Stage
+    }
+
+
+migrate_Depths_Pair : Evergreen.V14.Depths.Pair -> Evergreen.V16.Depths.Pair
+migrate_Depths_Pair old =
+    old
+
+
 migrate_Game_Action : Evergreen.V14.Game.Action -> Evergreen.V16.Game.Action
 migrate_Game_Action old =
     case old of
@@ -491,6 +557,29 @@ migrate_Game_Clock old =
             Evergreen.V16.Game.Paused p0
 
 
+migrate_Game_Game : Evergreen.V14.Game.Game -> Evergreen.V16.Game.Game
+migrate_Game_Game old =
+    { round = old.round
+    , words = old.words
+    , bowl = old.bowl
+    , solved = old.solved
+    , adjustments = old.adjustments
+    , upTeam = old.upTeam
+    , upNext = old.upNext
+    , nextTurnMs = old.nextTurnMs
+    , turnCount = old.turnCount
+    , lastTurn = old.lastTurn |> Maybe.map migrate_Game_LastTurn
+    , stage = old.stage |> migrate_Game_Stage
+    , wordTimes = old.wordTimes
+    , wordSince = old.wordSince
+    , turnFrom = old.turnFrom
+    , skips = old.skips
+    , dares = old.dares
+    , offer = old.offer
+    , taken = old.taken
+    }
+
+
 migrate_Game_Job : Evergreen.V14.Game.Job -> Evergreen.V16.Game.Job
 migrate_Game_Job old =
     case old of
@@ -502,6 +591,14 @@ migrate_Game_Job old =
 
         Evergreen.V14.Game.PicksName ->
             Evergreen.V16.Game.PicksName
+
+
+migrate_Game_LastTurn : Evergreen.V14.Game.LastTurn -> Evergreen.V16.Game.LastTurn
+migrate_Game_LastTurn old =
+    { turn = old.turn |> migrate_Game_Turn
+    , inPlay = old.inPlay
+    , round = old.round
+    }
 
 
 migrate_Game_Mode : Evergreen.V14.Game.Mode -> Evergreen.V16.Game.Mode
@@ -517,11 +614,114 @@ migrate_Game_Mode old =
             Evergreen.V16.Game.DeepDown
 
 
+migrate_Game_Phase : Evergreen.V14.Game.Phase -> Evergreen.V16.Game.Phase
+migrate_Game_Phase old =
+    case old of
+        Evergreen.V14.Game.Lobby ->
+            Evergreen.V16.Game.Lobby
+
+        Evergreen.V14.Game.Playing p0 ->
+            Evergreen.V16.Game.Playing (p0 |> migrate_Game_Game)
+
+        Evergreen.V14.Game.PlayingThings p0 ->
+            Evergreen.V16.Game.PlayingThings (p0 |> migrate_Things_Game)
+
+        Evergreen.V14.Game.PlayingDeep p0 ->
+            Evergreen.V16.Game.PlayingDeep (p0 |> migrate_Deep_Game)
+
+
+migrate_Game_Player : Evergreen.V14.Game.Player -> Evergreen.V16.Game.Player
+migrate_Game_Player old =
+    { name = old.name
+    , emblem = old.emblem
+    , team = old.team
+    , session = old.session
+    , words = old.words
+    , finalized = old.finalized
+    , finishedAt = old.finishedAt
+    , cluesGiven = old.cluesGiven
+    , wins = old.wins
+    , shows = old.shows
+    , showedAt = old.showedAt
+    , title = old.title |> Maybe.map migrate_Awards_Title
+    , hat = old.hat |> Maybe.map migrate_Hats_Hat
+    , hatAt = old.hatAt
+    , hatMoves = old.hatMoves
+    , stoleAt = old.stoleAt
+    , robbed =
+        old.robbed
+            |> Maybe.map
+                (\rec ->
+                    { by = rec.by
+                    , hat = rec.hat |> migrate_Hats_Hat
+                    }
+                )
+    }
+
+
+migrate_Game_Room : Evergreen.V14.Game.Room -> Evergreen.V16.Game.Room
+migrate_Game_Room old =
+    { code = old.code
+    , createdAt = old.createdAt
+    , mode = old.mode |> migrate_Game_Mode
+    , hosts = old.hosts
+    , wordsPerPlayer = old.wordsPerPlayer
+    , wordSet = old.wordSet
+    , teamNames = old.teamNames
+    , teamBehindStarts = old.teamBehindStarts
+    , players = old.players |> Dict.map (\_ -> migrate_Game_Player)
+    , nextPlayerId = old.nextPlayerId
+    , phase = old.phase |> migrate_Game_Phase
+    , history = old.history |> List.map migrate_Game_Game
+    , seed = old.seed
+    , promptsSeen = old.promptsSeen
+    , crown = Nothing
+    , pairsSeen = old.pairsSeen
+    , firstTo = old.firstTo
+    , theft = old.theft |> Maybe.map migrate_Game_Theft
+    , thefts = old.thefts
+    , rides = old.rides |> Dict.map (\_ -> migrate_Rides_Ride)
+    , colors = old.colors |> List.map migrate_TeamColor_TeamColor
+    }
+
+
+migrate_Game_Stage : Evergreen.V14.Game.Stage -> Evergreen.V16.Game.Stage
+migrate_Game_Stage old =
+    case old of
+        Evergreen.V14.Game.Between ->
+            Evergreen.V16.Game.Between
+
+        Evergreen.V14.Game.Ready p0 ->
+            Evergreen.V16.Game.Ready (p0 |> migrate_Game_Turn)
+
+        Evergreen.V14.Game.Guessing p0 ->
+            Evergreen.V16.Game.Guessing (p0 |> migrate_Game_Turn)
+
+        Evergreen.V14.Game.RoundBreak p0 ->
+            Evergreen.V16.Game.RoundBreak (p0 |> migrate_Game_Turn)
+
+        Evergreen.V14.Game.LastDare ->
+            Evergreen.V16.Game.LastDare
+
+        Evergreen.V14.Game.Over ->
+            Evergreen.V16.Game.Over
+
+
 migrate_Game_Theft : Evergreen.V14.Game.Theft -> Evergreen.V16.Game.Theft
 migrate_Game_Theft old =
     { thief = old.thief
     , victim = old.victim
     , hat = old.hat |> migrate_Hats_Hat
+    }
+
+
+migrate_Game_Turn : Evergreen.V14.Game.Turn -> Evergreen.V16.Game.Turn
+migrate_Game_Turn old =
+    { id = old.id
+    , session = old.session
+    , player = old.player
+    , team = old.team
+    , clock = old.clock |> migrate_Game_Clock
     }
 
 
@@ -720,6 +920,7 @@ migrate_RoomView_RoomView old =
     , thefts = old.thefts
     , fleet = old.fleet |> List.map migrate_RoomView_Boat
     , awards = old.awards |> List.map migrate_Awards_Award
+    , crowning = Nothing
     , game = old.game |> Maybe.map migrate_RoomView_GameView
     , things = old.things |> Maybe.map migrate_ThingsView_ThingsView
     , deep = old.deep |> Maybe.map migrate_DeepView_DeepView
@@ -869,6 +1070,15 @@ migrate_Things_Action old =
             Evergreen.V16.Things.Finish
 
 
+migrate_Things_Game : Evergreen.V14.Things.Game -> Evergreen.V16.Things.Game
+migrate_Things_Game old =
+    { state = old.state |> migrate_Things_State
+    , history = old.history |> List.map migrate_Things_State
+    , seen = old.seen
+    , seed = old.seed
+    }
+
+
 migrate_Things_LastTurn : Evergreen.V14.Things.LastTurn -> Evergreen.V16.Things.LastTurn
 migrate_Things_LastTurn old =
     case old of
@@ -877,6 +1087,34 @@ migrate_Things_LastTurn old =
 
         Evergreen.V14.Things.TurnOf p0 ->
             Evergreen.V16.Things.TurnOf p0
+
+
+migrate_Things_Stage : Evergreen.V14.Things.Stage -> Evergreen.V16.Things.Stage
+migrate_Things_Stage old =
+    case old of
+        Evergreen.V14.Things.Choosing p0 ->
+            Evergreen.V16.Things.Choosing p0
+
+        Evergreen.V14.Things.Writing p0 ->
+            Evergreen.V16.Things.Writing p0
+
+        Evergreen.V14.Things.Reading p0 ->
+            Evergreen.V16.Things.Reading p0
+
+        Evergreen.V14.Things.Over ->
+            Evergreen.V16.Things.Over
+
+
+migrate_Things_State : Evergreen.V14.Things.State -> Evergreen.V16.Things.State
+migrate_Things_State old =
+    { round = old.round
+    , judge = old.judge
+    , judgeSession = old.judgeSession
+    , judged = old.judged
+    , points = old.points
+    , log = old.log
+    , stage = old.stage |> migrate_Things_Stage
+    }
 
 
 migrate_Types_FrontendMsg : Evergreen.V14.Types.FrontendMsg -> Evergreen.V16.Types.FrontendMsg
@@ -1027,3 +1265,16 @@ migrate_Types_RoomStatus old =
 
         Evergreen.V14.Types.MeetingRegulars p0 ->
             Evergreen.V16.Types.MeetingRegulars p0
+
+
+migrate_Types_ToFrontend : Evergreen.V14.Types.ToFrontend -> Evergreen.V16.Types.ToFrontend
+migrate_Types_ToFrontend old =
+    case old of
+        Evergreen.V14.Types.Hello ->
+            Evergreen.V16.Types.Hello
+
+        Evergreen.V14.Types.RoomIs p0 ->
+            Evergreen.V16.Types.RoomIs (p0 |> migrate_RoomView_RoomView)
+
+        Evergreen.V14.Types.NoSuchRoom p0 ->
+            Evergreen.V16.Types.NoSuchRoom p0

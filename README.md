@@ -66,6 +66,7 @@ package, so `lamdera live` and deploys work without any of this. The tests don't
 fails. Use it sparingly, for motivation that isn't obvious. "One team dives, the other shines the light" has examples.
 
 - `tests/GameTests.elm`, `tests/ThingsTests.elm`, `tests/DeepTests.elm`, `tests/DiveTests.elm`, `tests/LivelierTests.elm`, `tests/HatTests.elm`, `tests/CrownTests.elm`, `tests/DareTests.elm` and `tests/RecapTests.elm` cover the rules.
+- `tests/UpgradeTests.elm` upgrades rooms saved in the middle of each game before the crown, and plays on from there.
 - `tests/FamilyNight.elm` plays whole games with several phones connected to one server. To step
   through those games and see every phone's screen, run `scripts/live` and open `/tests/FamilyNight.elm`.
 
