@@ -10,3 +10,4 @@ type Hat
     | CaptainsCap
     | SantaHat
     | PirateHat
+    | Crown
