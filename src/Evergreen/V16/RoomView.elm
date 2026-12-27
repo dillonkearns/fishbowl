@@ -173,6 +173,7 @@ type alias RoomView =
     , serverNow : Int
     , isHost : Bool
     , hostHere : Bool
+    , sharedScreen : Bool
     , wordsPerPlayer : Int
     , wordSet : Int
     , teamNames : List String
